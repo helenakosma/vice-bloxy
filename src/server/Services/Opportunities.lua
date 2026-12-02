@@ -25,6 +25,8 @@ local Notify = require(script.Parent.Notify)
 local Router = require(script.Parent.Router)
 local Locations = require(script.Parent.Locations)
 local Remotes = require(script.Parent.Parent.Remotes)
+local Needs = require(script.Parent.Needs)
+local NeedGains = require(ReplicatedStorage.Shared.Needs).Gains
 
 local Opportunities = {}
 
@@ -135,6 +137,10 @@ local function complete(player, data, def, id)
 	opps.social += def.rewards.social or 0
 	opps.done[id] = { n = n, last = os.time() }
 	opps.active = nil
+	Needs.add(player, {
+		social = (def.rewards.social or 0) * NeedGains.opportunitySocialScale,
+		happiness = NeedGains.opportunityHappiness,
+	})
 	Notify.send(player, { title = def.title .. " done", body = rewardText(def), app = "opps", category = "system" })
 	push(player, data)
 end

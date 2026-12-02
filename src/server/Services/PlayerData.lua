@@ -20,6 +20,7 @@ local RunService = game:GetService("RunService")
 local IS_STUDIO = RunService:IsStudio()
 
 local Economy = require(ReplicatedStorage.Shared.Economy)
+local NeedsConfig = require(ReplicatedStorage.Shared.Needs)
 
 local PlayerData = {}
 
@@ -59,6 +60,14 @@ local function template(player)
 		-- favours, social invitations, pet walks (Services/Opportunities)
 		opportunities = { done = {}, social = 0 },
 		relationships = {}, -- giver id -> points
+		-- personal needs, 0-100 (Services/Needs)
+		needs = { v = (function()
+			local v = {}
+			for _, k in ipairs(NeedsConfig.order) do
+				v[k] = NeedsConfig.Start
+			end
+			return v
+		end)(), low = {} },
 		achievements = {},
 		stats = { playSeconds = 0 },
 		_name = player.Name,

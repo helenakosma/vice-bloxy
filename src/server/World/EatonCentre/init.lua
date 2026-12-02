@@ -1139,6 +1139,20 @@ function EatonCentre.build(root, rect)
 		for _, wr in ipairs(L.data.washrooms or {}) do
 			local p = P(wr[1], wr[2], levelY(L.idx) + 11)
 			Kit.hangingSign(signage, CFrame.new(p), 9, "WASHROOMS", ceilingAbove(L.idx), nil)
+			-- an invisible spot under the sign where you can freshen up
+			-- (Services/Needs puts the prompt on it)
+			local spot = Instance.new("Part")
+			spot.Name = "WashroomSpot"
+			spot.Anchored = true
+			spot.CanCollide = false
+			spot.CanQuery = false
+			spot.CanTouch = false
+			spot.Transparency = 1
+			spot.Size = V3(1, 1, 1)
+			spot.CFrame = CFrame.new(P(wr[1], wr[2], levelY(L.idx) + 3))
+			spot:SetAttribute("Need", "hygiene")
+			CollectionService:AddTag(spot, "NeedSpot")
+			spot.Parent = signage
 		end
 	end
 	-- The subway: down to the concourse, and the passage to Dundas station.

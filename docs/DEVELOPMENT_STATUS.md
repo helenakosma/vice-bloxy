@@ -36,7 +36,7 @@ measurements, [Current state](CURRENT_STATE.md) for the code map, and
 | Shopping (Eaton Centre stores) | Implemented, verified | Pick up, basket, pay at the till, inventory (a latte bought for $5 and used by a favour). Food and drink are kept as consumables. Café counters now sell their whole menu |
 | Opportunities framework (favours, social, pet) | Implemented, **verified** (Studio, single player) | `Services/Opportunities.lua`, catalog, phone app "Activities", world marker. All three starters completed end to end, rewards paid once, and progress saved across a restart. Invalid requests are rejected (wrong type, unknown or over-long id, cooldown, nothing to drop) |
 | Dog companion | Placeholder | Drawn on the walker's client only; a shared pet comes with the pets system |
-| Personal needs | Planned | Next. Timestamp-based, paused offline |
+| Personal needs | Implemented, **not yet tested** | `Services/Needs.lua`, values in `Shared/Needs.lua`. Six needs, 0-100, change only while you're online (time away is skipped). One loop every 10 s for the whole server. Restored by eating and drinking from your inventory (phone app "Wellbeing"), resting still at the food courts or Sankofa Square, freshening up at the mall washroom signs (placeholder until home showers), company of other players, and activities and shopping. Low needs: one reminder each, a HUD line, and walking a little slower when exhausted. Nothing costs money or progress |
 | Starter accommodation | Planned | Needs an interior that doesn't touch Codex's work |
 | Character creator, starting circumstances | Planned | |
 | Financial recovery | Planned | |
@@ -47,7 +47,8 @@ measurements, [Current state](CURRENT_STATE.md) for the code map, and
 
 These are in `src/shared/Economy.lua` and labelled TEMPORARY TEST VALUES:
 `Shopping.Prices`, `Opportunities.Money` (favour $25, dog walk $30), plus
-the pre-existing wage and rent values.
+the pre-existing wage and rent values. All of `src/shared/Needs.lua` (rates,
+what food restores, rest and company gains) is temporary too.
 
 ## Known issues
 

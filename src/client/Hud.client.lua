@@ -92,3 +92,37 @@ task.spawn(function()
 		task.wait(0.5)
 	end
 end)
+
+-- Low personal needs (Services/Needs), under the cash: e.g. "🍔 Hungry · ⚡ Tired".
+-- Hidden while every need is fine; the phone's Wellbeing app has the detail.
+do
+	local NeedsConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Needs"))
+	local needsLabel = Instance.new("TextLabel")
+	needsLabel.Name = "Needs"
+	needsLabel.AnchorPoint = Vector2.new(1, 0)
+	needsLabel.Position = UDim2.new(1, -24, 0, 88)
+	needsLabel.Size = UDim2.fromOffset(360, 24)
+	needsLabel.BackgroundTransparency = 1
+	needsLabel.Font = Enum.Font.GothamBold
+	needsLabel.TextSize = 18
+	needsLabel.TextXAlignment = Enum.TextXAlignment.Right
+	needsLabel.TextColor3 = Color3.fromRGB(255, 214, 120)
+	needsLabel.TextStrokeTransparency = 0.3
+	needsLabel.Visible = false
+	needsLabel.Parent = gui
+	remotes:WaitForChild("Push").OnClientEvent:Connect(function(msg)
+		if type(msg) ~= "table" or msg.type ~= "needs" or type(msg.v) ~= "table" then
+			return
+		end
+		local parts = {}
+		for _, k in ipairs(NeedsConfig.order) do
+			local v = msg.v[k]
+			if type(v) == "number" and v < NeedsConfig.Low then
+				local info = NeedsConfig.info[k]
+				table.insert(parts, info.icon .. " " .. info.low)
+			end
+		end
+		needsLabel.Text = table.concat(parts, "  ·  ")
+		needsLabel.Visible = #parts > 0
+	end)
+end

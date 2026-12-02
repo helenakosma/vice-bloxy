@@ -15,6 +15,7 @@ local APPS = {
 	require(script.Parent.Apps.Bank),
 	require(script.Parent.Apps.Jobs),
 	require(script.Parent.Apps.Opportunities),
+	require(script.Parent.Apps.Needs),
 	require(script.Parent.Apps.Calendar),
 	require(script.Parent.Apps.Profile),
 	require(script.Parent.Apps.Notifications),

@@ -28,6 +28,8 @@ local Notify = require(script.Parent.Notify)
 local Router = require(script.Parent.Router)
 local Remotes = require(script.Parent.Parent.Remotes)
 local Stores = require(script.Parent.Parent.World.EatonCentre.Stores)
+local Needs = require(script.Parent.Needs)
+local NeedGains = require(ReplicatedStorage.Shared.Needs).Gains
 
 local Shopping = {}
 
@@ -268,6 +270,9 @@ local function checkout(player, till)
 	baskets[player] = nil
 	push(player, "paid", { total = s.total, items = s.items, store = store.name, colour = store.colour, at = till.Position })
 	-- What you walk out with.
+	if not onlyTreats then
+		Needs.add(player, { happiness = NeedGains.shoppingHappiness })
+	end
 	if onlyTreats then
 		local p = Products.get(s.items[1].id)
 		hold(player, treatModel(p and p.colour), Settings.TreatSeconds)

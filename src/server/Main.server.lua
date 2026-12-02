@@ -89,7 +89,7 @@ do
 		warn("[Lazy] failed to start: " .. tostring(err))
 	end
 end
-for _, name in ipairs({ "Shopping", "ShopNPCs", "Opportunities" }) do
+for _, name in ipairs({ "Needs", "Shopping", "ShopNPCs", "Opportunities" }) do
 	local ok, err = pcall(function()
 		require(Services[name]).start()
 	end)
