@@ -1,4 +1,4 @@
-﻿# Vice Bloxy
+# Vice Bloxy
 
 Vice Bloxy is an original open-world Roblox life simulator set in Toronto. Build a believable, walkable city where players can ride transit, explore interiors, work, study, find housing, and build social and economic lives. Toronto is the approved map direction. The existing Manhattan-style and Miami-inspired districts are legacy content.
 
@@ -10,3 +10,5 @@ Vice Bloxy is an original open-world Roblox life simulator set in Toronto. Build
 - Keep Toronto geography and architecture grounded in authoritative references. For mall or station elevation work, inspect generated geometry, entrances, street elevations, and passages first. Record a route and cross-section or elevation table, distinguish mall labels from station levels, and flag uncertain details before changing geometry.
 - Preserve district layout/build order, underground cutouts and safe zones, and streaming behavior. Measure startup time, part counts, replication, and client performance when changing large areas. Prefer reusable geometry and selective interiors.
 - Use original game assets and fictional tenant branding where the existing catalog does. Test through normal Roblox Studio entry points when available. Report files changed, checks run, and any runtime or visual checks still pending.
+- Performance is part of every change: measure before and after (method in [Performance Audit](docs/PERFORMANCE_AUDIT.md)) and don't claim gains without numbers. Store contents load near players through `EatonCentre/Lazy.lua`; keep new interior detail inside those builders, not in always-present geometry. Avoid per-player, per-NPC or per-store loops; prefer one bounded loop that only visits active entries.
+- Gameplay refers to places by location id (`Catalog/Locations`) and never by coordinates. Track feature status in [Development Status](docs/DEVELOPMENT_STATUS.md) with the labels there, and never mark untested work as verified. Label unbalanced numbers as temporary test values in `src/shared/Economy.lua`.

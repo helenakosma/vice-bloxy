@@ -56,6 +56,9 @@ local function template(player)
 		housing = { lease = nil, owned = {}, layouts = {} },
 		inventory = { furniture = {}, items = {} },
 		social = { connections = {}, requestsIn = {}, requestsOut = {}, referrals = { given = {}, received = {} } },
+		-- favours, social invitations, pet walks (Services/Opportunities)
+		opportunities = { done = {}, social = 0 },
+		relationships = {}, -- giver id -> points
 		achievements = {},
 		stats = { playSeconds = 0 },
 		_name = player.Name,

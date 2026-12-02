@@ -78,7 +78,8 @@ for _, player in ipairs(Players:GetPlayers()) do
 end
 
 -- Shopping in the Eaton Centre's stores (prompts on the displays and tills the
--- world just built), and the cashiers and shoppers near players.
+-- world just built), the cashiers and shoppers near players, and opportunities
+-- (favours, invitations, pet walks: they place their steps through Locations).
 -- Store contents are built only where players are (World/EatonCentre/Lazy).
 do
 	local ok, err = pcall(function()
@@ -88,7 +89,7 @@ do
 		warn("[Lazy] failed to start: " .. tostring(err))
 	end
 end
-for _, name in ipairs({ "Shopping", "ShopNPCs" }) do
+for _, name in ipairs({ "Shopping", "ShopNPCs", "Opportunities" }) do
 	local ok, err = pcall(function()
 		require(Services[name]).start()
 	end)

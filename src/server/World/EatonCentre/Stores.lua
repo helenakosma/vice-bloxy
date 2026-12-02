@@ -1058,6 +1058,11 @@ local function foodCounter(f, cf, w, pal, rng, key, productId, kind)
 	for k = 0, 5 do
 		local item = deco(f, V3(0.7, 0.4, 0.7), cf * CF(-w / 4 - caseW / 2 + 0.6 + k * (caseW - 1.2) / 5, 3.95, (k % 2 == 0) and -0.4 or 0.4), pick(rng, { C(214, 160, 90), C(190, 140, 80), C(240, 220, 180), C(120, 70, 40), C(240, 200, 210) }))
 		first = first or item
+		-- every item in the case is for sale, cycling through the whole menu, so
+		-- everything the place sells can be bought (a favour may ask for one)
+		if type(productId) == "table" and #productId > 0 then
+			product(item, productId[k % #productId + 1], key)
+		end
 	end
 	-- machines on the back side
 	if kind == "coffee" then
@@ -1074,7 +1079,9 @@ local function foodCounter(f, cf, w, pal, rng, key, productId, kind)
 		deco(f, V3(2.6, 1.4, 1.6), cf * CF(w / 4, 4.4, 0.4), C(170, 172, 176), M.Metal) -- grill / fryer
 		glow(f, V3(2.4, 0.2, 1.4), cf * CF(w / 4, 6.2, 0.4), C(255, 150, 80)) -- heat lamp
 	end
-	product(first, productId, key)
+	if type(productId) ~= "table" then
+		product(first, productId, key)
+	end
 end
 
 local function menuBoard(f, cf, w, pal, rng)
@@ -1203,7 +1210,7 @@ function Stores.front(shop, at, W, D, rng, design, key, tenant)
 	if arch == "quick" or arch == "cafe" or arch == "bubble" or arch == "dessert" then
 		local kind = (arch == "cafe") and "coffee" or (arch == "bubble" and "tea" or "food")
 		local counterZ = math.min(D - 3, math.max(clear + 2, D * 0.45))
-		foodCounter(shop, at(0, 0, counterZ) * CFrame.Angles(0, math.pi, 0), math.min(W - 2, 16), pal, rng, key, sells(design, rng), kind)
+		foodCounter(shop, at(0, 0, counterZ) * CFrame.Angles(0, math.pi, 0), math.min(W - 2, 16), pal, rng, key, SELLS[arch] or sells(design, rng), kind)
 		cashWrap(shop, at(math.min(W / 2 - 3, 7), 0, counterZ - 3.2), 4, pal, key)
 		menuBoard(shop, at(0, 9, math.min(D - 0.6, counterZ + 4)) * CFrame.Angles(0, math.pi, 0), math.min(W - 2, 14), pal, rng)
 		if D > counterZ + 6 then

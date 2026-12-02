@@ -91,4 +91,13 @@ return {
 		TreatSeconds = 90, -- how long you hold a drink or a snack
 		BagSeconds = 240, -- how long you carry a shopping bag
 	},
+
+	-- Opportunities (favours, social invitations, pet walks: Catalog/Opportunities,
+	-- Services/Opportunities). TEMPORARY TEST VALUES: not balanced yet. Social
+	-- invitations deliberately pay nothing: they give relationship and social.
+	Opportunities = {
+		Money = { favourSmall = 25, petWalk = 30 },
+		ArriveStuds = 28, -- default "you're there" distance when a place gives none
+		StayGraceStuds = 40, -- how far you can wander during a "stay" before the clock pauses
+	},
 }

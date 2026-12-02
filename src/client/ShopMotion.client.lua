@@ -29,6 +29,11 @@ local function pivotOf(inst)
 	return inst.CFrame
 end
 
+-- Each model's parts and their offsets from its pivot, so a frame's moves can
+-- go out as one Workspace:BulkMoveTo call instead of a PivotTo per model
+-- (PivotTo per model was counted as thousands of moving parts a frame).
+local parts = {} -- model -> { parts = {...}, offsets = {...} }
+
 local function remember(inst)
 	if not base[inst] then
 		base[inst] = pivotOf(inst)
@@ -40,15 +45,75 @@ local function remember(inst)
 	return base[inst]
 end
 
+-- A model's part list, rebuilt when its parts have changed: with streaming, a
+-- model can arrive before its parts do, so the list is checked again (offsets
+-- are taken against the model's rest pivot, which only this script moves).
+local function partsOf(model)
+	local entry = parts[model]
+	local count = 0
+	for _, p in ipairs(model:GetDescendants()) do
+		if p:IsA("BasePart") then
+			count += 1
+		end
+	end
+	if entry and #entry.parts == count then
+		return entry
+	end
+	-- Parts already in the list may be mid-swing, so they keep their offsets;
+	-- newly arrived parts are still where the server put them, i.e. at rest.
+	local rest = remember(model)
+	local known = {}
+	if entry then
+		for i, p in ipairs(entry.parts) do
+			known[p] = entry.offsets[i]
+		end
+	end
+	local list, offsets = {}, {}
+	for _, p in ipairs(model:GetDescendants()) do
+		if p:IsA("BasePart") then
+			table.insert(list, p)
+			table.insert(offsets, known[p] or rest:ToObjectSpace(p.CFrame))
+		end
+	end
+	entry = { parts = list, offsets = offsets }
+	parts[model] = entry
+	return entry
+end
+
+-- Queue a model's move to pivot `cf` (sent in one batch per frame by flush()).
+local batchParts, batchCFrames = {}, {}
+local function queue(model, cf)
+	local entry = parts[model]
+	if not entry or #entry.parts == 0 then
+		return
+	end
+	for i, p in ipairs(entry.parts) do
+		table.insert(batchParts, p)
+		table.insert(batchCFrames, cf * entry.offsets[i])
+	end
+end
+local function flush()
+	if #batchParts > 0 then
+		Workspace:BulkMoveTo(batchParts, batchCFrames, Enum.BulkMoveMode.FireCFrameChanged)
+		table.clear(batchParts)
+		table.clear(batchCFrames)
+	end
+end
+
 for _, tagName in ipairs({ "Spin", "Sway", "Fold" }) do
 	CollectionService:GetInstanceRemovedSignal(tagName):Connect(function(inst)
-		base[inst], size[inst], phase[inst] = nil, nil, nil
+		base[inst], size[inst], phase[inst], parts[inst] = nil, nil, nil, nil
 	end)
 end
 
 -- Which swaying garments are near (recomputed twice a second).
 local near = {}
 local function refresh(camPos, camLook)
+	for _, m in ipairs(CollectionService:GetTagged("Spin")) do
+		if m:IsA("Model") and m.Parent and (remember(m).Position - camPos).Magnitude < SPIN_NEAR then
+			partsOf(m)
+		end
+	end
 	local list = {}
 	for _, m in ipairs(CollectionService:GetTagged("Sway")) do
 		if m:IsA("Model") and m.Parent then
@@ -67,6 +132,7 @@ local function refresh(camPos, camLook)
 	near = {}
 	for i = 1, math.min(SWAY_MAX, #list) do
 		near[i] = list[i].m
+		partsOf(list[i].m)
 	end
 end
 
@@ -133,11 +199,14 @@ RunService.RenderStepped:Connect(function(dt)
 	for _, inst in ipairs(CollectionService:GetTagged("Spin")) do
 		if inst.Parent then
 			local cf0 = remember(inst)
-			if (cf0.Position - camPos).Magnitude < SPIN_NEAR then
+			local off = cf0.Position - camPos
+			local d = off.Magnitude
+			-- turning podiums only near and in front of the camera
+			if d < SPIN_NEAR and (d < 15 or off.Unit:Dot(cam.CFrame.LookVector) > 0.2) then
 				local speed = math.rad(inst:GetAttribute("Speed") or 20)
 				local cf = cf0 * CFrame.Angles(0, (t * speed + phase[inst]) % (math.pi * 2), 0)
 				if inst:IsA("Model") then
-					inst:PivotTo(cf)
+					queue(inst, cf)
 				else
 					inst.CFrame = cf
 				end
@@ -153,6 +222,8 @@ RunService.RenderStepped:Connect(function(dt)
 			end
 		end
 	end
+
+	flush()
 
 	refreshAcc += dt
 	if refreshAcc > 0.5 then
@@ -176,7 +247,8 @@ RunService.RenderStepped:Connect(function(dt)
 				end
 			end
 			local a = math.sin(t * 1.7 + phase[m]) * math.rad(amp)
-			m:PivotTo(cf0 * CFrame.Angles(a, 0, 0))
+			queue(m, cf0 * CFrame.Angles(a, 0, 0))
 		end
 	end
+	flush()
 end)

@@ -1405,6 +1405,60 @@ function EatonCentre.build(root, rect)
 		end
 	end
 	local seats = Interiors.foodCourt(seating, furniture, P, S, levelY(0))
+	-- Location anchors for gameplay: places the location registry (Catalog/
+	-- Locations "anchorOnly" entries) can only find through the mall's own data.
+	do
+		local CollectionService = game:GetService("CollectionService")
+		local function anchor(id, pos, radius)
+			local a = Instance.new("Part")
+			a.Name = "Location_" .. id
+			a.Anchored = true
+			a.CanCollide = false
+			a.CanQuery = false
+			a.CanTouch = false
+			a.Transparency = 1
+			a.Size = V3(1, 1, 1)
+			a.CFrame = CFrame.new(pos + V3(0, 0.5, 0))
+			a:SetAttribute("LocationId", id)
+			a:SetAttribute("Radius", radius)
+			CollectionService:AddTag(a, "Location")
+			a.Parent = mall
+		end
+		for _, u in ipairs(BY_IDX[1].data.units) do
+			if u.unit == "FA100" and u.u then
+				anchor("eaton.foodhall", P(u.u, u.v, levelY(1)), 45)
+			end
+		end
+		local su, sv, n = 0, 0, 0
+		for _, item in ipairs(furniture) do
+			if item.u >= 1150 then -- the Urban Eatery's seating, at the north end
+				su += item.u
+				sv += item.v
+				n += 1
+			end
+		end
+		if n > 0 then
+			anchor("eaton.eatery", P(su / n, sv / n, levelY(0)), 40)
+		end
+		-- a café that sells lattes, the one nearest the Dundas end (street level
+		-- or Level 2)
+		local best
+		for _, i in ipairs({ 3, 2 }) do
+			for _, u in ipairs(BY_IDX[i].data.units) do
+				local t = TENANTS[i .. ":" .. u.unit]
+				-- (only units with a front get the counter and till, so only those sell)
+				if t and t.status == "open" and u.u and u.box and u.front and string.sub(u.unit, 1, 1) ~= "Z" and not skip[u.unit] then
+					local ok, d = pcall(Stores.design, t)
+					if ok and d.arch == "cafe" and (not best or u.u > best.u.u) then
+						best = { u = u, i = i }
+					end
+				end
+			end
+		end
+		if best then
+			anchor("eaton.cafe", P(best.u.u, best.u.v, levelY(best.i)), 22)
+		end
+	end
 	-- The Urban Eatery's warm wood-slat ceiling over its seating (photos): the
 	-- seating's 12 ft cells, slats running along each row of cells.
 	do

@@ -16,6 +16,8 @@
 --        rect      = "<KEY>" a named area in TorontoLayout ({ minX, maxX, minZ,
 --                            maxZ }): its centre, moved toward `facing` to `inset`
 --                            studs from that edge
+--        anchorOnly = true   only a tagged anchor places it (the builder of
+--                            that area makes the anchor)
 -- Every Line 1 station is also available as "station.<name>" (lower case) without
 -- being listed here.
 local Locations = {}
@@ -42,6 +44,25 @@ Locations.list = {
 		kind = "workplace",
 		area = "Eaton Centre",
 		source = { workplace = "GRIND_EATON" },
+	},
+	-- Placed by the mall builder (EatonCentre/init: tagged Location anchors).
+	["eaton.foodhall"] = {
+		name = "Queen Street Market Hall",
+		kind = "food",
+		area = "Eaton Centre, Level 1",
+		source = { anchorOnly = true },
+	},
+	["eaton.cafe"] = {
+		name = "Café (Eaton Centre)",
+		kind = "food",
+		area = "Eaton Centre",
+		source = { anchorOnly = true },
+	},
+	["eaton.eatery"] = {
+		name = "Urban Eatery",
+		kind = "food",
+		area = "Eaton Centre, lower level",
+		source = { anchorOnly = true },
 	},
 	["eaton.threads"] = {
 		name = "Metro Threads",

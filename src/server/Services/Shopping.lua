@@ -236,15 +236,17 @@ local function checkout(player, till)
 		local p = Products.get(id)
 		if p.kind ~= "treat" then
 			onlyTreats = false
-			local entry = inv[id]
-			if type(entry) ~= "table" then
-				entry = { n = 0 }
-				inv[id] = entry
-			end
-			entry.n += 1
-			entry.t = os.time()
-			entry.from = store.name
 		end
+		-- food and drink are kept too, as consumables (a favour can ask you to
+		-- bring one; eating and drinking will use them)
+		local entry = inv[id]
+		if type(entry) ~= "table" then
+			entry = { n = 0 }
+			inv[id] = entry
+		end
+		entry.n += 1
+		entry.t = os.time()
+		entry.from = store.name
 	end
 	local count = 0
 	for _ in pairs(inv) do
