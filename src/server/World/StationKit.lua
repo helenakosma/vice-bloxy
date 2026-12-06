@@ -385,7 +385,7 @@ function Kit.departureBoard(folder, cf, stationName, bound, ceilingY)
 	board.CastShadow = false
 	board:SetAttribute("Station", stationName)
 	board:SetAttribute("Bound", bound)
-	local title = bound == "N" and "LINE 1 · NORTHBOUND · FINCH" or "LINE 1 · SOUTHBOUND · PORTLANDS"
+	local title = bound == "N" and "LINE 1 · NORTHBOUND · FINCH" or ("LINE 1 · SOUTHBOUND · " .. (Kit.SOUTH_TERMINUS or "UNION"))
 	for _, face in ipairs({ Front, Enum.NormalId.Back }) do
 		local gui = Instance.new("SurfaceGui")
 		gui.Face = face
@@ -939,7 +939,7 @@ function Kit.concourse(folder, station, geo, rng)
 		end
 		Kit.bin(folder, face(V3(X + side * (A + 4), y0, z0 + 64), V3(-side, 0, 0)))
 	end
-	Kit.hangingSign(folder, CFrame.new(X, y1 - 4.4, s0 - 4), 26, "▼ PLATFORM  ·  FINCH ◀▶ PORTLANDS", y1 - 0.5)
+	Kit.hangingSign(folder, CFrame.new(X, y1 - 4.4, s0 - 4), 26, "▼ PLATFORM  ·  FINCH ◀▶ " .. (Kit.SOUTH_TERMINUS or "UNION"), y1 - 0.5)
 	-- Hanging double-sided ad screens just past the gates.
 	for _, sx in ipairs({ X - 24, X + 24 }) do
 		local base = CFrame.new(sx, y1 - 5.2, fz + 9)

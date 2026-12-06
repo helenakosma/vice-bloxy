@@ -22,6 +22,28 @@
 -- being listed here.
 local Locations = {}
 
+-- Ids that no longer exist, and the place that replaced each. Anything stored or
+-- written with an old id still resolves (Services/Locations follows these).
+-- Line 1 now ends at Union: the legacy south extension's stations (Harbour,
+-- Central, Portlands) were in what is now Toronto Harbour (World/Layout:
+-- LEGACY_SOUTH_ACTIVE). No saved profile field holds a station id (checked
+-- 2026-12-06: Services/PlayerData template), so this is the whole migration.
+Locations.ALIASES = {
+	["station.harbour"] = "station.union",
+	["station.central"] = "station.union",
+	["station.portlands"] = "station.union",
+}
+
+-- Where Services/WaterSafety brings back someone who swam out too far or left
+-- the map: the nearest of these. All on the mainland's water's edge.
+Locations.RECOVERY = {
+	"waterfront.queens_quay",
+	"waterfront.york_quay",
+	"ferry.jack_layton",
+	"waterfront.sugar_beach",
+	"waterfront.hto_park",
+}
+
 -- Where new players arrive. Decided 2026-11-25 as Union Station; moved to Yonge &
 -- Dundas (Sankofa Square, facing the Eaton Centre) for now at the user's request.
 Locations.ARRIVAL = "yonge.dundas"
@@ -69,6 +91,40 @@ Locations.list = {
 		kind = "workplace",
 		area = "Eaton Centre",
 		source = { workplace = "THREADS_EATON" },
+	},
+
+	-- The waterfront (anchors made by World/Waterfront on the promenade).
+	["waterfront.queens_quay"] = {
+		name = "Queens Quay at Yonge",
+		kind = "waterfront",
+		area = "Harbourfront",
+		source = { anchorOnly = true },
+	},
+	["waterfront.york_quay"] = {
+		name = "York Quay",
+		kind = "waterfront",
+		area = "Harbourfront",
+		source = { anchorOnly = true },
+	},
+	["waterfront.sugar_beach"] = {
+		name = "Sugar Beach",
+		kind = "beach",
+		area = "Harbourfront",
+		source = { anchorOnly = true },
+	},
+	["waterfront.hto_park"] = {
+		name = "HTO Park",
+		kind = "beach",
+		area = "Harbourfront",
+		source = { anchorOnly = true },
+	},
+	-- Reserved for the island ferries (Phase 4): the dockwall in front of the
+	-- terminal's site, between Bay St and Yonge St.
+	["ferry.jack_layton"] = {
+		name = "Jack Layton Ferry Terminal",
+		kind = "ferry",
+		area = "Harbourfront",
+		source = { anchorOnly = true },
 	},
 }
 

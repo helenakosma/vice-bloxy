@@ -118,6 +118,11 @@ function Locations.resolve(id)
 	if type(id) ~= "string" then
 		return nil
 	end
+	-- An old id (a renamed or removed place) resolves to its replacement.
+	local alias = Catalog.ALIASES and Catalog.ALIASES[id]
+	if alias and alias ~= id then
+		return Locations.resolve(alias)
+	end
 	local def = entries[id]
 	if cache[id] then
 		return cache[id]
@@ -145,6 +150,21 @@ end
 function Locations.arrival()
 	local place = Locations.resolve(Catalog.ARRIVAL)
 	return place and place.cframe
+end
+
+-- The nearest of a list of location ids to a position: id, place, distance.
+function Locations.nearest(ids, position)
+	local bestId, bestPlace, bestD = nil, nil, math.huge
+	for _, id in ipairs(ids) do
+		local place = Locations.resolve(id)
+		if place then
+			local d = (place.position - position).Magnitude
+			if d < bestD then
+				bestId, bestPlace, bestD = id, place, d
+			end
+		end
+	end
+	return bestId, bestPlace, bestD
 end
 
 function Locations.nearestStation(position)

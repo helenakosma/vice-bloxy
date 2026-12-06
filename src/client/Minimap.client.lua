@@ -14,6 +14,8 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local Regions = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Regions"))
+
 local player = Players.LocalPlayer
 local data = HttpService:JSONDecode(ReplicatedStorage:WaitForChild("MinimapData").Value)
 local buildingFolder = ReplicatedStorage:WaitForChild("MinimapBuildings")
@@ -425,8 +427,16 @@ task.spawn(function()
 			local p = root.Position
 			refreshChunks(p)
 			local name = streetAt(p.X, p.Z)
+			-- Off the streets: the region's name (Shared/Regions: Harbourfront, Toronto
+			-- Harbour, Lake Ontario, later the islands), else the old district names
+			-- (the legacy south, only while it's built).
+			local legacy = ReplicatedStorage:GetAttribute("LegacySouth") == true
+			local water = not legacy and Regions.isWater(p.X, p.Z)
 			if not name then
-				if p.Z < -800 then
+				local region = not legacy and Regions.at(p.X, p.Z)
+				if region then
+					name = region.name
+				elseif p.Z < -800 then
 					name = "Toronto"
 				elseif p.Z > 700 then
 					name = "Port Lands"
@@ -434,7 +444,7 @@ task.spawn(function()
 					name = "Downtown"
 				end
 			end
-			street.Text = p.Y < -4 and "Underground · Line 1" or name
+			street.Text = (p.Y < -4 and not water) and "Underground · Line 1" or name
 		end
 	end
 end)

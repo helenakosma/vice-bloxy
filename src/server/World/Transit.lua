@@ -1,9 +1,11 @@
 -- Transit: subway Line 1 and the King St streetcar.
 --
 -- Line 1 runs straight under Yonge Street (x = LINE_X) through the 17 Toronto
--- stations from Finch to Union (positions in TorontoLayout), under the harbour to
--- Harbour and Central in the other city, then climbs out through an open cut onto
--- a viaduct to the elevated Portlands terminal in the industrial district. Underground stations have street entrance buildings, passages to a
+-- stations from Finch to Union (positions in TorontoLayout). Union is the southern
+-- terminal. (While the legacy south is built, World/Layout.LEGACY_SOUTH_ACTIVE,
+-- the line carries on under the harbour to Harbour and Central in the other city,
+-- then climbs out through an open cut onto a viaduct to the elevated Portlands
+-- terminal in the industrial district.) Underground stations have street entrance buildings, passages to a
 -- ticket hall just under the street, and stairs to an island platform between
 -- the two tracks (see StationKit).
 --
@@ -47,21 +49,30 @@ local ELEVATED = 16 -- track bed on the viaduct
 local PORT_HALF = 100 -- elevated station half-length
 local PARK_Y = -300 -- where vehicle models wait on the server
 
--- Line 1: the 17 Toronto stations from Finch to Union (TorontoLayout), then the
--- extension under the harbour to the other cities.
+-- Line 1: the 17 Toronto stations from Finch to Union (TorontoLayout). The legacy
+-- extension under the harbour to the other cities is only built with the legacy
+-- south (its stations were in what is now Toronto Harbour; their location ids
+-- resolve to Union: Catalog/Locations.ALIASES).
+local LEGACY = Layout.LEGACY_SOUTH_ACTIVE
 local STATIONS = {}
 for _, st in ipairs(TorontoLayout.STATIONS) do
 	table.insert(STATIONS, { name = st.name, z = st.z, tile = st.tile, tier = st.tier })
 end
-table.insert(STATIONS, { name = "HARBOUR", z = -560, tile = Color3.fromRGB(110, 170, 150), tier = "major" })
-table.insert(STATIONS, { name = "CENTRAL", z = 0, tile = Color3.fromRGB(190, 160, 200), tier = "major" })
-table.insert(STATIONS, { name = "PORTLANDS", z = 962, elevated = true })
+if LEGACY then
+	table.insert(STATIONS, { name = "HARBOUR", z = -560, tile = Color3.fromRGB(110, 170, 150), tier = "major" })
+	table.insert(STATIONS, { name = "CENTRAL", z = 0, tile = Color3.fromRGB(190, 160, 200), tier = "major" })
+	table.insert(STATIONS, { name = "PORTLANDS", z = 962, elevated = true })
+end
+local SOUTH_TERMINUS = STATIONS[#STATIONS].name
+Kit.SOUTH_TERMINUS = SOUTH_TERMINUS
 local STATION_NAMES = {}
 for _, st in ipairs(STATIONS) do
 	table.insert(STATION_NAMES, st.name)
 end
 local LINE_START = STATIONS[1].z - STATION_HALF - 30 -- tail tunnel past Finch
-local LINE_END = STATIONS[#STATIONS].z + PORT_HALF + 4
+-- Past the last station: the elevated terminal's buffer, or a short tail tunnel
+-- like Finch's.
+local LINE_END = STATIONS[#STATIONS].elevated and STATIONS[#STATIONS].z + PORT_HALF + 4 or STATIONS[#STATIONS].z + STATION_HALF + 30
 
 local TTC_RED = Color3.fromRGB(206, 30, 40)
 local CONCRETE = Color3.fromRGB(150, 148, 142)
@@ -252,42 +263,67 @@ local function findEntrances(station)
 	return found
 end
 
-function Transit.layout(shared)
-	-- 1. Vertical profile: deep until the last road it passes under, then up to the
-	--    viaduct, high enough to clear the industrial north road.
-	local southZ = STATIONS[#STATIONS - 1].z + STATION_HALF -- south end of the last underground station
-	local northRoadZ = Layout.INDUSTRIAL_NORTH_Z
-	local lastUnder = southZ + 125
-	for _, c in ipairs(crossings(southZ, northRoadZ - 30)) do
-		lastUnder = math.max(lastUnder, c.z + c.pad + 2)
-	end
-	local clearZ = northRoadZ - 26 -- must be up at viaduct height by here
-	local grade = (13 + 17) / math.max(clearZ - lastUnder, 1)
-	if grade > 0.2 then
-		warn(string.format("[Transit] steep climb to the viaduct: %.0f%%", grade * 100))
-	end
-	-- A midpoint on the straight climb keeps the grade even (no hump in the middle).
-	local xs = { LINE_START, lastUnder - 120, lastUnder, (lastUnder + clearZ) / 2, clearZ, clearZ + 26, LINE_END }
-	local ys = { RAIL, RAIL, -17, -2, 13, ELEVATED, ELEVATED }
-	state.railAt = monotone(xs, ys)
-	-- Crossovers { zA, xA, zB, xB }: northbound trains move from the east to the west
-	-- track just south of Finch; southbound from west to east just before Portlands.
+-- Line 1 ending underground at Union: level all the way, and the southbound trains
+-- cross to the east track in the gap between King's and Union's platforms (only
+-- about 80 studs, so this crossover is shorter and sharper than Finch's).
+local function layoutUnionTerminal()
+	state.railAt = monotone({ LINE_START, LINE_END }, { RAIL, RAIL })
 	local finchSouth = STATIONS[1].z + STATION_HALF + 20
 	state.finchCross = { finchSouth + 160, LINE_X + TRACK, finchSouth, LINE_X - TRACK }
-	local portNorth = STATIONS[#STATIONS].z - PORT_HALF - 15
-	state.portCross = { portNorth - 160, LINE_X - TRACK, portNorth, LINE_X + TRACK }
-	local railAt = state.railAt
-
-	-- Where the track comes out of the ground.
-	local surfaceZ = clearZ
-	for z = lastUnder, clearZ, 2 do
-		if railAt(z) >= 0 then
-			surfaceZ = z
-			break
-		end
+	local last, prev = STATIONS[#STATIONS], STATIONS[#STATIONS - 1]
+	local zB = last.z - STATION_HALF - 4
+	local zA = math.max(prev.z + STATION_HALF + 4, zB - 160)
+	state.portCross = { zA, LINE_X - TRACK, zB, LINE_X + TRACK }
+	if zB - zA < 120 then
+		print(string.format("[Transit] %s crossover is %d studs long (between the %s and %s platforms)", last.name, zB - zA, prev.name, last.name))
 	end
-	state.surfaceZ = surfaceZ
-	state.lastUnder = lastUnder
+	state.lastUnder = LINE_END + 125 -- no climb: the tunnel runs to the end
+	state.surfaceZ = LINE_END
+end
+
+function Transit.layout(shared)
+	if not LEGACY then
+		layoutUnionTerminal()
+	end
+	-- 1. Vertical profile: deep until the last road it passes under, then up to the
+	--    viaduct, high enough to clear the industrial north road.
+	if LEGACY then
+		local southZ = STATIONS[#STATIONS - 1].z + STATION_HALF -- south end of the last underground station
+		local northRoadZ = Layout.INDUSTRIAL_NORTH_Z
+		local lastUnder = southZ + 125
+		for _, c in ipairs(crossings(southZ, northRoadZ - 30)) do
+			lastUnder = math.max(lastUnder, c.z + c.pad + 2)
+		end
+		local clearZ = northRoadZ - 26 -- must be up at viaduct height by here
+		local grade = (13 + 17) / math.max(clearZ - lastUnder, 1)
+		if grade > 0.2 then
+			warn(string.format("[Transit] steep climb to the viaduct: %.0f%%", grade * 100))
+		end
+		-- A midpoint on the straight climb keeps the grade even (no hump in the middle).
+		local xs = { LINE_START, lastUnder - 120, lastUnder, (lastUnder + clearZ) / 2, clearZ, clearZ + 26, LINE_END }
+		local ys = { RAIL, RAIL, -17, -2, 13, ELEVATED, ELEVATED }
+		state.railAt = monotone(xs, ys)
+		-- Crossovers { zA, xA, zB, xB }: northbound trains move from the east to the west
+		-- track just south of Finch; southbound from west to east just before Portlands.
+		local finchSouth = STATIONS[1].z + STATION_HALF + 20
+		state.finchCross = { finchSouth + 160, LINE_X + TRACK, finchSouth, LINE_X - TRACK }
+		local portNorth = STATIONS[#STATIONS].z - PORT_HALF - 15
+		state.portCross = { portNorth - 160, LINE_X - TRACK, portNorth, LINE_X + TRACK }
+		local railAt = state.railAt
+
+		-- Where the track comes out of the ground.
+		local surfaceZ = clearZ
+		for z = lastUnder, clearZ, 2 do
+			if railAt(z) >= 0 then
+				surfaceZ = z
+				break
+			end
+		end
+		state.surfaceZ = surfaceZ
+		state.lastUnder = lastUnder
+	end
+	local railAt = state.railAt
+	local lastUnder, surfaceZ = state.lastUnder, state.surfaceZ
 
 	local holes = {}
 	local function hole(min, max)
@@ -296,8 +332,8 @@ function Transit.layout(shared)
 	end
 
 	-- 2. Tunnel corridor (deep part), stations, concourses, stairwells.
-	hole(V3(LINE_X - HALF - 1, RAIL - 2, LINE_START - 5), V3(LINE_X + HALF + 1, RAIL + TUNNEL_TOP + 1, lastUnder - 120))
-	for z = lastUnder - 120, surfaceZ, 10 do
+	hole(V3(LINE_X - HALF - 1, RAIL - 2, LINE_START - 5), V3(LINE_X + HALF + 1, RAIL + TUNNEL_TOP + 1, LEGACY and lastUnder - 120 or LINE_END + 2))
+	for z = lastUnder - 120, LEGACY and surfaceZ or lastUnder - 130, 10 do
 		local top = math.max(railAt(z), railAt(z + 10)) + TUNNEL_TOP + 1
 		if railAt(z + 10) + TUNNEL_TOP > -1 then
 			top = 2 -- open cut: through to the surface
@@ -406,9 +442,11 @@ function Transit.layout(shared)
 	state.holes = holes
 
 	-- 3. Keep buildings off the open cut, viaduct and the elevated station.
-	Util.markSegment(Vector2.new(LINE_X, state.lastUnder - 10), Vector2.new(LINE_X, LINE_END + 30), HALF + 4, Util.RESERVED, nil, true)
-	local port = STATIONS[#STATIONS]
-	Util.markSegment(Vector2.new(LINE_X, port.z + PORT_HALF), Vector2.new(LINE_X, port.z + PORT_HALF + 26), 8, Util.RESERVED, nil, true)
+	if LEGACY then
+		Util.markSegment(Vector2.new(LINE_X, state.lastUnder - 10), Vector2.new(LINE_X, LINE_END + 30), HALF + 4, Util.RESERVED, nil, true)
+		local port = STATIONS[#STATIONS]
+		Util.markSegment(Vector2.new(LINE_X, port.z + PORT_HALF), Vector2.new(LINE_X, port.z + PORT_HALF + 26), 8, Util.RESERVED, nil, true)
+	end
 end
 
 ---------------------------------------------------------------------------
@@ -573,8 +611,11 @@ local function buildLine(folder)
 	end
 	buildCrossover(folder, state.finchCross)
 	buildCrossover(folder, state.portCross)
-	-- End wall of the tunnel.
+	-- End walls of the tunnel (and of the tail past Union, when the line ends there).
 	Util.solid(folder, V3(HALF * 2 + 2, TUNNEL_TOP + 2, 1), CFrame.new(LINE_X, RAIL + TUNNEL_TOP / 2, LINE_START - 1), CONCRETE, M.Concrete)
+	if not STATIONS[#STATIONS].elevated then
+		Util.solid(folder, V3(HALF * 2 + 2, TUNNEL_TOP + 2, 1), CFrame.new(LINE_X, RAIL + TUNNEL_TOP / 2, LINE_END + 1), CONCRETE, M.Concrete)
+	end
 end
 
 ---------------------------------------------------------------------------
@@ -606,7 +647,7 @@ local function buildIslandPlatform(folder, station, rng)
 		local inner = LINE_X + side * HALF
 		Util.deco(folder, V3(0.2, 0.5, L), CFrame.new(inner - side * 0.1, bandTop, zc), Util.shade(tile, 0.55), M.SmoothPlastic)
 		local facing = V3(-side, 0, 0)
-		local header = side > 0 and "LINE 1  ·  NORTHBOUND TO FINCH  ·  PLATFORM 2" or "LINE 1  ·  SOUTHBOUND TO PORTLANDS  ·  PLATFORM 1"
+		local header = side > 0 and "LINE 1  ·  NORTHBOUND TO FINCH  ·  PLATFORM 2" or ("LINE 1  ·  SOUTHBOUND TO " .. SOUTH_TERMINUS .. "  ·  PLATFORM 1")
 		if station == STATIONS[1] and side > 0 then
 			header = "NO SERVICE  ·  TRAINS LEAVE FROM PLATFORM 1"
 		end
@@ -1099,7 +1140,7 @@ end
 ---------------------------------------------------------------------------
 local SUB_LEN, SUB_W, SUB_H, SUB_GAP = 48, 11.5, 12, 1.5
 local SUB_DOORS, SUB_DOOR_W, SUB_DOOR_H = { -16, 0, 16 }, 6.5, 10
-local LINE_TEXT = "LINE 1 YONGE  ·  FINCH ◀▶ UNION ◀▶ PORTLANDS"
+local LINE_TEXT = LEGACY and "LINE 1 YONGE  ·  FINCH ◀▶ UNION ◀▶ PORTLANDS" or "LINE 1 YONGE  ·  FINCH ◀▶ UNION"
 
 local function makeSubwayCar(parent, name, rng)
 	local model = Instance.new("Model")
@@ -1266,10 +1307,11 @@ local function hopTime(d, v, a)
 end
 
 -- Line 1 service. Trains always face north; car 1 is the south end.
--- Path 1 (northbound): Portlands on the east track, north through every station,
--- crossing to the west track south of Finch so it arrives at Finch's west side.
+-- Path 1 (northbound): the southern terminal (Union; Portlands with the legacy
+-- south) on the east track, north through every station, crossing to the west
+-- track south of Finch so it arrives at Finch's west side.
 -- Path 2 (southbound): from Finch's west track south, crossing to the east track
--- before Portlands. A train runs path 1 then path 2 and so on; at each terminal
+-- before the southern terminal. A train runs path 1 then path 2 and so on; at each terminal
 -- it reverses in place (path 1 ends where path 2 starts).
 local function subwayRoutes(vehicles)
 	local railAt = state.railAt
@@ -1343,7 +1385,7 @@ local function subwayRoutes(vehicles)
 			kind = "subway",
 			paths = { encodePoints(north), encodePoints(south) },
 			signs = { 1, -1 }, -- car order / facing along each path (trains always face north)
-			dests = { "FINCH", "PORTLANDS" },
+			dests = { "FINCH", SOUTH_TERMINUS },
 			stops = { northStops, southStops },
 			stopNames = { northNames, southNames },
 			trains = trains,

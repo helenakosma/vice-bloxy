@@ -48,7 +48,7 @@ return {
 		Speed = 80, -- studs per second between stations
 		Accel = 9, -- studs per second squared (speeding up and braking)
 		Dwell = 10, -- seconds with doors open at a station
-		TerminalDwell = 24, -- seconds at Finch and Portlands
+		TerminalDwell = 24, -- seconds at each terminal (Finch, and Union while the legacy south is off)
 
 		-- Random service delays. Every CheckEvery seconds (when no delay is running)
 		-- one roll decides: most of the time nothing, sometimes a delay of a kind.
@@ -86,6 +86,25 @@ return {
 		LoadAmount = 20, -- each top-up
 		Fare = 3, -- per subway entry or bus/streetcar boarding
 		TransferSeconds = 120, -- after paying, rides in this window are free
+	},
+
+	-- Lake Ontario and Toronto Harbour (geography and depths are in Shared/Regions).
+	Water = {
+		-- How the terrain water looks: a murky green-grey harbour.
+		Color = Color3.fromRGB(46, 74, 78),
+		Transparency = 0.3, -- 0 opaque .. 1 clear
+		Reflectance = 0.6,
+		WaveSize = 0.08,
+		WaveSpeed = 6,
+		HorizonColor = Color3.fromRGB(58, 84, 90), -- the flat plane past the terrain (client/LakeHorizon)
+
+		LadderSpacing = 120, -- studs between ladders up the dockwall
+
+		-- Safety (Services/WaterSafety). Swimming is allowed; nobody dies in the water.
+		CheckEvery = 0.5, -- seconds between checks (one loop for the whole server)
+		OutOfBoundsGrace = 8, -- seconds past the swim or map bounds before being brought back
+		LongSwimNotice = 45, -- seconds in the water before a "nearest ladder" hint
+		FellOutY = -90, -- below this (and not in an underground space), you've left the world
 	},
 
 	-- City advertising (billboards, station screens, train ads).

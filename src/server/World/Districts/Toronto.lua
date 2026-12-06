@@ -76,8 +76,9 @@ function Toronto.layout(ctx)
 		return road
 	end
 
-	-- Bridges from the other city's avenues across the harbour to Queens Quay.
-	for _, ending in ipairs(Roads.avenueEnds(ctx.shared.downtownRoads, "north")) do
+	-- Bridges from the other city's avenues across the harbour to Queens Quay
+	-- (only while the legacy south is built: Layout.LEGACY_SOUTH_ACTIVE).
+	for _, ending in ipairs(Roads.avenueEnds(ctx.shared.downtownRoads or {}, "north")) do
 		local x = ending.point.X
 		if ending.road.kind == "avenue" and x > b.minX + 80 and x < b.maxX - 80 then
 			add("Harbour Bridge " .. math.floor(x), "bridge", { Vector2.new(x, Util.MIN_Z), Vector2.new(x, b.maxZ - 5) })
@@ -310,7 +311,9 @@ function Toronto.build(ctx)
 	local roads = ctx.roads
 
 	Roads.render(ctx.makeFolder(folder, "Roads"), roads)
-	Util.seawall(ctx.makeFolder(folder, "Seawall"), Toronto.bounds, { north = true, west = true, east = true })
+	-- The south edge's sea wall; without the legacy south, World/Waterfront builds
+	-- the promenade and dockwall in front of it instead.
+	Util.seawall(ctx.makeFolder(folder, "Seawall"), Toronto.bounds, { north = true, west = true, east = true, south = ctx.shared.downtownRoads == nil })
 
 	local landmarks = ctx.makeFolder(folder, "Landmarks")
 	needle(landmarks, T.NEEDLE)

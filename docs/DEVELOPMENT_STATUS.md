@@ -12,7 +12,7 @@
 | Planned | not started |
 | Blocked | waiting on something |
 
-Updated 2026-12-01. See [Performance audit](PERFORMANCE_AUDIT.md) for
+Updated 2026-12-06. See [Performance audit](PERFORMANCE_AUDIT.md) for
 measurements, [Current state](CURRENT_STATE.md) for the code map, and
 [Society design](SOCIETY_DESIGN.md) for decisions.
 
@@ -21,6 +21,13 @@ measurements, [Current state](CURRENT_STATE.md) for the code map, and
 | System | Status | Notes |
 |---|---|---|
 | Toronto only (Miami / Vice Beach off) | Implemented, tested | `Layout.VICE_BEACH_ACTIVE = false`; the code is kept inactive |
+| Mainland Finch → Union → Harbourfront (legacy south off) | Implemented, **not yet tested** | `Layout.LEGACY_SOUTH_ACTIVE = false`: the Manhattan-style Downtown, Industrial, Suburbs, the Harbor Freeway, ramps and frontage road aren't generated (source kept). The expressway ends at Front St. District seeds are fixed per district, so Toronto generates as before. Spawn falls back to Yonge & Dundas. See [World geography](WORLD_GEOGRAPHY.md) |
+| Line 1 ends at Union (Harbour, Central, Portlands removed) | Implemented, **not yet tested** | `Transit.lua` and `StationKit.lua` (approved by the user 2026-12-06, despite the Codex note below). Union is the southern terminal; southbound trains cross to the east track in a 75-stud crossover between King and Union (Finch's is 160). Destination signs, boards and announcements use the terminus name. Location ids `station.harbour`, `station.central` and `station.portlands` already resolve to Union (`Catalog/Locations.ALIASES`). No saved data holds station ids. Setting `LEGACY_SOUTH_ACTIVE = true` rebuilds the old extension |
+| Region registry | Implemented, not yet tested | `Shared/Regions.lua`; [Region boundaries](REGION_BOUNDARIES.md). Phone and minimap name the harbour, lake and Harbourfront from it |
+| Waterfront: promenade, dockwall, beaches, Lake Ontario terrain water, depth zones, horizon | Implemented, **not yet tested** | `World/Waterfront.lua`, `client/LakeHorizon.client.lua`. The shoreline is a provisional straight line at z −770; [Waterfront design](WATERFRONT_DESIGN.md) |
+| Water safety and recovery (swimming allowed, soft bounds, return to the nearest waterfront place) | Implemented, **not yet tested** | `Services/WaterSafety.lua` replaces the "fell in the water" kill loop in `Main.server.lua`. With the legacy south on, the old rule applies |
+| Toronto Islands, Billy Bishop footprint | Planned (**waiting on you**) | Needs the projection decision ([World geography](WORLD_GEOGRAPHY.md) §4) |
+| Island ferries, ferry captain job, water taxis, private boats | Planned | Phases 4–7, after the islands |
 | Player profiles (DataStore, session locks, versioned, template reconcile) | Implemented | Pre-existing. A failed load isn't replaced by defaults. Concurrent-session behaviour is not yet tested with two servers |
 | Economy (server-authoritative pay and charge, transaction ids, ledger) | Implemented, tested | Pre-existing. Shopping and opportunities use transaction ids |
 | Phone router (request envelope, rate limit) | Implemented | Pre-existing |
@@ -60,9 +67,16 @@ what food restores, rest and company gains) is temporary too.
 ## Waiting on you
 
 - The balancing values above.
+- Toronto restructuring ([World geography](WORLD_GEOGRAPHY.md) §4–5): the
+  island projection (Option A recommended); whether to follow the real
+  dockwall profile (quays south of Queens Quay); keeping the short Union
+  crossover or an alternative.
+- Studio measurements before and after (`LEGACY_SOUTH_ACTIVE` true, then
+  false), as in World geography, "Measuring".
 
 ## Codex coordination
 
 Don't edit `Transit.lua`, `Transit.client.lua`, `TMUStation.lua` or
-`EatonCentre/Exterior.lua`. Gameplay places use location ids. The mall
+`EatonCentre/Exterior.lua`. Exception approved 2026-12-06: `Transit.lua`
+(Line 1 ends at Union, behind `Layout.LEGACY_SOUTH_ACTIVE`). Gameplay places use location ids. The mall
 builder makes the anchors for `eaton.*` places.

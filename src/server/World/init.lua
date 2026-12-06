@@ -9,6 +9,7 @@
 -- Every district lays out first, so later roads (bridges, extensions) are known
 -- before anything is built next to them.
 local Workspace = game:GetService("Workspace")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Util = require(script.Util)
 local Atmosphere = require(script.Atmosphere)
@@ -16,23 +17,35 @@ local Highways = require(script.Highways)
 local Buildings = require(script.Buildings)
 local Transit = require(script.Transit)
 local Layout = require(script.Layout)
+local TorontoLayout = require(script.TorontoLayout)
+local Waterfront = require(script.Waterfront)
+local Regions = require(ReplicatedStorage.Shared.Regions)
 
 local World = {}
 
 local SEED = 1986
 
--- Order matters: later districts connect to roads from earlier ones.
-local DISTRICTS = {
-	require(script.Districts.Downtown),
-	require(script.Districts.Toronto),
-	require(script.Districts.Industrial),
-	require(script.Districts.Suburbs),
+-- Order matters: later districts connect to roads from earlier ones. Each one's
+-- random seed comes from its fixed `seed` slot, not its place in the list, so
+-- switching a district off (Layout.LEGACY_SOUTH_ACTIVE, VICE_BEACH_ACTIVE)
+-- changes nothing about how the others are generated.
+local ALL_DISTRICTS = {
+	{ module = require(script.Districts.Downtown), seed = 0, active = Layout.LEGACY_SOUTH_ACTIVE },
+	{ module = require(script.Districts.Toronto), seed = 1, active = true },
+	{ module = require(script.Districts.Industrial), seed = 2, active = Layout.LEGACY_SOUTH_ACTIVE },
+	{ module = require(script.Districts.Suburbs), seed = 3, active = Layout.LEGACY_SOUTH_ACTIVE },
+	-- Vice Beach (Miami-inspired) is inactive while the game is Toronto-only.
+	{ module = require(script.Districts.ViceBeach), seed = 4, active = Layout.VICE_BEACH_ACTIVE },
+	-- Harbourfront's promenade and beaches, the shoreline and Lake Ontario. It
+	-- builds where the legacy south's harbour channel and bridges were.
+	{ module = Waterfront, seed = 5, active = not Layout.LEGACY_SOUTH_ACTIVE },
 }
--- Vice Beach (Miami-inspired) is inactive while the game is Toronto-only; see
--- Layout.VICE_BEACH_ACTIVE. It goes last, so leaving it out changes no other
--- district's random seed.
-if Layout.VICE_BEACH_ACTIVE then
-	table.insert(DISTRICTS, require(script.Districts.ViceBeach))
+local DISTRICTS, SEEDS = {}, {}
+for _, entry in ipairs(ALL_DISTRICTS) do
+	if entry.active then
+		table.insert(DISTRICTS, entry.module)
+		table.insert(SEEDS, entry.seed)
+	end
 end
 
 local function makeFolder(parent, name)
@@ -73,11 +86,25 @@ function World.build(Cars)
 		end
 	end
 	Atmosphere.apply()
+	-- Clients name places from Shared/Regions only once the legacy south is gone.
+	ReplicatedStorage:SetAttribute("LegacySouth", Layout.LEGACY_SOUTH_ACTIVE)
 
 	local root = makeFolder(Workspace, "City")
 	local shared = makeFolder(root, "Shared")
 	Util.beginDistrict("Shared")
-	buildWater(shared)
+	local buildStart = os.clock()
+	-- The legacy south sat in a sea of glass water tiles; the mainland has Lake
+	-- Ontario to the south instead (terrain water, built by World/Waterfront).
+	if Layout.LEGACY_SOUTH_ACTIVE then
+		buildWater(shared)
+	end
+	-- The shared region registry must agree with the map it describes.
+	local mainland = Regions.get("mainland").bounds
+	local tb = TorontoLayout.BOUNDS
+	if mainland.minX ~= tb.minX or mainland.maxX ~= tb.maxX or mainland.minZ ~= tb.minZ or mainland.maxZ ~= tb.maxZ then
+		warn(string.format("[World] Shared/Regions mainland (%d..%d, %d..%d) doesn't match TorontoLayout.BOUNDS (%d..%d, %d..%d)",
+			mainland.minX, mainland.maxX, mainland.minZ, mainland.maxZ, tb.minX, tb.maxX, tb.minZ, tb.maxZ))
+	end
 
 	local spawnCF = nil
 	local function setSpawn(cframe)
@@ -104,7 +131,7 @@ function World.build(Cars)
 		Util.beginDistrict(district.name)
 		local ctx = {
 			folder = makeFolder(root, district.name),
-			rng = Random.new(SEED + (i - 1) * 1000),
+			rng = Random.new(SEED + SEEDS[i] * 1000),
 			Cars = Cars,
 			makeFolder = makeFolder,
 			setSpawn = setSpawn,
@@ -123,6 +150,13 @@ function World.build(Cars)
 	-- Now that all underground space is known, build the land and water.
 	Util.beginDistrict("Shared")
 	Util.buildGround()
+
+	-- No district offered a spawn (the legacy Downtown used to): put one at Yonge &
+	-- Dundas. Main moves it to the arrival place (Catalog/Locations) anyway.
+	if not spawnCF then
+		local s = TorontoLayout.SANKOFA
+		setSpawn(CFrame.new((s.minX + s.maxX) / 2, Util.WALK_TOP + 0.5, (s.minZ + s.maxZ) / 2))
+	end
 
 	-- 2. Build: buildings and props per district, then highways and the skyline.
 	local info = { carSpawns = {}, jobCFrame = nil }
@@ -159,15 +193,18 @@ function World.build(Cars)
 	Util.beginDistrict("Shared")
 	Buildings.background(makeFolder(shared, "Skyline"), Random.new(SEED - 1))
 
-	-- Map data for the minimap (the south extension's stations too).
-	require(script.Minimap).publish({
+	-- Map data for the minimap (the legacy south extension's stations too, while
+	-- that is built; Line 1 otherwise ends at Union).
+	require(script.Minimap).publish(Layout.LEGACY_SOUTH_ACTIVE and {
 		{ "HARBOUR", 100, -560 },
 		{ "CENTRAL", 100, 0 },
 		{ "PORTLANDS", 100, 962 },
-	})
+	} or {})
 
 	root:SetAttribute("PartCount", Util.totalParts())
-	print(string.format("[World] Total: %d parts", Util.totalParts()))
+	root:SetAttribute("BuildSeconds", os.clock() - buildStart)
+	print(string.format("[World] Total: %d parts in %.1fs (legacy south %s)", Util.totalParts(), os.clock() - buildStart,
+		Layout.LEGACY_SOUTH_ACTIVE and "ON" or "off"))
 
 	info.spawnCFrame = spawnCF or CFrame.new(0, 5, 0)
 	info.jobCFrame = info.jobCFrame or info.spawnCFrame * CFrame.new(0, -0.75, 14)

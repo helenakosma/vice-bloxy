@@ -1,0 +1,122 @@
+{
+ "attribution": "Derived from OpenStreetMap data (c) OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright",
+ "frame": "u: metres east along the street grid, v: metres south along Yonge St, from Union subway station",
+ "points": {
+  "Union subway station (TTC)": {
+   "u_m": 0,
+   "v_m": 0,
+   "option_a": [
+    -250,
+    -1204
+   ],
+   "option_c": [
+    94,
+    -1204
+   ]
+  },
+  "Jack Layton Ferry Terminal": {
+   "u_m": 263,
+   "v_m": 585,
+   "option_a": [
+    -67,
+    -794
+   ],
+   "option_c": [
+    227,
+    -794
+   ]
+  },
+  "Centre Island ferry dock": {
+   "u_m": -561,
+   "v_m": 2379,
+   "option_a": [
+    -643,
+    461
+   ],
+   "option_c": [
+    -191,
+    461
+   ]
+  },
+  "Hanlan's Point ferry dock": {
+   "u_m": -1207,
+   "v_m": 1555,
+   "option_a": [
+    -1095,
+    -115
+   ],
+   "option_c": [
+    -519,
+    -115
+   ]
+  },
+  "Ward's Island ferry dock": {
+   "u_m": 1314,
+   "v_m": 1917,
+   "option_a": [
+    670,
+    138
+   ],
+   "option_c": [
+    762,
+    138
+   ]
+  },
+  "Billy Bishop airport (aerodrome centre)": {
+   "u_m": -1756,
+   "v_m": 1388,
+   "option_a": [
+    -1479,
+    -233
+   ],
+   "option_c": [
+    -798,
+    -233
+   ]
+  },
+  "Billy Bishop island ferry terminal": {
+   "u_m": -1613,
+   "v_m": 905,
+   "option_a": [
+    -1380,
+    -571
+   ],
+   "option_c": [
+    -726,
+    -571
+   ]
+  },
+  "Bathurst St airport ferry terminal (mainland)": {
+   "u_m": -1680,
+   "v_m": 719,
+   "option_a": [
+    -1427,
+    -701
+   ],
+   "option_c": [
+    -760,
+    -701
+   ]
+  },
+  "Yonge St water taxi": {
+   "u_m": 297,
+   "v_m": 457,
+   "option_a": [
+    -43,
+    -884
+   ],
+   "option_c": [
+    245,
+    -884
+   ]
+  },
+  "Runway 08/26 length": {
+   "m": 1214,
+   "studs_at_0.70": 850
+  },
+  "Runway 06/24 length": {
+   "m": 744,
+   "studs_at_0.70": 521
+  }
+ }
+}

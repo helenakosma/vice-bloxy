@@ -255,16 +255,25 @@ function Highways.layout(shared)
 	-- Without Vice Beach the expressway and the Harbor Freeway end where they
 	-- used to run on to the suspension bridge: closed off with a barrier.
 	local bridge = Layout.VICE_BEACH_ACTIVE
-	add({ name = "Expressway", width = Layout.EXPRESSWAY_WIDTH, lanes = 3, control = Layout.EXPRESSWAY, median = true, pillarsInWater = true, closedEnd = not bridge })
-	add({ name = "HarborFreeway", width = Layout.HARBOR_WIDTH, lanes = 2, control = Layout.HARBOR, median = true, pillarsInWater = true, lift = 0.03, closedEnd = not bridge })
+	-- Without the legacy south (Layout.LEGACY_SOUTH_ACTIVE) only the 401 and the
+	-- expressway's mainland part are built: it comes down to street level and
+	-- ends at Front St, so it needs no closed end. The Harbor Freeway, the ramps
+	-- and the frontage road all ran over the harbour or the old downtown.
+	local legacy = Layout.LEGACY_SOUTH_ACTIVE
+	add({ name = "Expressway", width = Layout.EXPRESSWAY_WIDTH, lanes = 3, control = Layout.EXPRESSWAY, median = true, pillarsInWater = true, closedEnd = legacy and not bridge })
+	if legacy then
+		add({ name = "HarborFreeway", width = Layout.HARBOR_WIDTH, lanes = 2, control = Layout.HARBOR, median = true, pillarsInWater = true, lift = 0.03, closedEnd = not bridge })
+	end
 	add({ name = "Highway401", width = Layout.HWY401_WIDTH, lanes = 4, control = Layout.HWY401, median = true })
 	if bridge then
 		add({ name = "SuspensionBridge", width = Layout.EXPRESSWAY_WIDTH, lanes = 3, control = Layout.BRIDGE, median = true, towersX = Layout.BRIDGE_TOWERS_X })
 	end
-	for _, name in ipairs({ "NorthConnector", "SouthConnector", "Industrial" }) do
-		add({ name = name .. "Ramp", width = W, lanes = 1, control = Layout.RAMPS[name], pillarsInWater = true, lift = 0.05 })
+	if legacy then
+		for _, name in ipairs({ "NorthConnector", "SouthConnector", "Industrial" }) do
+			add({ name = name .. "Ramp", width = W, lanes = 1, control = Layout.RAMPS[name], pillarsInWater = true, lift = 0.05 })
+		end
+		add({ name = "FrontageRoad", width = W, lanes = 1, control = frontageControl(shared and shared.downtownRoads), lift = 0.05 })
 	end
-	add({ name = "FrontageRoad", width = W, lanes = 1, control = frontageControl(shared and shared.downtownRoads), lift = 0.05 })
 
 	for _, hw in ipairs(list) do
 		for i = 1, #hw.points - 1 do
@@ -523,7 +532,11 @@ local function render(folder, hw)
 				best, bestD = i, d
 			end
 		end
-		gantry(folder, hw, best, sign.text)
+		-- A sign whose spot this highway doesn't reach (its far end was left out)
+		-- isn't put up at the nearest end instead.
+		if bestD < 150 then
+			gantry(folder, hw, best, sign.text)
+		end
 	end
 end
 

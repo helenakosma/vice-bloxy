@@ -17,6 +17,21 @@ Layout.VICE_BEACH = { minX = 1100, maxX = 2300, minZ = -300, maxZ = 1300 }
 -- the suspension bridge and their signs back exactly as they were.
 Layout.VICE_BEACH_ACTIVE = false
 
+-- The legacy south: the Manhattan-style Downtown, the Industrial district (with
+-- Line 1's Harbour, Central and Portlands stations), the Suburbs, the Harbor
+-- Freeway, its ramps and the frontage road. All of it sat where Toronto Harbour
+-- and the Toronto Islands are, so it is out of the playable world: the mainland
+-- runs from Finch to Union and Harbourfront, and Lake Ontario starts at the shore
+-- (World/Waterfront, Shared/Regions). The source is kept, inactive; setting this
+-- to true builds the old south again exactly as before (use it to measure the
+-- world before and after). Vice Beach needs it: its bridge starts in the south.
+-- Line 1 then ends at Union (World/Transit); with it on, the line carries on to
+-- the legacy Harbour, Central and Portlands stations as before.
+Layout.LEGACY_SOUTH_ACTIVE = false
+if not Layout.LEGACY_SOUTH_ACTIVE then
+	Layout.VICE_BEACH_ACTIVE = false
+end
+
 ---------------------------------------------------------------------------
 -- Surface roads that several districts need to agree on
 ---------------------------------------------------------------------------
@@ -62,7 +77,7 @@ local EAST_LANES = EX + 25 -- centre of the expressway's east-side lanes
 -- Road / Spadina corridor through Toronto -> rises -> over the harbour -> down the
 -- west side of downtown -> along the industrial south edge -> the bridge.
 local H401 = TorontoLayout.HWY401_Z
-Layout.EXPRESSWAY = {
+Layout.EXPRESSWAY_LEGACY = {
 	Vector3.new(EX, 26, H401),
 	Vector3.new(EX, 26, H401 + 90),
 	Vector3.new(EX, S, H401 + 380),
@@ -73,6 +88,15 @@ Layout.EXPRESSWAY = {
 	Vector3.new(EX + 48, 26, 1082),
 	Vector3.new(EX + 110, 26, 1100),
 	Vector3.new(560, 26, 1100),
+}
+-- Without the legacy south the expressway stays at street level after it comes
+-- down from the 401 and ends at Front St (it used to rise north of Front and fly
+-- over the harbour to the old downtown).
+Layout.EXPRESSWAY = Layout.LEGACY_SOUTH_ACTIVE and Layout.EXPRESSWAY_LEGACY or {
+	Vector3.new(EX, 26, H401),
+	Vector3.new(EX, 26, H401 + 90),
+	Vector3.new(EX, S, H401 + 380),
+	Vector3.new(EX, S, TorontoLayout.FRONT_Z),
 }
 
 -- Highway 401: across North York on a deck, down to street level at Toronto's
@@ -178,11 +202,13 @@ function Layout.frontage(zA, zB, lenA, lenB)
 end
 
 -- Overhead gantry signs: placed at the highway sample nearest to `at`.
+-- (Highways only places a sign if its highway passes within reach of `at`.)
+local LEGACY = Layout.LEGACY_SOUTH_ACTIVE
 Layout.SIGNS = {
 	Expressway = {
 		{ at = Vector2.new(EX, H401 + 700), text = "ALLEN RD  ·  DOWNTOWN" },
-		{ at = Vector2.new(EX, TorontoLayout.shiftZ(-3054)), text = "BLOOR ST  ·  1 KM" },
-		{ at = Vector2.new(EX, -1300), text = "DOWNTOWN  ·  HARBOR FWY" },
+		{ at = Vector2.new(EX, TorontoLayout.shiftZ(-3054)), text = LEGACY and "BLOOR ST  ·  1 KM" or "BLOOR ST  ·  FRONT ST" },
+		{ at = Vector2.new(EX, -1300), text = LEGACY and "DOWNTOWN  ·  HARBOR FWY" or "FRONT ST  ·  UNION" },
 		{ at = Vector2.new(EX, -200), text = "DOWNTOWN  EXIT" },
 		{ at = Vector2.new(EX, 760), text = Layout.VICE_BEACH_ACTIVE and "INDUSTRIAL  ·  VICE BEACH" or "INDUSTRIAL  ·  PORT LANDS" },
 		Layout.VICE_BEACH_ACTIVE and { at = Vector2.new(-100, 1100), text = "VICE BEACH  ·  BRIDGE" } or nil,

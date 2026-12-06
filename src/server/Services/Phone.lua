@@ -8,6 +8,8 @@ local Settings = require(ReplicatedStorage.Shared.Economy)
 local PlayerData = require(script.Parent.PlayerData)
 local Router = require(script.Parent.Router)
 local TorontoLayout = require(script.Parent.Parent.World.TorontoLayout)
+local Layout = require(script.Parent.Parent.World.Layout)
+local Regions = require(ReplicatedStorage.Shared.Regions)
 
 local Phone = {}
 
@@ -28,6 +30,11 @@ local function neighbourhood(player)
 		return "Unknown"
 	end
 	local p = root.Position
+	-- On the water, Harbourfront's promenade, or (later) the islands: the region's name.
+	local region = not Layout.LEGACY_SOUTH_ACTIVE and Regions.at(p.X, p.Z)
+	if region and region.id ~= "mainland" then
+		return region.name
+	end
 	if p.Z < -800 and math.abs(p.X - TorontoLayout.YONGE_X) < 1300 then
 		local best, bestD = nil, math.huge
 		for _, s in ipairs(TorontoLayout.STATIONS) do
@@ -37,6 +44,8 @@ local function neighbourhood(player)
 			end
 		end
 		return nice(best) .. ", Toronto"
+	elseif not Layout.LEGACY_SOUTH_ACTIVE then
+		return "Toronto"
 	elseif p.Z > 700 then
 		return "Port Lands"
 	elseif p.X < -700 then

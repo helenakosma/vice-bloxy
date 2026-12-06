@@ -15,6 +15,8 @@ This snapshot covers the local working tree, including Eaton Centre and transit 
 | [src/client](../src/client), [src/shared](../src/shared) | Client UI, transit motion, driving and visual effects. Shared modules hold gameplay settings, balance values, catalogs, physics, and asset IDs. |
 | [assets/textures](../assets/textures), [tools/eaton](../tools/eaton) | Texture PNG sources and offline mall plan extraction, Lua generation and tenant tooling. Runtime texture IDs live in `Assets.lua`. `AssetCheck.client.lua` reports load failures. |
 
+**Update 2026-12-06 (Toronto restructuring, not yet tested):** with `Layout.LEGACY_SOUTH_ACTIVE = false` the build list is Toronto and Waterfront only. Downtown (Manhattan-style), Industrial, Suburbs, the Harbor Freeway, the ramps and the frontage road are kept in source but not generated. Lake Ontario starts at a promenade and dockwall south of Queens Quay. Line 1 ends at Union. See [World geography](WORLD_GEOGRAPHY.md), [Region boundaries](REGION_BOUNDARIES.md) and [Waterfront design](WATERFRONT_DESIGN.md). The paragraphs below describe the state before that change, which `LEGACY_SOUTH_ACTIVE = true` still builds.
+
 The active build list contains Downtown (Manhattan-style), Toronto, Industrial, and Suburbs. Industrial and Suburbs largely supply roads. The first district offering a player spawn wins, so list order matters. Players still spawn in the legacy Downtown district.
 
 **Vice Beach (Miami-inspired) is disabled.** The game is Toronto-only. `Layout.VICE_BEACH_ACTIVE = false` leaves it out:
