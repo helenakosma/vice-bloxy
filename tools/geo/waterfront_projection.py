@@ -179,69 +179,173 @@ def main():
         draw(os.path.join(root, 'docs/geo/layout-option-%s.svg' % key), title, f, shore, islands, runways, ferries, airport, pts)
 
 def draw(path, title, f, shore, islands, runways, ferries, airport, pts):
-    X0, X1, Z0, Z1, P = -2700, 3200, -1750, 2300, 0.2
-    W, H = (X1 - X0) * P, (Z1 - Z0) * P
-    sx = lambda x: (x - X0) * P
-    sz = lambda z: (z - Z0) * P
-    o = ['<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" font-family="Helvetica, Arial, sans-serif" font-size="11">' % (W, H + 120, W, H + 120)]
-    rect = lambda x0, z0, x1, z1, st: o.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" %s/>' % (sx(x0), sz(z0), (x1 - x0) * P, (z1 - z0) * P, st))
-    poly = lambda pts_, st, closed=False: o.append('<%s points="%s" %s/>' % ('polygon' if closed else 'polyline', ' '.join('%.1f,%.1f' % (sx(x), sz(z)) for x, z in pts_), st))
-    text = lambda x, z, t, st='': o.append('<text x="%.1f" y="%.1f" %s>%s</text>' % (sx(x), sz(z), st, t))
+    """One SVG: the waterfront under projection f (left), a whole-map overview
+    with the removed legacy content (right), and a legend underneath."""
+    from html import escape
+    SHORE = -770  # Regions.PROMENADE_Z
+    # Main panel: game window and its place on the page.
+    X0, X1, Z0, Z1, P = -2700, 3200, -1760, 2000, 0.2
+    MX, MY = 20, 56
+    MW, MH = (X1 - X0) * P, (Z1 - Z0) * P
+    # Overview panel.
+    OX0, OX1, OZ0, OZ1, Q = -2000, 2500, -9900, 1700, 0.058
+    OX, OY = MX + MW + 30, MY
+    OW, OH = (OX1 - OX0) * Q, (OZ1 - OZ0) * Q
+    W = OX + OW + 20
+    LEGEND_Y = MY + MH + 30
+    H = LEGEND_Y + 150
+
+    o = []
+    add = o.append
+    sx = lambda x: MX + (x - X0) * P
+    sz = lambda z: MY + (z - Z0) * P
+    ox = lambda x: OX + (x - OX0) * Q
+    oz = lambda z: OY + (z - OZ0) * Q
+    HALO = 'paint-order="stroke" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"'
+
+    def rect(x0, z0, x1, z1, st, tx=sx, tz=sz):
+        add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" %s/>' % (tx(x0), tz(z0), tx(x1) - tx(x0), tz(z1) - tz(z0), st))
+
+    def line(pts_, st, closed=False, tx=sx, tz=sz):
+        if len(pts_) < 2:
+            return
+        add('<%s points="%s" %s/>' % ('polygon' if closed else 'polyline', ' '.join('%.1f,%.1f' % (tx(x), tz(z)) for x, z in pts_), st))
+
+    def label(px, py, text, st='', size=11, anchor='start', rotate=None):
+        tr = ' transform="rotate(%d %.1f %.1f)"' % (rotate, px, py) if rotate else ''
+        add('<text x="%.1f" y="%.1f" font-size="%s" text-anchor="%s" %s %s%s>%s</text>' % (px, py, size, anchor, HALO, st, tr, escape(text)))
+
+    add('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" font-family="Helvetica, Arial, sans-serif">' % (W, H, W, H))
+    add('<rect width="100%" height="100%" fill="#ffffff"/>')
+    add('<defs>'
+        '<clipPath id="main"><rect x="%.1f" y="%.1f" width="%.1f" height="%.1f"/></clipPath>' % (MX, MY, MW, MH) +
+        '<clipPath id="overview"><rect x="%.1f" y="%.1f" width="%.1f" height="%.1f"/></clipPath>' % (OX, OY, OW, OH) +
+        '<clipPath id="water"><rect x="%.1f" y="%.1f" width="%.1f" height="%.1f"/></clipPath>' % (MX, sz(SHORE), MW, sz(Z1) - sz(SHORE)) +
+        '<pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#c0392b" stroke-width="1.2" stroke-opacity="0.5"/></pattern>'
+        '</defs>')
+    add('<text x="%d" y="26" font-size="17" font-weight="bold">%s</text>' % (MX, escape('Vice Bloxy waterfront layout · ' + title)))
+    add('<text x="%d" y="45" font-size="12" fill="#555">%s</text>' % (MX, escape('PROVISIONAL: islands, airport and ferry routes are real geography projected with this option; nothing is built there until a projection is approved.')))
+
+    # ---- Main panel -------------------------------------------------------
+    add('<g clip-path="url(#main)">')
     rect(X0, Z0, X1, Z1, 'fill="#cfe0e6"')
-    rect(-1900, -770, 2400, 1700, 'fill="none" stroke="#5f8fa3" stroke-dasharray="6 4"')
-    text(-1890, 1690, 'terrain water (Regions.LAKE_TERRAIN)', 'fill="#5f8fa3"')
-    rect(-1500, -800, 1600, 600, 'fill="none" stroke="#2f6f8f" stroke-dasharray="2 3"')
-    text(1100, 590, 'swim bounds', 'fill="#2f6f8f"')
-    # Land: skirt, mainland, promenade.
-    rect(X0, Z0, -1150, -770, 'fill="#c9cfbf"')
-    rect(1150, Z0, X1, -770, 'fill="#c9cfbf"')
-    rect(-1150, Z0, 1150, -800, 'fill="#d8d6d0"')
-    rect(-1150, -800, 1150, -770, 'fill="#ebe5d6"')
+    rect(X0, Z0, -1150, SHORE, 'fill="#d3d8c8"')
+    rect(1150, Z0, X1, SHORE, 'fill="#d3d8c8"')
+    rect(-1150, Z0, 1150, -800, 'fill="#dedbd4"')
+    rect(-1150, -800, 1150, SHORE, 'fill="#efe9dc"')
     for bx0, bx1 in ((476, 566), (-700, -630)):
-        rect(bx0, -800, bx1, -770, 'fill="#ecd9a0"')
-    # Legacy (removed) south.
-    for (x0, x1, z0, z1, n) in ((-700, 594, -730, 700, 'legacy Downtown'), (-700, 594, 700, 1200, 'legacy Industrial'), (-1800, -700, -730, 1200, 'legacy Suburbs'), (1100, 2300, -300, 1300, 'legacy Vice Beach')):
-        rect(x0, z0, x1, z1, 'fill="none" stroke="#c0392b" stroke-width="1.2" stroke-dasharray="7 5"')
-        text(x0 + 15, z0 + 60, n + ' (not generated)', 'fill="#c0392b"')
-    for n, z in (('HARBOUR', -560), ('CENTRAL', 0), ('PORTLANDS', 962)):
-        o.append('<g stroke="#c0392b" stroke-width="2"><line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f"/><line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f"/></g>' % (sx(80), sz(z - 20), sx(120), sz(z + 20), sx(80), sz(z + 20), sx(120), sz(z - 20)))
-        text(130, z + 5, n + ' stn (removed)', 'fill="#c0392b"')
-    # Real geography under this option.
-    for line in shore:
-        poly([f(u, v) for u, v in line], 'fill="none" stroke="#33495a" stroke-width="1"')
-    for line in islands:
-        closed = line[0] == line[-1]
-        poly([f(u, v) for u, v in line], ('fill="#b9cf9a" fill-opacity="0.85" stroke="#55703a" stroke-width="0.8"' if closed else 'fill="none" stroke="#55703a" stroke-width="0.9"'), closed)
-    for line in airport:
-        poly([f(u, v) for u, v in line], 'fill="none" stroke="#7d3c98" stroke-width="1.2" stroke-dasharray="4 2"')
-    for ref, line in runways:
-        poly([f(u, v) for u, v in line], 'fill="none" stroke="#7d3c98" stroke-width="3"')
-    for name, line in ferries:
-        poly([f(u, v) for u, v in line], 'fill="none" stroke="#d35400" stroke-width="1.5" stroke-dasharray="5 3"')
-    # In-game streets.
+        rect(bx0, -800, bx1, SHORE, 'fill="#ecd9a0"')
+    line([(X0, SHORE), (X1, SHORE)], 'fill="none" stroke="#5d5a55" stroke-width="2"')
+    # Streets (in game).
     for n, z in (('Queen St', -1616), ('King St', -1293), ('Front St', -1040), ('Queens Quay', -836)):
-        o.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#ffffff" stroke-width="%.1f"/>' % (sx(-1110), sz(z), sx(1110), sz(z), 64 * P))
-        text(-1140, z - 10, n, 'fill="#555"')
+        add('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#ffffff" stroke-width="%.1f"/>' % (sx(-1110), sz(z), sx(1110), sz(z), 64 * P))
     for n, x in (('Bathurst', -790), ('University', -520), ('Bay', -325), ('Yonge', 100), ('Church', 303), ('Jarvis', 464), ('Sherbourne', 650), ('Parliament', 900)):
-        o.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#ffffff" stroke-width="%.1f"/>' % (sx(x), sz(Z0), sx(x), sz(-836), 40 * P))
-        text(x + 6, Z0 + 40, n, 'fill="#555" transform="rotate(0)"')
+        add('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#ffffff" stroke-width="%.1f"/>' % (sx(x), sz(Z0), sx(x), sz(-836), 40 * P))
+    for n, x in (('Bathurst', -790), ('University', -520), ('Bay', -325), ('Yonge', 100), ('Church', 303), ('Jarvis', 464), ('Sherbourne', 650), ('Parliament', 900)):
+        label(sx(x) + 3, sz(-1460), n, 'fill="#666"', 10, 'middle', -90)
+    for n, z in (('Queen St', -1616), ('King St', -1293), ('Front St', -1040), ('Queens Quay', -836)):
+        label(sx(-1140), sz(z) - 8, n, 'fill="#666"', 10)
     rect(69, -1105, 131, -895, 'fill="#e74c3c"')
-    text(140, -1000, 'UNION (Line 1 terminus)', 'fill="#b03a2e" font-weight="bold"')
+    label(sx(140), sz(-1000) + 4, 'UNION · Line 1 terminus', 'fill="#b03a2e" font-weight="bold"', 11)
     rect(-473, -965, -369, -901, 'fill="#8e6e53"')
-    text(-470, -975, 'Union Station', 'fill="#5d4037"')
-    o.append('<circle cx="%.1f" cy="%.1f" r="5" fill="#d35400"/>' % (sx(-67), sz(-784)))
-    text(-60, -745, 'ferry.jack_layton (in game)', 'fill="#d35400"')
-    for k in ('Jack Layton Ferry Terminal', 'Centre Island ferry dock', "Ward's Island ferry dock", "Hanlan's Point ferry dock", 'Billy Bishop airport (aerodrome centre)'):
+    label(sx(-421), sz(-975), 'Union Station', 'fill="#5d4037"', 10, 'middle')
+    label(sx(-1890), sz(-1600), 'outside the map (plain ground)', 'fill="#6b7360" font-style="italic"', 10)
+    label(sx(1170), sz(-1600), 'outside the map (plain ground)', 'fill="#6b7360" font-style="italic"', 10)
+    # Real geography, water side only.
+    add('<g clip-path="url(#water)">')
+    for ln in shore:
+        line([f(u, v) for u, v in ln], 'fill="none" stroke="#33495a" stroke-width="1" stroke-dasharray="3 2"')
+    for ln in islands:
+        closed = ln[0] == ln[-1]
+        line([f(u, v) for u, v in ln], ('fill="#b9cf9a" stroke="#55703a" stroke-width="0.8"' if closed else 'fill="none" stroke="#55703a" stroke-width="1"'), closed)
+    for ln in airport:
+        line([f(u, v) for u, v in ln], 'fill="#e8dcef" fill-opacity="0.6" stroke="#7d3c98" stroke-width="1.2" stroke-dasharray="4 2"')
+    for ref, ln in runways:
+        line([f(u, v) for u, v in ln], 'fill="none" stroke="#7d3c98" stroke-width="3.5" stroke-linecap="round"')
+    for name, ln in ferries:
+        line([f(u, v) for u, v in ln], 'fill="none" stroke="#d35400" stroke-width="1.6" stroke-dasharray="6 3"')
+    add('</g>')
+    rect(-1900, SHORE, 2400, 1700, 'fill="none" stroke="#3d7a94" stroke-width="1.2" stroke-dasharray="8 4"')
+    label(sx(2390), sz(1690), 'terrain water', 'fill="#3d7a94"', 10, 'end')
+    rect(-1500, -800, 1600, 600, 'fill="none" stroke="#1f5f7f" stroke-width="1" stroke-dasharray="2 3"')
+    label(sx(1590), sz(590), 'swim bounds', 'fill="#1f5f7f"', 10, 'end')
+    # Docks and the airport.
+    jx, jz = f(*pts['Jack Layton Ferry Terminal'])
+    add('<circle cx="%.1f" cy="%.1f" r="4" fill="none" stroke="#d35400" stroke-width="1.5"/>' % (sx(jx), sz(jz)))
+    add('<circle cx="%.1f" cy="%.1f" r="5" fill="#d35400" stroke="#fff"/>' % (sx(-67), sz(-784)))
+    label(sx(-67) + 9, sz(-784) + 16, 'Jack Layton Ferry Terminal', 'fill="#a04000" font-weight="bold"', 11)
+    for k, dx, dy, anchor in (('Centre Island ferry dock', -9, -7, 'end'), ("Hanlan's Point ferry dock", 9, 4, 'start'), ("Ward's Island ferry dock", 9, -7, 'start')):
         x, z = f(*pts[k])
-        o.append('<circle cx="%.1f" cy="%.1f" r="3.5" fill="#1a1a1a"/>' % (sx(x), sz(z)))
-        text(x + 8, z + 4, k + (' (real)' if k.startswith('Jack') else ''), 'fill="#1a1a1a"')
-    o.append('<text x="10" y="%d" font-size="15" font-weight="bold">Vice Bloxy waterfront layout. %s</text>' % (H + 22, title))
-    o.append('<text x="10" y="%d">Grey: mainland as built (the promenade is lighter, the beaches sand-coloured). Green-grey: plain ground past the map edge. Red dashed: legacy content, no longer generated.</text>' % (H + 42))
-    o.append('<text x="10" y="%d">Green: islands, dark line: real shoreline, purple: Billy Bishop runways and outline, orange dashed: real ferry routes, all projected with this option (PROVISIONAL, needs approval).</text>' % (H + 60))
-    o.append('<text x="10" y="%d">Black dots: real docks and the airport under this option. Studs, north up (-Z). 1 px = 5 studs.</text>' % (H + 78))
-    o.append('<text x="10" y="%d" fill="#444">Geography (c) OpenStreetMap contributors, ODbL 1.0 (openstreetmap.org/copyright). Generated by tools/geo/waterfront_projection.py.</text>' % (H + 100))
-    o.append('</svg>')
+        add('<circle cx="%.1f" cy="%.1f" r="4" fill="#1a1a1a" stroke="#fff"/>' % (sx(x), sz(z)))
+        label(sx(x) + dx, sz(z) + dy, k, 'fill="#1a1a1a"', 11, anchor)
+    ax, az = f(*pts['Billy Bishop airport (aerodrome centre)'])
+    top = min((f(u, v)[1] for ln in airport for u, v in ln), default=az)
+    label(sx(ax), sz(top) - 6, 'Billy Bishop Airport (reserved)', 'fill="#5b2c6f" font-weight="bold"', 11, 'middle')
+    # North arrow and scale bar.
+    bx, by = MX + 16, MY + MH - 20
+    add('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#222" stroke-width="3"/>' % (bx, by, bx + 1000 * P, by))
+    label(bx, by - 7, '1,000 studs', 'fill="#222"', 10)
+    add('<path d="M %.1f %.1f l 7 18 l -7 -5 l -7 5 z" fill="#222"/>' % (MX + MW - 24, MY + 12))
+    label(MX + MW - 24, MY + 44, 'N (grid)', 'fill="#222"', 10, 'middle')
+    add('</g>')
+    add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="none" stroke="#888"/>' % (MX, MY, MW, MH))
+
+    # ---- Overview panel -----------------------------------------------------
+    add('<text x="%.1f" y="%.1f" font-size="12" font-weight="bold">Whole map</text>' % (OX, OY - 8))
+    add('<g clip-path="url(#overview)">')
+    rect(OX0, OZ0, OX1, OZ1, 'fill="#d3d8c8"', ox, oz)
+    rect(OX0, SHORE, OX1, OZ1, 'fill="#cfe0e6"', ox, oz)
+    rect(-1150, -9520, 1150, -800, 'fill="#dedbd4" stroke="#777" stroke-width="0.6"', ox, oz)
+    add('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#e74c3c" stroke-width="2"/>' % (ox(100), oz(-9084), ox(100), oz(-1000)))
+    for z, n in ((-9084, 'Finch'), (-4274, 'Bloor'), (-3131, 'Dundas'), (-1000, 'Union')):
+        add('<circle cx="%.1f" cy="%.1f" r="2.5" fill="#e74c3c"/>' % (ox(100), oz(z)))
+        label(ox(100) + 6, oz(z) + 3, n, 'fill="#333"', 9)
+    for (x0, x1, z0, z1, n) in ((-700, 594, -730, 700, 'Downtown'), (-700, 594, 700, 1200, 'Industrial'), (-1800, -700, -730, 1200, 'Suburbs'), (1100, 2300, -300, 1300, 'Vice Beach')):
+        rect(x0, z0, x1, z1, 'fill="url(#hatch)" stroke="#c0392b" stroke-width="0.8"', ox, oz)
+        label(ox(x0) + 3, oz(z0) + 10, n, 'fill="#922b21"', 8)
+    # Removed Line 1 extension south of Union.
+    add('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="3 2"/>' % (ox(100), oz(-1000), ox(100), oz(962)))
+    for z, n in ((-560, 'Harbour'), (0, 'Central'), (962, 'Portlands')):
+        add('<circle cx="%.1f" cy="%.1f" r="2.5" fill="#fff" stroke="#c0392b" stroke-width="1.2"/>' % (ox(100), oz(z)))
+    label(ox(100) + 6, oz(962) + 3, 'Portlands (removed)', 'fill="#922b21"', 8)
+    rect(max(X0, OX0), Z0, min(X1, OX1), Z1, 'fill="none" stroke="#222" stroke-width="1" stroke-dasharray="3 2"', ox, oz)
+    label(ox(min(X1, OX1)) - 3, oz(Z0) - 3, 'waterfront view', 'fill="#222"', 8, 'end')
+    add('</g>')
+    add('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="none" stroke="#888"/>' % (OX, OY, OW, OH))
+    label(OX, OY + OH + 14, 'Red hatched: legacy districts and the', 'fill="#922b21"', 9)
+    label(OX, OY + OH + 25, 'Harbour, Central and Portlands stations,', 'fill="#922b21"', 9)
+    label(OX, OY + OH + 36, 'no longer generated (source kept).', 'fill="#922b21"', 9)
+
+    # ---- Legend ----------------------------------------------------------------
+    items = [
+        ('rect', '#dedbd4', 'Mainland as built (streets in white)'),
+        ('rect', '#efe9dc', 'Promenade (new), beaches in sand'),
+        ('line', '#5d5a55', 'Dockwall: the in-game shoreline, z −770'),
+        ('dash', '#33495a', 'Real shoreline (OSM), projected'),
+        ('rect', '#b9cf9a', 'Toronto Islands (OSM), projected'),
+        ('thick', '#7d3c98', 'Billy Bishop runways and outline'),
+        ('dash', '#d35400', 'Real ferry routes (OSM), projected'),
+        ('dot', '#d35400', 'Ferry terminal: in game (filled), real (ring)'),
+        ('dash', '#3d7a94', 'Terrain water and swim bounds'),
+    ]
+    cols, colW = 3, (MW) / 3
+    for i, (kind, colour, text) in enumerate(items):
+        x = MX + (i % cols) * colW
+        y = LEGEND_Y + (i // cols) * 22
+        if kind == 'rect':
+            add('<rect x="%.1f" y="%.1f" width="18" height="12" fill="%s" stroke="#888" stroke-width="0.5"/>' % (x, y - 10, colour))
+        elif kind == 'dot':
+            add('<circle cx="%.1f" cy="%.1f" r="5" fill="%s"/>' % (x + 9, y - 4, colour))
+        else:
+            w = {'line': 2, 'dash': 1.6, 'thick': 3.5}[kind]
+            dash = ' stroke-dasharray="5 3"' if kind == 'dash' else ''
+            add('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="%s" stroke-width="%s"%s/>' % (x, y - 4, x + 18, y - 4, colour, w, dash))
+        add('<text x="%.1f" y="%.1f" font-size="12">%s</text>' % (x + 26, y, escape(text)))
+    add('<text x="%d" y="%d" font-size="11" fill="#555">%s</text>' % (MX, LEGEND_Y + 3 * 22 + 12, escape('Studs, grid north up (−Z; 17° west of true north). Removed content is shown in the whole-map panel only.')))
+    add('<text x="%d" y="%d" font-size="11" fill="#555">%s</text>' % (MX, LEGEND_Y + 3 * 22 + 30, escape('Geography © OpenStreetMap contributors, ODbL 1.0 (openstreetmap.org/copyright). Generated by tools/geo/waterfront_projection.py.')))
+    add('</svg>')
     open(path, 'w').write('\n'.join(o))
+
 
 if __name__ == '__main__':
     main()
