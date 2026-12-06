@@ -19,6 +19,7 @@ local TorontoLayout = require(World.TorontoLayout)
 local Mall = require(World.Mall)
 local DowntownLandmarks = require(World.DowntownLandmarks)
 local EatonCentre = require(World.EatonCentre)
+local RealBlocks = require(World.RealBlocks)
 
 local T = TorontoLayout
 
@@ -337,6 +338,15 @@ function Toronto.build(ctx)
 	DowntownLandmarks.uoft(ctx.makeFolder(folder, "UofT"), T.UOFT_SOUTH, T.UOFT_NORTH, rng)
 	park(ctx.makeFolder(folder, "MelLastmanSquare"), T.MEL_LASTMAN, rng, 10, false)
 	park(ctx.makeFolder(folder, "MountPleasantCemetery"), T.MOUNT_PLEASANT_CEMETERY, rng, 70, false)
+
+	-- Real buildings from OpenStreetMap where an area has data (World/RealBlocks,
+	-- docs/TORONTO_BLOCKS.md). They claim their lots first; the random frontage
+	-- and filler buildings below skip whatever they took.
+	-- Its own random stream (shopfront signs), so it draws nothing from the district's.
+	local okReal, errReal = pcall(RealBlocks.build, ctx.makeFolder(folder, "RealBlocks"), Random.new(1986 + 101))
+	if not okReal then
+		warn("[RealBlocks] failed to build: " .. tostring(errReal))
+	end
 
 	local buildings = ctx.makeFolder(folder, "Buildings")
 	local placed = Buildings.placeFrontage(buildings, roads, rng, {
