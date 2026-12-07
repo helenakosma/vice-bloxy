@@ -12,22 +12,36 @@
 --     (so the minimap still shows you "at home"), one slot each.
 --   * At home: sleep (energy) and shower (hygiene) through Services/Needs, and
 --     decorate (wall colour and floor, saved per home in housing.layouts).
+--   * Furniture (Catalog/Furniture): ordered from the phone and delivered to
+--     your storage at once (charged with a transaction id per order), then
+--     placed on the room's grid (Shared/HomeGrid checks every placement).
+--     Placing works from anywhere; the copy rebuilds its furniture if it
+--     exists. Seats sit you down; a TV, record player or bookshelf relaxes
+--     you (Needs.Home.Relax).
 --   * One loop (every LOOP seconds) visits only the copies that exist.
 --
 -- Profile: housing.lease = { home, name, since, rent, starter, movedIn? },
---          housing.layouts[homeId] = { wall, floor }
--- Router: "housing.get", "housing.style" { wall?, floor? }.
+--          housing.layouts[homeId] = { wall, floor, items = { { f, x, z, r } } },
+--          housing.furniture = { [itemId] = owned count }, housing.orders = n
+-- Router: "housing.get", "housing.style" { wall?, floor? },
+--         "housing.buy" { item }, "housing.place" { item, x, z, r },
+--         "housing.move" { i, x, z, r }, "housing.store" { i }.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Homes = require(ReplicatedStorage.Shared.Catalog.Homes)
+local Furniture = require(ReplicatedStorage.Shared.Catalog.Furniture)
+local HomeGrid = require(ReplicatedStorage.Shared.HomeGrid)
+local FurnitureSettings = require(ReplicatedStorage.Shared.Economy).Furniture
 local NeedsConfig = require(ReplicatedStorage.Shared.Needs)
 local PlayerData = require(script.Parent.PlayerData)
 local Locations = require(script.Parent.Locations)
 local Needs = require(script.Parent.Needs)
 local History = require(script.Parent.History)
 local Router = require(script.Parent.Router)
+local Economy = require(script.Parent.Economy)
+local Notify = require(script.Parent.Notify)
 local Remotes = require(script.Parent.Parent.Remotes)
 
 local Housing = {}
@@ -36,6 +50,7 @@ local BASE_Y = 1600 -- first copy's floor, above the building's street position
 local STACK = 30 -- studs between stacked copies
 local LOOP = 5
 local EMPTY_SECONDS = 20 -- a copy nobody's in is removed after this
+local MAX_LIGHTS = 4 -- lamps beyond this glow without casting light
 
 local folder = nil
 local instances = {} -- key -> { model, slot, owner, homeId, spawn, parts }
@@ -55,6 +70,23 @@ local function styleOf(data, homeId)
 	local wall = saved and Homes.WallById[saved.wall] or Homes.WallById[def.style.wall]
 	local floor = saved and Homes.FloorById[saved.floor] or Homes.FloorById[def.style.floor]
 	return wall, floor
+end
+
+-- A home's saved layout (style and furniture), made if missing.
+local function layoutOf(data, homeId)
+	local layout = data.housing.layouts[homeId]
+	if not layout then
+		layout = {}
+		data.housing.layouts[homeId] = layout
+	end
+	layout.items = layout.items or {}
+	data.housing.furniture = data.housing.furniture or {}
+	return layout
+end
+
+local function roomOf(homeId)
+	local def = Homes.list[homeId]
+	return def and HomeGrid.Interiors[def.interior]
 end
 
 ---------------------------------------------------------------------------
@@ -176,6 +208,72 @@ local function buildStudio(origin, name)
 	return model, { walls = walls, floor = floor, door = door, bed = mattress, shower = head }, at(0, 3, 7, 0)
 end
 
+-- Builds (or rebuilds) the placed furniture inside a copy.
+local function buildFurniture(inst, items)
+	if inst.furniture then
+		inst.furniture:Destroy()
+		inst.furniture = nil
+	end
+	local room = roomOf(inst.homeId)
+	if not room then
+		return
+	end
+	local model = Instance.new("Model")
+	model.Name = "Furniture"
+	local lights = 0
+	for _, entry in ipairs(items) do
+		local item = Furniture.items[entry.f]
+		if not item then
+			continue
+		end
+		local lx, lz = HomeGrid.centre(room, item, entry.x, entry.z, entry.r)
+		-- r quarter-turns clockwise seen from above (the plan in the phone)
+		local base = inst.origin * CFrame.new(lx, 0, lz) * CFrame.Angles(0, -entry.r * math.pi / 2, 0)
+		local first = nil
+		for _, spec in ipairs(item.parts) do
+			local p = Instance.new(spec.seat and "Seat" or "Part")
+			p.Name = entry.f
+			p.Anchored = true
+			p.Size = spec.size
+			p.CFrame = base * CFrame.new(spec.at)
+			p.Color = spec.colour
+			p.Material = spec.neon and Enum.Material.Neon or spec.material or Enum.Material.SmoothPlastic
+			p.TopSurface = Enum.SurfaceType.Smooth
+			p.BottomSurface = Enum.SurfaceType.Smooth
+			if spec.ball then
+				p.Shape = Enum.PartType.Ball
+			end
+			if spec.clear then
+				p.Transparency = spec.clear == true and 1 or spec.clear
+			end
+			if p.Size.Magnitude < 6 then
+				p.CastShadow = false
+			end
+			if spec.light and lights < MAX_LIGHTS then
+				lights += 1
+				local light = Instance.new("PointLight")
+				light.Range = 14
+				light.Brightness = 0.9
+				light.Color = C(255, 226, 180)
+				light.Shadows = false
+				light.Parent = p
+			end
+			p.Parent = model
+			first = first or p
+		end
+		local use = item.use and Furniture.Uses[item.use]
+		if use and first then
+			prompt(first, use.action, item.name, NeedsConfig.Home.Relax.HoldSeconds, function(p)
+				if p == inst.owner then
+					actions.use(p, "relax", use.done)
+				end
+			end)
+		end
+	end
+	model.Parent = inst.model
+	inst.furniture = model
+end
+
 ---------------------------------------------------------------------------
 -- Copies
 ---------------------------------------------------------------------------
@@ -217,6 +315,7 @@ local function instanceFor(player, data)
 	local model, parts, spawn = buildStudio(origin, "Home_" .. key)
 	inst = { model = model, slot = slot, owner = player, homeId = lease.home, spawn = spawn, parts = parts, origin = origin }
 	paint(inst, styleOf(data, lease.home))
+	buildFurniture(inst, layoutOf(data, lease.home).items)
 	prompt(parts.door, "Leave", "Front door", 0, function(p)
 		if p == player then
 			actions.leave(p)
@@ -308,16 +407,22 @@ function actions.leave(player)
 	Remotes.Push:FireClient(player, { type = "home", inside = false })
 end
 
-function actions.use(player, what)
+local USES = {
+	sleep = { cfg = NeedsConfig.Home.Sleep, wait = "You're not sleepy yet" },
+	shower = { cfg = NeedsConfig.Home.Shower, wait = "You've just showered" },
+	relax = { cfg = NeedsConfig.Home.Relax, wait = "You've just had a break: try again in a bit" },
+}
+
+function actions.use(player, what, doneText)
 	local data = PlayerData.get(player)
 	if not data or not inside[player] then
 		return
 	end
-	local cfg = what == "sleep" and NeedsConfig.Home.Sleep or NeedsConfig.Home.Shower
+	local cfg = USES[what].cfg
 	cooldowns[player] = cooldowns[player] or {}
 	local last = cooldowns[player][what]
 	if last and os.clock() - last < cfg.CooldownSeconds then
-		Remotes.notify(player, what == "sleep" and "You're not sleepy yet" or "You've just showered")
+		Remotes.notify(player, USES[what].wait)
 		return
 	end
 	cooldowns[player][what] = os.clock()
@@ -328,7 +433,11 @@ function actions.use(player, what)
 		end
 	end
 	Needs.add(player, gains)
-	Remotes.notify(player, what == "sleep" and "😴 Slept well · energy +" .. cfg.energy or "🚿 Showered · hygiene +" .. cfg.hygiene)
+	if what == "relax" then
+		Remotes.notify(player, (doneText or "Had a break") .. " · happiness +" .. cfg.happiness)
+	else
+		Remotes.notify(player, what == "sleep" and "😴 Slept well · energy +" .. cfg.energy or "🚿 Showered · hygiene +" .. cfg.hygiene)
+	end
 end
 
 -- The street door: a residents' intercom post at the entrance location.
@@ -424,7 +533,13 @@ function Housing.start()
 			station = place and place.name
 		end
 		local wall, floor = styleOf(data, lease.home)
+		local layout = layoutOf(data, lease.home)
 		return {
+			furniture = data.housing.furniture,
+			items = layout.items,
+			interior = def.interior,
+			maxOwned = FurnitureSettings.MaxOwned,
+			maxPlaced = FurnitureSettings.MaxPlaced,
 			lease = {
 				home = lease.home,
 				name = lease.name,
@@ -457,13 +572,135 @@ function Housing.start()
 			return nil, "Unknown floor"
 		end
 		local wall, floor = styleOf(data, lease.home)
-		local saved = { wall = args.wall or wall.id, floor = args.floor or floor.id }
-		data.housing.layouts[lease.home] = saved
+		local saved = layoutOf(data, lease.home) -- keeps the furniture
+		saved.wall, saved.floor = args.wall or wall.id, args.floor or floor.id
 		local inst = instances[keyFor(player, data)]
 		if inst then
 			paint(inst, Homes.WallById[saved.wall], Homes.FloorById[saved.floor])
 		end
 		return { wall = saved.wall, floor = saved.floor }
+	end)
+
+	-- Furniture ------------------------------------------------------------
+	local function furnitureState(data, lease)
+		return { furniture = data.housing.furniture, items = layoutOf(data, lease.home).items }
+	end
+	local function rebuild(player, data, lease)
+		local inst = instances[keyFor(player, data)]
+		if inst then
+			buildFurniture(inst, layoutOf(data, lease.home).items)
+		end
+	end
+	local function placement(args, item)
+		if type(args.x) ~= "number" or type(args.z) ~= "number" or (args.r ~= nil and type(args.r) ~= "number") then
+			return nil
+		end
+		return { f = item, x = args.x, z = args.z, r = args.r or 0 }
+	end
+
+	Router.on("housing.buy", function(player, args)
+		local id = args.item
+		if type(id) ~= "string" or #id > 32 then
+			return nil, "Bad request"
+		end
+		local item = Furniture.items[id]
+		if not item then
+			return nil, "That isn't sold"
+		end
+		local data = PlayerData.get(player)
+		local lease = leaseOf(data)
+		if not lease then
+			return nil, "You need a home to deliver it to"
+		end
+		layoutOf(data, lease.home)
+		local owned = data.housing.furniture
+		local total = 0
+		for _, n in pairs(owned) do
+			total += n
+		end
+		if total >= FurnitureSettings.MaxOwned then
+			return nil, "Your home can't hold any more furniture"
+		end
+		local price = FurnitureSettings.Prices[item.tier]
+		local n = (data.housing.orders or 0) + 1
+		local ok, err = Economy.charge(player, price, "furniture", item.name, "furn:" .. tostring(data.character.id) .. ":" .. n)
+		if not ok then
+			return nil, err == "insufficient" and string.format("That's $%d; you don't have enough", price) or "The payment didn't go through"
+		end
+		data.housing.orders = n
+		owned[id] = (owned[id] or 0) + 1
+		Notify.send(player, { title = "Delivered: " .. item.name, body = "It's waiting in your home. Place it from Home → Furniture.", app = "home", category = "system" })
+		return furnitureState(data, lease)
+	end)
+
+	Router.on("housing.place", function(player, args)
+		local id = args.item
+		if type(id) ~= "string" or not Furniture.items[id] then
+			return nil, "Unknown item"
+		end
+		local data = PlayerData.get(player)
+		local lease = leaseOf(data)
+		if not lease then
+			return nil, "You don't have a home yet"
+		end
+		local layout = layoutOf(data, lease.home)
+		if #layout.items >= FurnitureSettings.MaxPlaced then
+			return nil, "That's as much as fits: put something away first"
+		end
+		if (data.housing.furniture[id] or 0) <= (HomeGrid.counts(layout.items)[id] or 0) then
+			return nil, "You don't have another one in storage"
+		end
+		local entry = placement(args, id)
+		if not entry then
+			return nil, "Bad request"
+		end
+		local ok, why = HomeGrid.check(roomOf(lease.home), Furniture.items, layout.items, entry)
+		if not ok then
+			return nil, why
+		end
+		table.insert(layout.items, entry)
+		rebuild(player, data, lease)
+		return furnitureState(data, lease)
+	end)
+
+	Router.on("housing.move", function(player, args)
+		local data = PlayerData.get(player)
+		local lease = leaseOf(data)
+		if not lease then
+			return nil, "You don't have a home yet"
+		end
+		local layout = layoutOf(data, lease.home)
+		local i = args.i
+		if type(i) ~= "number" or not layout.items[i] then
+			return nil, "That's not in your home"
+		end
+		local entry = placement(args, layout.items[i].f)
+		if not entry then
+			return nil, "Bad request"
+		end
+		local ok, why = HomeGrid.check(roomOf(lease.home), Furniture.items, layout.items, entry, i)
+		if not ok then
+			return nil, why
+		end
+		layout.items[i] = entry
+		rebuild(player, data, lease)
+		return furnitureState(data, lease)
+	end)
+
+	Router.on("housing.store", function(player, args)
+		local data = PlayerData.get(player)
+		local lease = leaseOf(data)
+		if not lease then
+			return nil, "You don't have a home yet"
+		end
+		local layout = layoutOf(data, lease.home)
+		local i = args.i
+		if type(i) ~= "number" or not layout.items[i] then
+			return nil, "That's not in your home"
+		end
+		table.remove(layout.items, i)
+		rebuild(player, data, lease)
+		return furnitureState(data, lease)
 	end)
 
 	-- Copies nobody's in go after EMPTY_SECONDS; someone who left a copy some

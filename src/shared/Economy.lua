@@ -107,6 +107,16 @@ return {
 		BagSeconds = 240, -- how long you carry a shopping bag
 	},
 
+	-- Furniture ordered to your home (Catalog/Furniture, Services/Housing).
+	-- TEMPORARY TEST VALUES: not balanced yet. Delivered at once; there's no
+	-- selling back yet. MaxOwned is per character (placed or in storage),
+	-- MaxPlaced per home (each item adds up to 6 parts to your interior).
+	Furniture = {
+		Prices = { small = 40, medium = 90, large = 180, premium = 320 },
+		MaxOwned = 30,
+		MaxPlaced = 20,
+	},
+
 	-- Opportunities (favours, social invitations, pet walks: Catalog/Opportunities,
 	-- Services/Opportunities). TEMPORARY TEST VALUES: not balanced yet. Social
 	-- invitations deliberately pay nothing: they give relationship and social.

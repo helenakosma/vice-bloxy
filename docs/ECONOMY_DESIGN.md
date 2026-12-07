@@ -35,7 +35,8 @@ Part of the [Game Design Document](GAME_DESIGN_DOCUMENT.md). **No value in this 
 | Starter money (once per character) | Shopping: clothing, accessories, food and drink (consumed) |
 | Shift pay: café, retail (wage × hours × performance) | Transit card and top-ups (fares come off the card balance) |
 | Tips | – rent: none yet (starter homes are free) |
-| Deliveries (distance-based) | – education, housing upgrades, furniture, vehicles, businesses: planned |
+| Deliveries (distance-based) | Furniture ($40–$320 a piece, temporary values; no selling back) |
+| | – education, housing upgrades, vehicles, businesses: planned |
 | Opportunity rewards (favour $25, pet walk $30, intro $40) | |
 
 **Imbalance to expect:** there are more sources than sinks today, so money will pile up. Planned sinks people want (not chores): home upgrades and furniture, wardrobe, education, vehicles and boats, recreation fees, business costs. Transfers between players (payroll, contracts, rent to player landlords) are not sinks and will be tracked separately.

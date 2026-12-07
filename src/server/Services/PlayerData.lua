@@ -74,7 +74,7 @@ local function template()
 		inbox = {},
 		employment = { history = {}, applications = {}, saved = {}, experience = {}, skills = {}, totalShifts = 0 },
 		education = { applications = {}, enrolment = nil, degrees = {} },
-		housing = { lease = nil, owned = {}, layouts = {} },
+		housing = { lease = nil, owned = {}, layouts = {}, furniture = {}, orders = 0 },
 		inventory = { furniture = {}, items = {} },
 		social = { connections = {}, requestsIn = {}, requestsOut = {}, referrals = { given = {}, received = {} } },
 		-- favours, social invitations, pet walks (Services/Opportunities)

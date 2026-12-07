@@ -40,7 +40,7 @@ measurements, [Current state](CURRENT_STATE.md) for the code map, the
 | Location registry (ids → places; tagged anchors win) | Implemented, tested | Arrival at Yonge & Dundas verified. New: `eaton.foodhall`, `eaton.eatery`, `eaton.cafe` anchors from the mall builder |
 | Arrival and loading gate | Implemented, verified | Characters load only once the spawn is at Yonge & Dundas; loading screen |
 | Time | Partial | Day/night cycle exists (1 city hour = 1 real minute). The three-clock model (environmental, scheduling, economic) is planned |
-| Clock and scheduler | Implemented, **not yet tested** | `Services/Clock`: game hour and day from the day/night cycle, `between` for opening hours, timed jobs and hour/day listeners from one 1 s loop. Work's opening hours and opportunity offers use it ([Architecture](SOCIETY_ARCHITECTURE.md) §3.3) |
+| Clock and scheduler | Implemented, running in Studio (offers job seen working; café hours not yet rechecked) | `Services/Clock`: game hour and day from the day/night cycle, `between` for opening hours, timed jobs and hour/day listeners from one 1 s loop. Work's opening hours and opportunity offers use it ([Architecture](SOCIETY_ARCHITECTURE.md) §3.3) |
 
 ## Gameplay
 
@@ -52,9 +52,10 @@ measurements, [Current state](CURRENT_STATE.md) for the code map, the
 | Dog companion | Placeholder | Drawn on the walker's client only; a shared pet comes with the pets system |
 | Personal needs | Implemented, **not yet tested** | `Services/Needs.lua`, values in `Shared/Needs.lua`. Six needs, 0-100, change only while you're online (time away is skipped). One loop every 10 s for the whole server. Restored by eating and drinking from your inventory (phone app "Wellbeing"), resting still at the food courts or Sankofa Square, freshening up at the mall washroom signs (placeholder until home showers), company of other players, and activities and shopping. Low needs: one reminder each, a HUD line, and walking a little slower when exhausted. Nothing costs money or progress |
 | Starter accommodation | Implemented, **not yet tested** | `Services/Housing`, `Catalog/Homes`. Rent-free, permanent. Residence room on Church St (students) or a studio by Finch station (others). Door: a residents' intercom post at the home's location id (placements provisional, check in Studio). Inside: an instanced studio (35 parts, a light and 3 prompts) built when you go in, stacked above the building (y ≥ 1600), removed 20 s after you leave. Sleep (energy) and shower (hygiene) through Needs |
-| Decorating (walls, floor) | Implemented, **not yet tested** | Phone app "Home": 6 wall colours, 4 floors, saved per home. Furniture is next |
+| Decorating (walls, floor) | Implemented, **not yet tested** | Phone app "Home": 6 wall colours, 4 floors, saved per home |
+| Furniture (order, place, move, use) | Implemented, **partly verified** (Studio, single player, 2026-12-06) | Seen working: ordering (charged once each, refused with too little money), the list staying put after buying, Place scrolling up to the plan, placing (a turned piece too), refusal on the bed with a reason, pieces built in the room live and facing as the plan shows (checked from above), Watch TV (happiness +10, then a cooldown message), wall/floor change with furniture placed, no errors in Output. Not yet checked: moving or putting away a placed piece, sitting, rugs in the room, the limits, the lamp light cap, rejoin. `Catalog/Furniture` (14 original pieces), rules in `Shared/HomeGrid` (37 offline checks: `luau tools/tests/homegrid_test.luau`), `Services/Housing`. Phone → Home → "Your furniture": order (charged with id `furn:<charId>:<n>`, delivered to storage at once) and Place from the same row. The room plan (14 × 11 cells of 2 studs, window at the top, door at the bottom) places, moves, turns and puts away pieces; built-in fittings and the way in from the door are blocked; rugs go under things. Works from anywhere; the interior rebuilds its furniture live if it exists. Seats sit you down; TV, record player and bookshelf give a break (happiness, shared cooldown). Limits: 30 owned per character, 20 placed per home, 4 lamps cast light. No selling back yet. Placement is in the phone only; dragging in the room is a later polish |
 | Backgrounds | Implemented, **not yet tested** | `Catalog/Backgrounds`: student, graduate, entrepreneur, creative, fresh start. Effects use existing systems (money, home, degree, earlier shifts, enrolment, contacts). Creative's and student's head starts are weak until relationships and education matter |
-| Opportunity offers (people ask you) | Implemented, **not yet tested** | Six offers from Maya, Jordan, Priya, Sam, Dana and Alex, each asked only once your relationship with them is 10+ and at suitable in-game hours. First about 2 min after a character starts playing, then at most one every 3 min, 3 open at most, each open 10 min; none while you're on a shift. Activities → "Asked you": Yes or Not now (quiet for 30 min, no penalty). A phone notification per offer, category "People asking you" in Settings. One Clock job every 15 s visits only characters whose next offer is due |
+| Opportunity offers (people ask you) | Implemented, **partly verified** (Studio, single player, 2026-12-06) | Seen working: an offer arriving on its own in the evening (Biscuit's walk) and one through `OppsDebug` (Maya's dinner), the notification, "Asked you" with minutes left, Not now (removed), Yes (became the active activity), offers kept out of "Around the city", the Settings toggle listed. Not yet checked: expiry, rejoin, no offers on a shift, finishing an offer, muting. Six offers from Maya, Jordan, Priya, Sam, Dana and Alex, each asked only once your relationship with them is 10+ and at suitable in-game hours. First about 2 min after a character starts playing, then at most one every 3 min, 3 open at most, each open 10 min; none while you're on a shift. Activities → "Asked you": Yes or Not now (quiet for 30 min, no penalty). A phone notification per offer, category "People asking you" in Settings. One Clock job every 15 s visits only characters whose next offer is due |
 | Intro opportunities (first 10-15 minutes) | Implemented, **not yet tested** | One per background (`intro.*`), optional, listed first in Activities. New `check` step (moved in, applied for a job, employed, transit card). Times are estimates |
 | Personal history | Implemented, **not yet tested** | `Services/History`: arrived, moved in, first job, first of each opportunity kind, intros. Private unless shown (Profile → Your story). Other players can't view them yet |
 | Game Design Document and design docs | Done | GDD plus pillars, character progression, opportunity engine, economy, business, social, recreation, retention and analytics, roadmap. `SOCIETY_DESIGN.md` is marked superseded by the GDD |
@@ -71,7 +72,8 @@ creative $450, fresh start $550; `StartingBalance` is now 0), plus the
 pre-existing wage and rent values. All of `src/shared/Needs.lua` (rates, what
 food restores, rest and company gains, sleeping and showering at home) is
 temporary too, as are the cooldowns and slot count in `src/shared/Characters.lua`,
-and the offer timings in `Opportunities.Offers` (first after 120 s, every
+furniture prices (`Furniture.Prices`: small $40, medium $90, large $180,
+premium $320) and limits, `Needs.Home.Relax`, and the offer timings in `Opportunities.Offers` (first after 120 s, every
 180 s, 3 open, 600 s to say yes, 30 min quiet after Not now) plus each offer's
 relationship threshold (10) and 40-minute cooldown in `Catalog/Opportunities`.
 
@@ -105,7 +107,9 @@ Not measured (no Studio run). By construction: two intercom posts (4 parts) are
 always present; each occupied home adds 35 parts, one PointLight and three
 prompts, only while someone is inside or for 20 s after, streamed only to its
 resident (`PersistentPerPlayer`). New loops: Housing, one every 5 s over
-existing home copies only; Clock, one 1 s loop that only compares times and
+existing home copies only (furniture adds at most 20 pieces × 6 parts and 4
+PointLights to an occupied copy, built only for its resident and rebuilt only
+when they change the layout); Clock, one 1 s loop that only compares times and
 starts due jobs; the offers job every 15 s, visiting players whose next offer
 is due (at most once every 60 s each), with a scan of about 20 templates for
 those. Characters: none (events only). Saves: one extra
@@ -149,6 +153,15 @@ record is larger by the number of characters (size warning at 3 MB).
     (contacts at 15) gets its first offer about 2 min after spawning, if the
     hour suits. Settings → "People asking you" off makes them silent.
     Rejoin: open offers are kept until they run out.
+11. **Furniture:** Phone → Home → Your furniture → buy a sofa, a TV and a
+    rug (Bank shows each charge once; too little money is refused). The list
+    doesn't jump when you buy. Place (on the sofa's row) scrolls up to the
+    plan → tap a cell under the window → it appears on the plan (and in the
+    room, if you're home). Tap it → Turn, tap a new spot, Put away. Try the bed,
+    the doorway and off the edge: refused with a reason. Put the rug under the
+    sofa (allowed), a second rug on it (refused). Go home: sit on the sofa,
+    "Watch TV" (happiness rises; again straight away says to wait). Walls and
+    floor changes keep the furniture. Rejoin (API access on): layout kept.
 
 ## Waiting on you
 

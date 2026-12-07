@@ -12,9 +12,9 @@ Classified against the directive from source inspection. Only the items marked "
 | Central transactions | **Complete** | `Services/Economy`, ids per event. Gaps: Fares and legacy Stores without ids |
 | Router (validation envelope, rate limit) | **Complete** | now with account-level actions |
 | Location registry | **Complete** | ids only; anchors win; aliases |
-| Inventory | **Partial** | items from shopping, used by needs and favours; no furniture, wardrobe or vehicles |
+| Inventory | **Partial** | items from shopping, used by needs and favours; furniture kept per character (not yet tested); no wardrobe or vehicles |
 | Multiple characters, selection, creation, backgrounds | **Was missing → implemented** (this pass) | not yet tested in Studio |
-| Starter housing | **Was missing → implemented** (this pass) | instanced studio, sleep, shower, decorating |
+| Starter housing | **Was missing → implemented** (this pass) | instanced studio, sleep, shower, decorating, furniture (not yet tested) |
 | Employment (café, retail, courier) | **Partial** | applications, interviews, shifts, pay, promotions exist; no shift scheduling, no assessments, three industries |
 | Opportunity engine | **Partial** | favours, invitations, pet walks, intros; offers with expiry, relationship and hour gates added (not yet tested); no location or city-event inputs |
 | Needs and wellbeing | **Complete for now** (not yet tested) | routine bonuses missing |
@@ -66,7 +66,7 @@ Economy log ── balancing ── loans, investments (approval)
 | 1 | Accounts, multiple characters, selection, creation, backgrounds, starter housing, persistence, transactions, inventory, location registry; test rejoin and switching | **Implemented** (2026-12-06); Studio tests pending |
 | 2 | Vertical slice: identity → job → interactive work → validated pay → experience → favour → shopping → apartment customisation → persistence | **Every step has code now**; needs one end-to-end Studio run and polish (shift summary card, payslip) |
 | 3 | Opportunity engine connected to jobs, favours, NPCs, basic events, ambitions, changing with simulation state | Partial: offers, expiry and the scheduler implemented (not yet tested); locations and events next |
-| 4 | Needs, housing improvements, shopping, gatherings, a few polished activities (chess, billiards, photography) | Needs done; furniture next |
+| 4 | Needs, housing improvements, shopping, gatherings, a few polished activities (chess, billiards, photography) | Needs done; furniture implemented (not yet tested) |
 | 5 | TTC, Harbourfront, ferries, water taxis, district activities (with the waterfront work) | Waiting on the islands |
 | 6 | One small-business slice (a café) | Planned |
 | 7 | Marketplace, contracts, organizations, player events, creative careers | Planned |
@@ -76,7 +76,7 @@ Economy log ── balancing ── loans, investments (approval)
 
 1. **Studio run of this slice** (steps in [Development status](DEVELOPMENT_STATUS.md), "Manual Studio tests"), then fix what it finds. Check the two home doors' placement on the sidewalks.
 2. ~~Central scheduler~~ (`Services/Clock`): implemented 2026-12-06. Real-date cycles (the calendar proposal) still wait on the user.
-3. **Furniture** for homes (catalog furniture bought in stores, placed on a grid inside the instanced interior, validated on the server, saved compactly in `housing.layouts`). Completes the Phase 2 slice's "apartment customisation".
+3. ~~Furniture~~: implemented 2026-12-06 (ordered from the phone and delivered, not bought in mall stores; placed on a grid from the phone; server-validated; saved in `housing.layouts`). Studio test pending. Later: in-room dragging, selling back, a furniture showroom in the city.
 4. ~~Opportunity offers and expiry~~: implemented 2026-12-06 (Studio test pending). Next in Phase 3: location-triggered offers.
 5. **Economy log** (aggregate sources and sinks per kind per day) before any balancing.
 

@@ -1,12 +1,24 @@
 -- Home app: where you live (Services/Housing), how to get there, and
--- decorating: wall colour and floor. "Show the way" puts a marker over your
--- front door (drawn on this client only). The server decides everything.
+-- decorating: wall colour, floor and furniture. "Show the way" puts a marker
+-- over your front door (drawn on this client only). Furniture: a plan of the
+-- room seen from above (back wall and window at the top, the door at the
+-- bottom); tap a piece to move, turn or put it away, or place one from
+-- storage (each row of the order list has Place when one is waiting); order
+-- more below. The server checks and decides everything.
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local UI = require(script.Parent.Parent.PhoneUI)
-local Homes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Catalog"):WaitForChild("Homes"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Homes = require(Shared:WaitForChild("Catalog"):WaitForChild("Homes"))
+local Furniture = require(Shared.Catalog:WaitForChild("Furniture"))
+local HomeGrid = require(Shared:WaitForChild("HomeGrid"))
+local Prices = require(Shared:WaitForChild("Economy")).Furniture.Prices
+
+local CELL = 16 -- px per grid cell in the plan
+local FACING = { [0] = "↓", "←", "↑", "→" }
 
 local player = Players.LocalPlayer
 local marker = nil
@@ -80,6 +92,191 @@ return {
 		end
 
 		local render
+		-- Furniture editing: nil, { new = itemId } or { move = index }; rot 0-3.
+		local mode, rot = nil, 0
+		local planCard = nil
+		local function showPlan()
+			-- after the layout has updated, scroll the plan to the top
+			RunService.Heartbeat:Wait()
+			if planCard and planCard.Parent then
+				local y = planCard.AbsolutePosition.Y - scroll.AbsolutePosition.Y + scroll.CanvasPosition.Y - 6
+				scroll.CanvasPosition = Vector2.new(0, math.max(0, y))
+			end
+		end
+
+		local function furniture(r, order)
+			local room = HomeGrid.Interiors[r.interior or "studio"]
+			local items = r.items or {}
+			local owned = r.furniture or {}
+			local counts = HomeGrid.counts(items)
+			local card = UI.card(scroll, theme, order)
+			planCard = card
+			UI.text(card, "Furniture", 15, theme.text, { Font = Enum.Font.GothamBold })
+			local function send(action, args, okText)
+				local res = api.request(action, args)
+				if res.ok then
+					mode = nil
+					if okText then
+						api.toast(okText)
+					end
+				else
+					api.toast(res.error or "Couldn't do that")
+				end
+				render()
+			end
+
+			-- What to do now.
+			local hint
+			if mode and mode.new then
+				hint = string.format("%s: tap where it goes (its top-left corner) · facing %s", Furniture.items[mode.new].name, FACING[rot])
+			elseif mode and mode.move then
+				hint = string.format("%s: tap a new spot · facing %s", Furniture.items[items[mode.move].f].name, FACING[rot])
+			else
+				hint = "Tap a piece to move it, or place one from storage. Window at the top, door at the bottom."
+			end
+			UI.text(card, hint, 11, mode and theme.good or theme.muted, { AutomaticSize = Enum.AutomaticSize.Y })
+
+			-- The plan.
+			local plan = UI.frame(card, { BackgroundColor3 = theme.line, Size = UDim2.fromOffset(room.cols * CELL, room.rows * CELL) })
+			local blocked = HomeGrid.blocked(room)
+			for cx = 1, room.cols do
+				for cz = 1, room.rows do
+					local b = Instance.new("TextButton")
+					b.Text = ""
+					b.AutoButtonColor = mode ~= nil
+					b.BorderSizePixel = 0
+					b.Position = UDim2.fromOffset((cx - 1) * CELL + 1, (cz - 1) * CELL + 1)
+					b.Size = UDim2.fromOffset(CELL - 2, CELL - 2)
+					b.BackgroundColor3 = blocked[HomeGrid.key(cx, cz)] and theme.muted or theme.bg
+					b.BackgroundTransparency = blocked[HomeGrid.key(cx, cz)] and 0.6 or 0
+					b.ZIndex = 1
+					b.Parent = plan
+					b.Activated:Connect(function()
+						if mode and mode.new then
+							send("housing.place", { item = mode.new, x = cx, z = cz, r = rot }, "Placed")
+						elseif mode and mode.move then
+							send("housing.move", { i = mode.move, x = cx, z = cz, r = rot }, "Moved")
+						end
+					end)
+				end
+			end
+			for i, entry in ipairs(items) do
+				local item = Furniture.items[entry.f]
+				if not item then
+					continue
+				end
+				local w, d = HomeGrid.size(item, entry.r)
+				-- While placing, pieces don't catch taps (the cells under them do).
+				local piece = Instance.new(mode and "Frame" or "TextButton")
+				piece.BorderSizePixel = 0
+				piece.Position = UDim2.fromOffset((entry.x - 1) * CELL + 1, (entry.z - 1) * CELL + 1)
+				piece.Size = UDim2.fromOffset(w * CELL - 2, d * CELL - 2)
+				piece.BackgroundColor3 = item.colour
+				piece.BackgroundTransparency = item.flat and 0.45 or (mode and mode.move == i and 0.5 or 0.05)
+				piece.ZIndex = item.flat and 2 or 3
+				if piece:IsA("TextButton") then
+					piece.AutoButtonColor = true
+					piece.Text = ""
+					piece.Activated:Connect(function()
+						mode, rot = { move = i }, entry.r
+						render()
+						showPlan()
+					end)
+				end
+				piece.Parent = plan
+				UI.corner(piece, 3)
+				-- A bar on its front edge.
+				local bar = Instance.new("Frame")
+				bar.BorderSizePixel = 0
+				bar.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+				bar.BackgroundTransparency = 0.2
+				bar.ZIndex = piece.ZIndex
+				local f = entry.r % 4
+				if f == 0 then
+					bar.Size, bar.Position = UDim2.new(1, -4, 0, 2), UDim2.new(0, 2, 1, -3)
+				elseif f == 1 then
+					bar.Size, bar.Position = UDim2.new(0, 2, 1, -4), UDim2.new(0, 1, 0, 2)
+				elseif f == 2 then
+					bar.Size, bar.Position = UDim2.new(1, -4, 0, 2), UDim2.new(0, 2, 0, 1)
+				else
+					bar.Size, bar.Position = UDim2.new(0, 2, 1, -4), UDim2.new(1, -3, 0, 2)
+				end
+				bar.Parent = piece
+			end
+
+			-- Controls while placing or moving.
+			if mode then
+				local row = UI.frame(card, { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 30) })
+				local layout = UI.list(row, 6, true)
+				layout.FillDirection = Enum.FillDirection.Horizontal
+				local function small(text, colour, fn)
+					local b = UI.button(row, text, colour, nil, { Size = UDim2.fromOffset(72, 28), TextSize = 12 })
+					b.Activated:Connect(fn)
+				end
+				small("Turn", theme.accent, function()
+					rot = (rot + 1) % 4
+					if mode.move then
+						-- turn it where it stands; stay on it to keep turning or move it
+						local e = items[mode.move]
+						local res = api.request("housing.move", { i = mode.move, x = e.x, z = e.z, r = rot })
+						if not res.ok then
+							rot = e.r
+							api.toast((res.error or "Couldn't turn it") .. ": try moving it first")
+						end
+					end
+					render()
+				end)
+				if mode.move then
+					small("Put away", theme.bad, function()
+						send("housing.store", { i = mode.move }, "Put in storage")
+					end)
+				end
+				small("Done", theme.line, function()
+					mode = nil
+					render()
+				end)
+			end
+
+			local waiting = 0
+			for id, n in pairs(owned) do
+				waiting += math.max(0, n - (counts[id] or 0))
+			end
+			UI.text(card, string.format("%d of %d placed  ·  %d waiting in storage (Place, below)", #items, r.maxPlaced or 0, waiting), 11, theme.muted, { AutomaticSize = Enum.AutomaticSize.Y })
+
+			-- Ordering.
+			local shop = UI.card(scroll, theme, order + 1)
+			UI.text(shop, "Your furniture", 15, theme.text, { Font = Enum.Font.GothamBold })
+			UI.text(shop, "Orders are delivered to your home at once; Place puts a waiting one in the room. Seats sit you down; a TV, record player or bookshelf gives you a break.", 11, theme.muted, { AutomaticSize = Enum.AutomaticSize.Y })
+			for _, id in ipairs(Furniture.order) do
+				local item = Furniture.items[id]
+				local price = Prices[item.tier] or 0
+				local extra = item.use and Furniture.Uses[item.use].action or (item.flat and "Rug" or nil)
+				for _, p in ipairs(item.parts) do
+					if p.seat then
+						extra = "Seat"
+						break
+					end
+				end
+				local spare = (owned[id] or 0) - (counts[id] or 0)
+				local label = string.format("%s · %d×%d%s%s", item.name, item.cells[1], item.cells[2], extra and (" · " .. extra) or "", (owned[id] or 0) > 0 and (" · have " .. owned[id]) or "")
+				local row = UI.frame(shop, { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 30) })
+				UI.text(row, label, 11, theme.text, { Size = UDim2.new(1, -124, 1, 0), TextWrapped = true })
+				if spare > 0 then
+					local place = UI.button(row, "Place", theme.good, nil, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -66, 0, 1), Size = UDim2.fromOffset(54, 28), TextSize = 12 })
+					place.Activated:Connect(function()
+						mode, rot = { new = id }, 0
+						render()
+						showPlan()
+					end)
+				end
+				local buy = UI.button(row, "$" .. price, theme.accent, nil, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 1), Size = UDim2.fromOffset(60, 28), TextSize = 12 })
+				buy.Activated:Connect(function()
+					buy.Active = false
+					send("housing.buy", { item = id }, item.name .. " delivered")
+				end)
+			end
+		end
+
 		local function swatches(card, list, current, field)
 			local row = UI.frame(card, { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y })
 			local layout = Instance.new("UIGridLayout")
@@ -163,7 +360,8 @@ return {
 			swatches(deco, Homes.Walls, r.wall, "wall")
 			UI.text(deco, "Floor", 12, theme.muted)
 			swatches(deco, Homes.Floors, r.floor, "floor")
-			UI.text(deco, "Furniture you can move and buy is coming next.", 11, theme.muted, { AutomaticSize = Enum.AutomaticSize.Y })
+
+			furniture(r, 4)
 		end
 
 		api.onPush("home", function()

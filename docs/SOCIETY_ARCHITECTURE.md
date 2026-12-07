@@ -58,7 +58,7 @@ Profiles_v2/u<UserId> = {
   order = { "c1", ... }, active = "c1" | nil, nextId, trash = { [id] = { t, body } }
 }
 ```
-Rules and the migration are in `src/shared/Characters.lua` (tests: `tools/tests/characters_test.luau`). `housing.lease` is now filled (`{ home, name, since, rent, starter, movedIn? }`) and `housing.layouts[home] = { wall, floor }`.
+Rules and the migration are in `src/shared/Characters.lua` (tests: `tools/tests/characters_test.luau`). `housing.lease` is now filled (`{ home, name, since, rent, starter, movedIn? }`) and `housing.layouts[home] = { wall, floor, items = { { f, x, z, r } } }`; owned furniture is `housing.furniture = { [itemId] = n }` with an order counter `housing.orders` (transaction ids `furn:<charId>:<n>`). Placement rules: `src/shared/HomeGrid.lua` (tests: `tools/tests/homegrid_test.luau`).
 
 ### Profile schema v1 (the character body)
 
@@ -71,7 +71,7 @@ phone      { wallpaper, theme, notify{bank, jobs, system} }
 inbox      []
 employment { current?, history[], applications{}, saved{}, experience{industry=n}, skills{industry=n}, totalShifts, shiftLog }
 education  { applications{}, enrolment?, degrees[] }          -- set by backgrounds; no education service yet
-housing    { lease?, owned{}, layouts{} }                     -- Services/Housing (2026-12-06)
+housing    { lease?, owned{}, layouts{}, furniture{}, orders } -- Services/Housing (2026-12-06)
 inventory  { furniture{}, items{} }                           -- scaffold, no service yet
 social     { connections{}, requestsIn{}, requestsOut{}, referrals{given, received} }  -- scaffold
 achievements, stats{ playSeconds }

@@ -68,6 +68,9 @@ Needs.Wash = { hygiene = 35, happiness = 2, CooldownSeconds = 60 }
 Needs.Home = {
 	Sleep = { energy = 55, health = 8, happiness = 4, CooldownSeconds = 180, HoldSeconds = 3 },
 	Shower = { hygiene = 70, happiness = 3, CooldownSeconds = 60, HoldSeconds = 2 },
+	-- Your own furniture: TV, record player, bookshelf (Catalog/Furniture `use`).
+	-- One cooldown shared by all three.
+	Relax = { happiness = 10, energy = 3, CooldownSeconds = 240, HoldSeconds = 1.5 },
 }
 
 -- Food and drink from your inventory (Catalog/Products kind "treat").
