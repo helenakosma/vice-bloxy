@@ -26,7 +26,9 @@ The active build list contains Downtown (Manhattan-style), Toronto, Industrial, 
 - The Vice Beach gantry signs and the "Vice Beach" area name on the minimap and phone are gone.
 - The beach shuttle bus doesn't start, because there's no boulevard road for it.
 
-`Districts/ViceBeach.lua` and `ViceStyles.lua` are kept, inactive. Setting the switch to true restores the island, causeway, bridge and signs. The approved Toronto-only direction is in [Game Vision](GAME_VISION.md), and the society plans are in [Society Design](SOCIETY_DESIGN.md) and [Society Architecture](SOCIETY_ARCHITECTURE.md).
+`Districts/ViceBeach.lua` and `ViceStyles.lua` are kept, inactive. Setting the switch to true restores the island, causeway, bridge and signs. The approved Toronto-only direction is in [Game Vision](GAME_VISION.md), and the society plans are in the [Game Design Document](GAME_DESIGN_DOCUMENT.md) and [Society Architecture](SOCIETY_ARCHITECTURE.md).
+
+**Update 2026-12-06 (characters and homes, not yet tested):** each account now has up to three characters (save `Profiles_v2`; a v1 save is copied forward as the first character). Avatars don't auto-load: `Services/Characters` loads one at the arrival point once the world is ready and a character is chosen. Starter homes are instanced interiors entered from intercom posts at the homes' location ids (`Services/Housing`). See [Character progression](CHARACTER_PROGRESSION.md) and [Development status](DEVELOPMENT_STATUS.md).
 
 ## Eaton Centre and station interface
 

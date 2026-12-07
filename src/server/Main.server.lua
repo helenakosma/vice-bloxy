@@ -1,10 +1,12 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
--- Nobody gets a character until the world is built and the spawn point is at
--- the arrival place (Yonge & Dundas for now); otherwise players appear at the
--- first district's spawn and are then moved. The client shows a loading
--- screen until WorldReady is set (Client/Loading).
+-- Nobody gets an avatar until the world is built, the spawn point is at the
+-- arrival place (Yonge & Dundas for now) and they've chosen which of their
+-- characters to play (Services/Characters loads and respawns avatars, so
+-- CharacterAutoLoads stays off). The client shows a loading screen until
+-- WorldReady is set (Client/Loading), then the character screen if needed
+-- (Client/CharacterSelect).
 Players.CharacterAutoLoads = false
 local worldReady = Instance.new("BoolValue")
 worldReady.Name = "WorldReady"
@@ -23,6 +25,10 @@ require(Services.PlayerData).start()
 require(Services.Economy).start()
 require(Services.Phone).start()
 require(Services.Employment).start()
+-- Accounts' characters: the character screen works while the city builds.
+local Characters = require(Services.Characters)
+Characters.start()
+require(Services.History).start(require(Services.Router))
 require(Services.Router).start()
 
 Cars.init()
@@ -63,19 +69,10 @@ if not locOk then
 	warn("[Locations] failed to start: " .. tostring(locErr))
 end
 
--- The spawn point is where it belongs: characters load now, and respawns use
--- it from here on.
-Players.CharacterAutoLoads = true
+-- The spawn point is where it belongs: avatars of players who have chosen a
+-- character load now, and respawns use it from here on.
 worldReady.Value = true
-for _, player in ipairs(Players:GetPlayers()) do
-	if not player.Character then
-		task.spawn(function()
-			pcall(function()
-				player:LoadCharacter()
-			end)
-		end)
-	end
-end
+Characters.worldIsReady()
 
 -- Shopping in the Eaton Centre's stores (prompts on the displays and tills the
 -- world just built), the cashiers and shoppers near players, and opportunities
@@ -89,7 +86,8 @@ do
 		warn("[Lazy] failed to start: " .. tostring(err))
 	end
 end
-for _, name in ipairs({ "Needs", "Shopping", "ShopNPCs", "Opportunities" }) do
+-- Homes (Services/Housing): front doors in the city, instanced interiors.
+for _, name in ipairs({ "Needs", "Housing", "Shopping", "ShopNPCs", "Opportunities" }) do
 	local ok, err = pcall(function()
 		require(Services[name]).start()
 	end)

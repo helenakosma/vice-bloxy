@@ -12,7 +12,9 @@
 --        landmark  = "<KEY>" a named point in TorontoLayout (a Vector2), with the
 --                            way its front faces and how far in front to stand
 --        station   = "<NAME>" a Line 1 station (TorontoLayout.STATIONS), at street
---                            level on Yonge St
+--                            level on Yonge St; optional `east` and `south`
+--                            move it that many studs (east = +x, south = +z),
+--                            e.g. onto a sidewalk beside the station
 --        rect      = "<KEY>" a named area in TorontoLayout ({ minX, maxX, minZ,
 --                            maxZ }): its centre, moved toward `facing` to `inset`
 --                            studs from that edge
@@ -91,6 +93,36 @@ Locations.list = {
 		kind = "workplace",
 		area = "Eaton Centre",
 		source = { workplace = "THREADS_EATON" },
+	},
+
+	-- Campuses.
+	-- The Student Learning Centre's Yonge St front (TMU_SLC's west edge, on the
+	-- east sidewalk of Yonge).
+	["tmu.campus"] = {
+		name = "TMU Student Learning Centre",
+		kind = "campus",
+		area = "Yonge & Gould",
+		source = { rect = "TMU_SLC", facing = { -1, 0 }, inset = -6 },
+	},
+
+	-- Homes' street doors (Catalog/Homes; Services/Housing puts the door here).
+	-- PROVISIONAL placements, to check in Studio: the residence door is on the
+	-- east sidewalk of Church St beside the TMU_KERR block (the real TMU
+	-- residences are a little further east and north, on Church and Jarvis at
+	-- Gerrard); the studio door is on the east sidewalk of Yonge, about 70 studs
+	-- south of Finch station (Yonge in North York is 84 wide with 14-stud
+	-- sidewalks, so 49 east of the centre line is mid-sidewalk).
+	["home.tmu_residence"] = {
+		name = "Church St Residence",
+		kind = "home",
+		area = "Garden District",
+		source = { rect = "TMU_KERR", facing = { -1, 0 }, inset = -6 },
+	},
+	["home.finch_studio"] = {
+		name = "Finch Studios",
+		kind = "home",
+		area = "North York",
+		source = { station = "FINCH", east = 49, south = 70 },
 	},
 
 	-- The waterfront (anchors made by World/Waterfront on the promenade).

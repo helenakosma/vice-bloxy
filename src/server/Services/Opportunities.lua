@@ -26,6 +26,7 @@ local Router = require(script.Parent.Router)
 local Locations = require(script.Parent.Locations)
 local Remotes = require(script.Parent.Parent.Remotes)
 local Needs = require(script.Parent.Needs)
+local History = require(script.Parent.History)
 local NeedGains = require(ReplicatedStorage.Shared.Needs).Gains
 
 local Opportunities = {}
@@ -57,6 +58,34 @@ local function takeItem(data, product)
 	if entry.n <= 0 then
 		data.inventory.items[product] = nil
 	end
+end
+
+-- "check" steps: facts about the character's life, read from their profile.
+local CHECKS = {
+	movedIn = function(data)
+		local lease = data.housing and data.housing.lease
+		return lease ~= nil and lease.movedIn ~= nil
+	end,
+	appliedJob = function(data)
+		return data.employment.current ~= nil or next(data.employment.applications) ~= nil
+	end,
+	employed = function(data)
+		return data.employment.current ~= nil
+	end,
+	transitCard = function(data)
+		return data.transit.card == true
+	end,
+}
+
+-- Is this opportunity for this character (background, done-once)?
+local function eligible(data, def, id)
+	if def.background and (data.character and data.character.background) ~= def.background then
+		return false
+	end
+	if def.once and section(data).done[id] then
+		return false
+	end
+	return true
 end
 
 local function place(id)
@@ -137,6 +166,11 @@ local function complete(player, data, def, id)
 	opps.social += def.rewards.social or 0
 	opps.done[id] = { n = n, last = os.time() }
 	opps.active = nil
+	if def.intro then
+		History.add(player, "intro", def.title)
+	else
+		History.first(player, "opp." .. def.kind, "First " .. (def.kind == "pet" and "pet walk" or def.kind) .. ": " .. def.title)
+	end
 	Needs.add(player, {
 		social = (def.rewards.social or 0) * NeedGains.opportunitySocialScale,
 		happiness = NeedGains.opportunityHappiness,
@@ -204,6 +238,11 @@ local function check(player, data)
 				push(player, data)
 			end
 		end
+	elseif step.type == "check" then
+		local fn = CHECKS[step.check]
+		if fn and fn(data) then
+			advance(player, data, def, active.id)
+		end
 	elseif step.type == "route" then
 		local i = active.progress.i or 1
 		if near(step.locations[i]) then
@@ -223,6 +262,9 @@ local function available(data)
 	local out = {}
 	local now = os.time()
 	for id, def in pairs(Catalog.list) do
+		if not eligible(data, def, id) then
+			continue
+		end
 		local done = opps.done[id]
 		local wait = done and math.max(0, (def.cooldown or 0) - (now - done.last)) or 0
 		table.insert(out, {
@@ -236,9 +278,13 @@ local function available(data)
 			waitSeconds = wait,
 			active = opps.active and opps.active.id == id or false,
 			times = done and done.n or 0,
+			intro = def.intro or nil,
 		})
 	end
 	table.sort(out, function(a, b)
+		if (a.intro or false) ~= (b.intro or false) then
+			return a.intro == true
+		end
 		return a.title < b.title
 	end)
 	return out
@@ -260,6 +306,9 @@ function Opportunities.start()
 			return nil, "That's no longer available"
 		end
 		local data = PlayerData.get(player)
+		if not eligible(data, def, id) then
+			return nil, "That's not on offer for you"
+		end
 		local opps = section(data)
 		if opps.active then
 			return nil, "Finish or drop what you're doing first"

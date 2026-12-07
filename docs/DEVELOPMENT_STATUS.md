@@ -13,8 +13,9 @@
 | Blocked | waiting on something |
 
 Updated 2026-12-06. See [Performance audit](PERFORMANCE_AUDIT.md) for
-measurements, [Current state](CURRENT_STATE.md) for the code map, and
-[Society design](SOCIETY_DESIGN.md) for decisions.
+measurements, [Current state](CURRENT_STATE.md) for the code map, the
+[Game Design Document](GAME_DESIGN_DOCUMENT.md) for decisions and the
+[Gameplay roadmap](GAMEPLAY_ROADMAP.md) for the phases and the audit.
 
 ## Foundations
 
@@ -30,6 +31,10 @@ measurements, [Current state](CURRENT_STATE.md) for the code map, and
 | Toronto Islands, Billy Bishop footprint | Planned (**waiting on you**) | Needs the projection decision ([World geography](WORLD_GEOGRAPHY.md) §4) |
 | Island ferries, ferry captain job, water taxis, private boats | Planned | Phases 4–7, after the islands |
 | Player profiles (DataStore, session locks, versioned, template reconcile) | Implemented | Pre-existing. A failed load isn't replaced by defaults. Concurrent-session behaviour is not yet tested with two servers |
+| Accounts with several characters (save v2) | Implemented, **not yet tested** | `Profiles_v2`: one record and one lock per account holding every character. A v1 save is copied forward as character 1 on first join (v1 kept, marked `migratedV2`; `Characters.toV1` reverses it). Rules and migration: `luau tools/tests/characters_test.luau`, 54 checks pass (offline, not Studio). **Waiting on you before publishing** (GDD §5) |
+| Character screen: create, choose, switch, delete | Implemented, **not yet tested** | `Services/Characters`, `client/CharacterSelect`. 3 slots, switch cooldown 120 s, no switching mid-shift or with an unpaid basket, deletes need the typed name and are kept 7 days, account restrictions apply to all characters, no transfers between characters. Names filtered by Roblox and shown overhead |
+| Spawning | Implemented, **not yet tested** | `CharacterAutoLoads` stays off: `Services/Characters` loads an avatar once the world is ready and a character is chosen, and respawns after death (`Players.RespawnTime`) |
+| Appearance per character | Partial | "My avatar" or five plain-clothes colour presets on the player's own avatar. No wardrobe yet |
 | Economy (server-authoritative pay and charge, transaction ids, ledger) | Implemented, tested | Pre-existing. Shopping and opportunities use transaction ids |
 | Phone router (request envelope, rate limit) | Implemented | Pre-existing |
 | Location registry (ids → places; tagged anchors win) | Implemented, tested | Arrival at Yonge & Dundas verified. New: `eaton.foodhall`, `eaton.eatery`, `eaton.cafe` anchors from the mall builder |
@@ -45,8 +50,12 @@ measurements, [Current state](CURRENT_STATE.md) for the code map, and
 | Opportunities framework (favours, social, pet) | Implemented, **verified** (Studio, single player) | `Services/Opportunities.lua`, catalog, phone app "Activities", world marker. All three starters completed end to end, rewards paid once, and progress saved across a restart. Invalid requests are rejected (wrong type, unknown or over-long id, cooldown, nothing to drop) |
 | Dog companion | Placeholder | Drawn on the walker's client only; a shared pet comes with the pets system |
 | Personal needs | Implemented, **not yet tested** | `Services/Needs.lua`, values in `Shared/Needs.lua`. Six needs, 0-100, change only while you're online (time away is skipped). One loop every 10 s for the whole server. Restored by eating and drinking from your inventory (phone app "Wellbeing"), resting still at the food courts or Sankofa Square, freshening up at the mall washroom signs (placeholder until home showers), company of other players, and activities and shopping. Low needs: one reminder each, a HUD line, and walking a little slower when exhausted. Nothing costs money or progress |
-| Starter accommodation | Planned | Needs an interior that doesn't touch Codex's work |
-| Character creator, starting circumstances | Planned | |
+| Starter accommodation | Implemented, **not yet tested** | `Services/Housing`, `Catalog/Homes`. Rent-free, permanent. Residence room on Church St (students) or a studio by Finch station (others). Door: a residents' intercom post at the home's location id (placements provisional, check in Studio). Inside: an instanced studio (35 parts, a light and 3 prompts) built when you go in, stacked above the building (y ≥ 1600), removed 20 s after you leave. Sleep (energy) and shower (hygiene) through Needs |
+| Decorating (walls, floor) | Implemented, **not yet tested** | Phone app "Home": 6 wall colours, 4 floors, saved per home. Furniture is next |
+| Backgrounds | Implemented, **not yet tested** | `Catalog/Backgrounds`: student, graduate, entrepreneur, creative, fresh start. Effects use existing systems (money, home, degree, earlier shifts, enrolment, contacts). Creative's and student's head starts are weak until relationships and education matter |
+| Intro opportunities (first 10-15 minutes) | Implemented, **not yet tested** | One per background (`intro.*`), optional, listed first in Activities. New `check` step (moved in, applied for a job, employed, transit card). Times are estimates |
+| Personal history | Implemented, **not yet tested** | `Services/History`: arrived, moved in, first job, first of each opportunity kind, intros. Private unless shown (Profile → Your story). Other players can't view them yet |
+| Game Design Document and design docs | Done | GDD plus pillars, character progression, opportunity engine, economy, business, social, recreation, retention and analytics, roadmap. `SOCIETY_DESIGN.md` is marked superseded by the GDD |
 | Financial recovery | Planned | |
 | Minor crime example | Planned | |
 | TTC integration with activities | Partial | Transit exists (Codex). Dog-walk waypoints use station locations |
@@ -54,9 +63,12 @@ measurements, [Current state](CURRENT_STATE.md) for the code map, and
 ## Temporary values (all unbalanced)
 
 These are in `src/shared/Economy.lua` and labelled TEMPORARY TEST VALUES:
-`Shopping.Prices`, `Opportunities.Money` (favour $25, dog walk $30), plus
-the pre-existing wage and rent values. All of `src/shared/Needs.lua` (rates,
-what food restores, rest and company gains) is temporary too.
+`Shopping.Prices`, `Opportunities.Money` (favour $25, dog walk $30, intro $40),
+`Characters.StartingFunds` (student $300, graduate $450, entrepreneur $900,
+creative $450, fresh start $550; `StartingBalance` is now 0), plus the
+pre-existing wage and rent values. All of `src/shared/Needs.lua` (rates, what
+food restores, rest and company gains, sleeping and showering at home) is
+temporary too, as are the cooldowns and slot count in `src/shared/Characters.lua`.
 
 ## Known issues
 
@@ -64,9 +76,59 @@ what food restores, rest and company gains) is temporary too.
   is selected in Explorer, so it can swallow the till's Pay key during
   testing. Clicking the prompt works. This doesn't affect the real client.
 - The dog companion is only visible to the player walking it.
+- The home doors' positions are worked out from street widths, not seen: the
+  Finch door could sit in a station entrance or street furniture, and the
+  residence door is a block from the real TMU residences.
+- The plain-clothes looks take off layered clothing; Studio's test players
+  (negative user ids) always get the default avatar.
+- Studio with API access uses the real DataStores: your own v1 save is copied
+  to v2 the first time you test (v1 stays).
+- Switching characters respawns you at the arrival point (not at home).
+- `Fares` charges card purchases without a stable transaction id (see
+  [Economy design](ECONOMY_DESIGN.md) §8).
+
+## Performance (this pass)
+
+Not measured (no Studio run). By construction: two intercom posts (4 parts) are
+always present; each occupied home adds 35 parts, one PointLight and three
+prompts, only while someone is inside or for 20 s after, streamed only to its
+resident (`PersistentPerPlayer`). New loops: Housing, one every 5 s over
+existing home copies only. Characters: none (events only). Saves: one extra
+DataStore read and write on a player's first join after the migration; the
+record is larger by the number of characters (size warning at 3 MB).
+
+## Manual Studio tests (this pass)
+
+1. **New account** (Studio without API access, or a fresh test user): the
+   loading screen hands over to the character screen. Make a character
+   (try a bad name: "Sam123" → refused). You spawn at Yonge & Dundas with the
+   overhead name and the chosen look; Bank shows the starter money once.
+2. **Intro:** Activities lists the intro first. Accept; follow the marker to
+   your door; "Go inside" at the intercom → inside the studio. Sleep and
+   shower (Wellbeing values rise; second try says to wait). Use the door to
+   leave → back on the sidewalk. Phone → Home: change walls and floor (the
+   room repaints live if you're inside).
+3. **History:** Profile → Your story shows "Arrived…" and "Moved into…";
+   toggle one to Shown.
+4. **Second character:** Profile → Switch character → New character. Refused
+   within 120 s of the last switch; after that, it makes and switches you.
+   While clocked in at Grind Coffee, switching is refused. The first
+   character's money, job and home are untouched when you switch back.
+5. **Rejoin** (API access on): stop and play again → with two characters,
+   the character screen shows, last played first; with one, straight in.
+6. **Delete:** wrong name refused; the active character can't be deleted;
+   after deleting, making a new one waits 15 min.
+7. **Migration** (API access on, an account with a v1 save): first join
+   loads straight in as your display name with your old balance, job and
+   inventory, and a Finch studio; Output prints "copied … v1 profile forward".
+8. **Death:** reset → respawn after about 5 s with the same look and name.
 
 ## Waiting on you
 
+- **Publishing the character migration** (GDD §5): reversible, v1 kept,
+  but it changes every player's save on first join. Publish with "Migrate
+  to latest update".
+- The calendar proposal (in-game day cycle, real Toronto date for seasons).
 - The balancing values above.
 - Toronto restructuring ([World geography](WORLD_GEOGRAPHY.md) §4–5): the
   island projection (Option A recommended); whether to follow the real
@@ -81,3 +143,15 @@ Don't edit `Transit.lua`, `Transit.client.lua`, `TMUStation.lua` or
 `EatonCentre/Exterior.lua`. Exception approved 2026-12-06: `Transit.lua`
 (Line 1 ends at Union, behind `Layout.LEGACY_SOUTH_ACTIVE`). Gameplay places use location ids. The mall
 builder makes the anchors for `eaton.*` places.
+
+Gameplay pass 2026-12-06 (characters and homes) changed no world file. For the
+map team:
+- New location ids: `tmu.campus`, `home.tmu_residence`, `home.finch_studio`.
+  A tagged `Location` anchor with one of these ids moves the place (and the
+  home's door) without any gameplay change. The `station` source now takes
+  `east`/`south` offsets (`Services/Locations`).
+- Airspace above the home doors from y = 1600 up is used for instanced home
+  interiors (`Services/Housing`); keep buildings and props out of it there.
+- Avatars now load through `Services/Characters`, not `CharacterAutoLoads`
+  (`Main.server.lua`). World code that needs a spawn should keep using the
+  SpawnLocation; Characters loads avatars onto it.

@@ -2,6 +2,8 @@
 -- are, and your job, education, home and Transit Card (filled in by later
 -- milestones). Edit your bio (filtered by Roblox before anyone sees it) and choose
 -- what others can see. No real-world personal information is asked for.
+-- Also: switch character (opens client/CharacterSelect), and your story (the
+-- character's personal history; you choose which entries others may see).
 local Players = game:GetService("Players")
 
 local UI = require(script.Parent.Parent.PhoneUI)
@@ -25,7 +27,15 @@ return {
 		avatar.Parent = head
 		UI.corner(avatar, 36)
 		local display = UI.text(head, "", 20, theme.text, { Font = Enum.Font.GothamBlack })
+		local background = UI.text(head, "", 13, theme.text)
 		local handle = UI.text(head, "", 13, theme.muted)
+		local switch = UI.button(head, "Switch character", theme.bg, theme.text)
+		switch.Activated:Connect(function()
+			local open = Players.LocalPlayer:FindFirstChild("OpenCharacters")
+			if open then
+				open:Fire()
+			end
+		end)
 		local joined = UI.text(head, "", 12, theme.muted)
 
 		local facts = UI.card(scroll, theme, 2)
@@ -100,13 +110,44 @@ return {
 			end)
 		end
 
+		local story = UI.card(scroll, theme, 5)
+		local function renderStory()
+			for _, child in ipairs(story:GetChildren()) do
+				if child:IsA("GuiObject") then
+					child:Destroy()
+				end
+			end
+			UI.text(story, "Your story", 14, theme.text, { Font = Enum.Font.GothamBold })
+			UI.text(story, "Moments from this character's life. Only the ones you show are public.", 11, theme.muted, { AutomaticSize = Enum.AutomaticSize.Y })
+			local r = api.request("history.get")
+			if not r.ok then
+				return
+			end
+			for i = #r.entries, 1, -1 do
+				local e = r.entries[i]
+				local row = UI.frame(story, { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = #r.entries - i + 10 })
+				UI.text(row, e.text .. "  ·  " .. os.date("%b %d", e.t), 12, theme.text, { Size = UDim2.new(1, -64, 0, 0), AutomaticSize = Enum.AutomaticSize.Y })
+				local toggle = UI.button(row, e.pub and "Shown" or "Hidden", e.pub and theme.accent or theme.bg, if e.pub then Color3.fromRGB(255, 255, 255) else theme.muted, {
+					AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(58, 24), TextSize = 11,
+				})
+				toggle.Activated:Connect(function()
+					local res = api.request("history.show", { i = i, show = not e.pub })
+					if res.ok then
+						renderStory()
+					end
+				end)
+			end
+		end
+
 		local function refresh()
+			task.spawn(renderStory)
 			local r = api.request("profile.get")
 			if not r.ok then
 				display.Text = r.error or "Couldn't load"
 				return
 			end
 			display.Text = r.displayName
+			background.Text = r.background or ""
 			handle.Text = "@" .. r.username
 			joined.Text = "In the city since " .. os.date("%b %Y", r.joined)
 			where.Text = r.neighbourhood

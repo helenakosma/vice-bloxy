@@ -15,6 +15,7 @@ local PlayerData = require(script.Parent.PlayerData)
 local Router = require(script.Parent.Router)
 local Notify = require(script.Parent.Notify)
 local Hiring = require(script.Parent.Hiring)
+local History = require(script.Parent.History)
 
 local Employment = {}
 
@@ -66,6 +67,7 @@ end
 local function hire(player, data, listing)
 	local emp = data.employment
 	local employer = Jobs.EMPLOYERS[listing.employer]
+	History.first(player, "job", "First job in Toronto: " .. Jobs.titleFor(listing.employer, listing.level) .. " at " .. employer.name)
 	if emp.current then
 		table.insert(emp.history, { employer = emp.current.employer, title = emp.current.title, from = emp.current.since, to = os.time(), reason = "Left for " .. employer.name })
 	end

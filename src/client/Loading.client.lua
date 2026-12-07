@@ -62,9 +62,11 @@ local value = ReplicatedStorage:WaitForChild("WorldReady", 120)
 while value and not value.Value do
 	value.Changed:Wait()
 end
--- Wait for the character to arrive, then fade out.
-if not player.Character then
-	player.CharacterAdded:Wait()
+-- Wait for the avatar to arrive, or for the character screen
+-- (client/CharacterSelect) to take over, then fade out.
+while not player.Character and not player:GetAttribute("ChooseCharacter") do
+	sub.Text = "Finding your place…"
+	task.wait(0.2)
 end
 task.wait(0.4)
 local info = TweenInfo.new(0.8)

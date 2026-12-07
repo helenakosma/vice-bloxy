@@ -10,6 +10,7 @@ local KIND = {
 	favour = { icon = "🤝", label = "Favour" },
 	social = { icon = "☕", label = "Invitation" },
 	pet = { icon = "🐕", label = "Pet care" },
+	intro = { icon = "⭐", label = "Getting started" },
 }
 
 local function distanceTo(target)

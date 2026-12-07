@@ -74,6 +74,12 @@ local function push(player, event, extra)
 	Remotes.Push:FireClient(player, msg)
 end
 
+-- Is this player carrying unpaid items? (Services/Characters won't switch then.)
+function Shopping.hasBasket(player)
+	local b = baskets[player]
+	return b ~= nil and #b.items > 0
+end
+
 local function putBack(player, why)
 	local b = baskets[player]
 	if b and #b.items > 0 then

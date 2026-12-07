@@ -15,8 +15,8 @@ Needs.order = { "hunger", "energy", "hygiene", "health", "happiness", "social" }
 
 Needs.info = {
 	hunger = { name = "Hunger", icon = "🍔", colour = C(240, 150, 60), low = "Hungry", hint = "Eat or drink something: cafés, the food hall, the Urban Eatery." },
-	energy = { name = "Energy", icon = "⚡", colour = C(250, 210, 70), low = "Tired", hint = "Rest a while at a food court or Sankofa Square. Coffee helps a little." },
-	hygiene = { name = "Hygiene", icon = "🧼", colour = C(110, 190, 240), low = "Needs a wash", hint = "Freshen up at the mall washrooms (look for the signs)." },
+	energy = { name = "Energy", icon = "⚡", colour = C(250, 210, 70), low = "Tired", hint = "Sleep at home, or rest a while at a food court or Sankofa Square. Coffee helps a little." },
+	hygiene = { name = "Hygiene", icon = "🧼", colour = C(110, 190, 240), low = "Needs a wash", hint = "Shower at home, or freshen up at the mall washrooms (look for the signs)." },
 	health = { name = "Health", icon = "❤️", colour = C(230, 90, 100), low = "Unwell", hint = "Eat well and rest. It recovers on its own when you do." },
 	happiness = { name = "Happiness", icon = "😊", colour = C(200, 130, 240), low = "Fed up", hint = "Do something you enjoy: activities, treats, shopping." },
 	social = { name = "Social", icon = "💬", colour = C(110, 210, 150), low = "Lonely", hint = "Spend time near other people, or accept an invitation in Activities." },
@@ -60,8 +60,15 @@ Needs.Rest = {
 Needs.Company = { Studs = 30, PerHour = { social = 18, happiness = 3 } }
 
 -- Freshening up at a washroom (tagged "NeedSpot" anchors with Need = "hygiene").
--- PLACEHOLDER until starter accommodation has a shower.
+-- The mall washrooms stay as a public option; homes have a shower (below).
 Needs.Wash = { hygiene = 35, happiness = 2, CooldownSeconds = 60 }
+
+-- At home (Services/Housing): sleeping in your bed and showering. Better than
+-- the public options, which is part of what a home is for.
+Needs.Home = {
+	Sleep = { energy = 55, health = 8, happiness = 4, CooldownSeconds = 180, HoldSeconds = 3 },
+	Shower = { hygiene = 70, happiness = 3, CooldownSeconds = 60, HoldSeconds = 2 },
+}
 
 -- Food and drink from your inventory (Catalog/Products kind "treat").
 Needs.Food = {

@@ -4,6 +4,8 @@
 -- to the client) or nil, message.
 --
 --   Router.on("bank.get", function(player, args) ... end)
+--   Router.onAccount("chars.list", fn)  for the character screen: needs only the
+--                                       account loaded, not an active character
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 
@@ -14,11 +16,17 @@ local Remotes = require(script.Parent.Parent.Remotes)
 local Router = {}
 
 local handlers = {}
+local accountLevel = {} -- action -> true: allowed before a character is active
 local buckets = {} -- player -> { count, windowStart }
 
 function Router.on(action, fn)
 	assert(not handlers[action], "duplicate handler " .. action)
 	handlers[action] = fn
+end
+
+function Router.onAccount(action, fn)
+	Router.on(action, fn)
+	accountLevel[action] = true
 end
 
 local function allowed(player)
@@ -40,7 +48,11 @@ function Router.start()
 		if not allowed(player) then
 			return { ok = false, error = "Slow down a little" }
 		end
-		if not PlayerData.get(player) then
+		if accountLevel[action] then
+			if not PlayerData.account(player) then
+				return { ok = false, error = "Your profile is still loading" }
+			end
+		elseif not PlayerData.get(player) then
 			return { ok = false, error = "Your profile is still loading" }
 		end
 		if args ~= nil and type(args) ~= "table" then

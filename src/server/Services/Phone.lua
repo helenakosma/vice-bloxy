@@ -115,16 +115,24 @@ function Phone.start()
 		local data = PlayerData.get(player)
 		local job = data.employment.current
 		local degrees = #data.education.degrees
+		local enrolment = data.education.enrolment
+		local education = degrees > 0 and (degrees .. " degree" .. (degrees > 1 and "s" or "")) or "No degree yet"
+		if enrolment then
+			education = "Studying at " .. enrolment.school .. (degrees > 0 and (" · " .. education) or "")
+		end
+		local Backgrounds = require(ReplicatedStorage.Shared.Catalog.Backgrounds)
+		local bg = Backgrounds.list[data.character.background]
 		return {
 			userId = player.UserId,
 			username = player.Name,
-			displayName = player.DisplayName,
+			displayName = data.character.name ~= "" and data.character.name or player.DisplayName,
+			background = bg and bg.name or "Resident",
 			joined = data.identity.joined,
 			bio = data.identity.bio,
 			privacy = data.identity.privacy,
 			neighbourhood = neighbourhood(player),
 			occupation = job and job.title or "Looking for work",
-			education = degrees > 0 and (degrees .. " degree" .. (degrees > 1 and "s" or "")) or "No degree yet",
+			education = education,
 			home = data.housing.lease and data.housing.lease.name or "No home yet",
 			transitCard = data.transit.card and data.transit.balance or nil,
 			achievements = data.achievements,

@@ -105,9 +105,15 @@ local function fromSource(source)
 	elseif source.station then
 		for _, s in ipairs(TorontoLayout.STATIONS) do
 			if s.name == source.station then
-				local x = TorontoLayout.YONGE_X
-				local y = surfaceY(x, s.z) or 0.75
-				return CFrame.new(x, y, s.z), 40
+				local x = TorontoLayout.YONGE_X + (source.east or 0)
+				local z = s.z + (source.south or 0)
+				local y = surfaceY(x, z) or 0.75
+				if source.east or source.south then
+					-- a door beside the station faces the street (Yonge)
+					local pos = Vector3.new(x, y, z)
+					return CFrame.lookAt(pos, Vector3.new(TorontoLayout.YONGE_X, y, z)), 16
+				end
+				return CFrame.new(x, y, z), 40
 			end
 		end
 	end

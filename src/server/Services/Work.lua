@@ -609,6 +609,11 @@ local function prompt(part, action, object, hold, fn)
 	return p
 end
 
+-- Is this player on a shift? (Services/Characters won't switch characters mid-shift.)
+function Work.onShift(player)
+	return shifts[player] ~= nil
+end
+
 function Work.start()
 	-- A job change (new job, quit) ends any shift first, paid as normal.
 	Employment.onJobChanged = function(player)

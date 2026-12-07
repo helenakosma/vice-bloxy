@@ -19,11 +19,19 @@
 --         spend n seconds there (the clock pauses while you're away)
 --     { type = "route", locations = { ... }, text = "..." }
 --         pass each place in order (a walk)
+--     { type = "check", check = "<name>", location = "..."?, text = "..." }
+--         something true about the character's life, checked by the server
+--         (Services/Opportunities CHECKS): "movedIn" (been inside their home),
+--         "appliedJob" (sent a job application or has a job), "employed",
+--         "transitCard"; `location` only points the marker
 --   companion "dog"   while active, a dog walks with you (lightweight, local)
 --   rewards   { money = <TEST VALUE>, relationship = n, social = n }
 --             money comes from Shared/Economy.Opportunities (TEMPORARY TEST
 --             VALUES, not balanced); some opportunities give no money at all
 --   cooldown  seconds before the same one is offered again
+--   once      true: done once per character, never offered again
+--   background  only offered to characters with this background
+--   intro     true: one of the optional first things to do (listed first)
 --
 -- Locations are ids from Catalog/Locations (never coordinates).
 local Opportunities = {}
@@ -68,6 +76,56 @@ Opportunities.list = {
 		cooldown = 20 * 60,
 	},
 }
+
+-- First things to do, one per background (Catalog/Backgrounds `intro`). Each
+-- is optional, takes about 10-15 minutes, and ends in something real: moved
+-- in, a job application sent, part of the city seen.
+local function intro(id, giver, title, blurb, steps)
+	Opportunities.list[id] = {
+		kind = "intro",
+		intro = true,
+		once = true,
+		giver = giver,
+		title = title,
+		blurb = blurb,
+		steps = steps,
+		rewards = { moneyKey = "intro", relationship = 10, social = 10 },
+		background = id:match("^intro%.(.+)$") == "fresh" and "fresh_start" or id:match("^intro%.(.+)$"),
+	}
+end
+
+local MOVE_IN_RES = { type = "check", check = "movedIn", location = "home.tmu_residence", text = "Drop your bags at your room: Church St Residence, just east of Yonge" }
+local MOVE_IN_FINCH = { type = "check", check = "movedIn", location = "home.finch_studio", text = "Get to your studio by Finch station (Line 1 north) and go inside" }
+local APPLY = { type = "check", check = "appliedJob", text = "Apply for a job in the phone's Jobs app" }
+
+intro("intro.student", { id = "sam", name = "Sam (residence don)" }, "First week at TMU",
+	"Sam runs your floor in residence. Settle in, find campus, and line up some part-time work.", {
+		MOVE_IN_RES,
+		{ type = "visit", location = "tmu.campus", text = "Find the Student Learning Centre on Yonge St" },
+		APPLY,
+	})
+intro("intro.graduate", { id = "alex", name = "Alex (career centre)" }, "Grad to the grind",
+	"Alex from your old career centre says the Eaton Centre is hiring. Get settled and send an application.", {
+		MOVE_IN_FINCH,
+		{ type = "visit", location = "eaton.threads", text = "Take Line 1 down to Dundas and see Metro Threads in the Eaton Centre" },
+		APPLY,
+	})
+intro("intro.entrepreneur", { id = "dana", name = "Dana (small-business mentor)" }, "Read the market",
+	"Dana's advice: before you sell anything, watch what people buy. Walk the busiest spots downtown.", {
+		{ type = "route", locations = { "yonge.dundas", "eaton.foodhall", "eaton.eatery" }, text = "See where people spend: Yonge & Dundas, the food hall, the Urban Eatery" },
+		MOVE_IN_FINCH,
+	})
+intro("intro.creative", { id = "maya", name = "Maya" }, "Sketch the city",
+	"Maya wants to see the city through your eyes. Walk from Yonge & Dundas down to the lake.", {
+		{ type = "route", locations = { "yonge.dundas", "union.station", "waterfront.queens_quay" }, text = "Walk south: Yonge & Dundas, Union Station, the waterfront" },
+		MOVE_IN_FINCH,
+	})
+intro("intro.fresh", { id = "jordan", name = "Jordan" }, "A clean slate",
+	"Jordan moved here last year and knows the drill: a transit card, a place to sleep, a job.", {
+		{ type = "check", check = "transitCard", location = "station.dundas", text = "Buy a Transit Card at a station's ticket machine" },
+		MOVE_IN_FINCH,
+		APPLY,
+	})
 
 -- How many can be active at once (one: keeps the phone and the marker simple).
 Opportunities.MAX_ACTIVE = 1

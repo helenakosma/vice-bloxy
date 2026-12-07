@@ -2,7 +2,7 @@
 
 An open-world Roblox life simulator set in Toronto: explore the city, ride the TTC, work, study, find a home and build a life alongside other players. Original name and assets only.
 
-See [docs/GAME_VISION.md](docs/GAME_VISION.md) for the vision, [docs/CURRENT_STATE.md](docs/CURRENT_STATE.md) for what is built, and [docs/SOCIETY_DESIGN.md](docs/SOCIETY_DESIGN.md) and [docs/SOCIETY_ARCHITECTURE.md](docs/SOCIETY_ARCHITECTURE.md) for the gameplay systems. Contributors and agents should start with [AGENTS.md](AGENTS.md).
+See [docs/GAME_VISION.md](docs/GAME_VISION.md) for the vision, [docs/CURRENT_STATE.md](docs/CURRENT_STATE.md) for what is built, and [docs/GAME_DESIGN_DOCUMENT.md](docs/GAME_DESIGN_DOCUMENT.md) and [docs/SOCIETY_ARCHITECTURE.md](docs/SOCIETY_ARCHITECTURE.md) for the gameplay systems. Contributors and agents should start with [AGENTS.md](AGENTS.md).
 
 ## Setup
 1. `rojo serve` in this folder.

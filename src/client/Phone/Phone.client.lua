@@ -16,6 +16,7 @@ local APPS = {
 	require(script.Parent.Apps.Jobs),
 	require(script.Parent.Apps.Opportunities),
 	require(script.Parent.Apps.Needs),
+	require(script.Parent.Apps.Home),
 	require(script.Parent.Apps.Calendar),
 	require(script.Parent.Apps.Profile),
 	require(script.Parent.Apps.Notifications),
@@ -372,6 +373,16 @@ Push.OnClientEvent:Connect(function(msg)
 	elseif msg.type == "open" then
 		setOpen(true)
 		api.open(msg.app)
+	elseif msg.type == "character" then
+		-- Now playing another character (Services/Characters): their phone.
+		goHome()
+		task.spawn(function()
+			local r = refreshHome()
+			if r.ok then
+				state.wallpaper = r.wallpaper or 1
+				api.setTheme(r.theme == "light" and "light" or "dark")
+			end
+		end)
 	end
 	for _, fn in ipairs(pushListeners[msg.type] or {}) do
 		task.spawn(fn, msg)

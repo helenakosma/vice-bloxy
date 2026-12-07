@@ -1,5 +1,7 @@
 # Society Design
 
+> **Superseded 2026-12-06.** The [Game Design Document](GAME_DESIGN_DOCUMENT.md) is now the source of truth for the gameplay vision and decisions (its §4 carries the decision log below). Where this page and the GDD or its topic documents differ, they win. This page is kept for its history: arrival is now Yonge & Dundas (temporary, Pearson intended), housing, characters and backgrounds exist ([Character progression](CHARACTER_PROGRESSION.md)), and phases follow the [Gameplay roadmap](GAMEPLAY_ROADMAP.md).
+
 The long-term gameplay vision for Vice Bloxy's society: what players do in Toronto and why they come back. [SOCIETY_ARCHITECTURE.md](SOCIETY_ARCHITECTURE.md) covers how it is built, and [CURRENT_STATE.md](CURRENT_STATE.md) covers what exists today.
 
 **Status legend:** _Exists_ means playable code is in the repository now. _Planned_ means a design intent that has not been built. Balance numbers (starting money, wages, rent, tuition, durations) are deliberately left open. The values in `src/shared/Economy.lua` are temporary test values, not decisions.

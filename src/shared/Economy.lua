@@ -5,8 +5,23 @@
 -- so a full 8-hour shift is 8 real minutes. Weekly costs (rent) come due once per
 -- in-game week of a player's own time online.
 return {
-	-- New players.
-	StartingBalance = 500,
+	-- New players. Characters made from v1 saves keep their balance; new
+	-- characters start at 0 and get Characters.StartingFunds below.
+	StartingBalance = 0,
+
+	-- Characters (Services/Characters, Catalog/Backgrounds).
+	-- TEMPORARY TEST VALUES: not balanced. Starting money by background; paid
+	-- once per character as a "starter" transaction. Characters can't give each
+	-- other money, so making several characters gains nothing.
+	Characters = {
+		StartingFunds = {
+			student = 300,
+			graduate = 450,
+			entrepreneur = 900,
+			creative = 450,
+			fresh_start = 550,
+		},
+	},
 
 	-- Bank: how much history each player keeps, and how many transaction ids are
 	-- remembered so a retried payment can't be applied twice.
@@ -96,7 +111,7 @@ return {
 	-- Services/Opportunities). TEMPORARY TEST VALUES: not balanced yet. Social
 	-- invitations deliberately pay nothing: they give relationship and social.
 	Opportunities = {
-		Money = { favourSmall = 25, petWalk = 30 },
+		Money = { favourSmall = 25, petWalk = 30, intro = 40 },
 		ArriveStuds = 28, -- default "you're there" distance when a place gives none
 		StayGraceStuds = 40, -- how far you can wander during a "stay" before the clock pauses
 	},

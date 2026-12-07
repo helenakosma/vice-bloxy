@@ -1,6 +1,8 @@
 # Society Architecture
 
-The technical design for Vice Bloxy's society systems: the services, data, interfaces and rules that let employment, money, housing, education and the phone work together. [SOCIETY_DESIGN.md](SOCIETY_DESIGN.md) covers the gameplay vision.
+The technical design for Vice Bloxy's society systems: the services, data, interfaces and rules that let employment, money, housing, education and the phone work together. The [Game Design Document](GAME_DESIGN_DOCUMENT.md) covers the gameplay vision.
+
+> **Update 2026-12-06 (characters and homes).** Profiles are now accounts holding several characters (save v2, below). New services: `Characters` (create, choose, switch, delete, spawn avatars), `Housing` (starter homes, instanced interiors, decorating), `History` (personal history). `Router.onAccount` registers actions allowed before a character is active. Avatars no longer auto-load. Section 1 is current; sections 2 to 9 are the earlier audit and proposals, with items now done marked.
 
 Each section marks what **exists** (code in the repository, audited 2026-11-24) and what is **proposed** (not built; for review). No balance values are decided here. `src/shared/Economy.lua` holds temporary test values.
 
@@ -11,14 +13,19 @@ Rojo maps `src/server` → ServerScriptService, `src/client` → StarterPlayerSc
 `Main.server.lua` starts the society services before the world build, so early joiners load straight away:
 
 ```
-PlayerData.start → Economy.start → Phone.start → Employment.start → Router.start
+PlayerData.start → Economy.start → Phone.start → Employment.start → Characters.start → History.start → Router.start
 World.build(...)  (districts, highways, transit, Eaton Centre)
 Work.start        (binds prompts to workplaces the world just built)
+Locations.start   (arrival point) → WorldReady → Characters.worldIsReady (avatars load)
+Needs, Housing, Shopping, ShopNPCs, Opportunities .start
 ```
 
 | Service (`src/server/Services`) | Responsibility | Interface |
 | --- | --- | --- |
-| `PlayerData` | Loads and saves one profile per player in DataStore `Profiles_v1`, with a session lock (`UpdateAsync`, takeover after `SessionLockSeconds`, Studio-lock takeover), autosave, save on leave and on `BindToClose`, retries. It reconciles missing fields from a versioned template, and guest mode applies when DataStores are unavailable. | `get`, `waitFor`, `onLoaded`, `onLeaving`, `isGuest` |
+| `PlayerData` | Loads and saves one **account record** per player in DataStore `Profiles_v2` (all characters, one session lock: `UpdateAsync`, takeover after `SessionLockSeconds`, Studio-lock takeover), autosave, save on leave, on switching and on `BindToClose`, retries, a size warning at 3 MB. Copies a `Profiles_v1` save forward as character 1 on first join. Reconciles missing fields from templates; guest mode when DataStores are unavailable. | `get` (the active character), `waitFor`, `onLoaded` (a character became active), `onLeaving` (the active character is put away: leaving or switching), `isGuest`, `account`, `record`, `onAccountLoaded`, `newCharacter`, `activate`, `deactivate`, `saveNow` |
+| `Characters` | Character screen actions, creation (filtered name, background, starter money `starter:<id>`, starter home), switching (cooldown, busy checks, account restrictions), deletion (typed name, 7-day trash), avatar loading and respawning with the character's look and name. | `chars.list`, `chars.create`, `chars.select`, `chars.delete` (account level); `Characters.worldIsReady()` |
+| `Housing` | Starter homes (`assignStarter`), street doors at location ids, instanced interiors built on entry and removed when empty, sleep and shower (through `Needs`), decorating. | `housing.get`, `housing.style` |
+| `History` | Personal history entries per character; the player chooses which are public. | `History.add`, `History.first`; `history.get`, `history.show` |
 | `Economy` | **The only code that changes money.** Each change is a transaction `{id, t, a, k, m, b}`. A transaction id applies once (the last `RememberTransactions` ids are kept), and balances never go negative. It keeps a ledger of `LedgerSize` entries, mirrors the balance to `leaderstats.Cash` for display and pushes `bank` events to the client. | `balance`, `canAfford`, `pay(player, amount, kind, memo, txId?)`, `charge(...)` |
 | `Router` | A single RemoteFunction `Remotes.Request(action, args)`. It rejects unknown actions, rate-limits each player (`RequestBurst` per `RequestWindowSeconds`), refuses requests until the profile is loaded, requires args to be a table, and catches handler errors. Handlers validate their own arguments. | `Router.on(action, fn)` |
 | `Phone` | Home summary, bank history, the public profile (bio filtered through TextService, privacy flags), settings and the notification inbox. | `home.*`, `bank.get`, `profile.*`, `settings.set`, `notify.*` |
@@ -39,7 +46,21 @@ Client (`src/client/Phone`):
 - `Apps/` holds `Bank`, `Calendar`, `Jobs`, `Notifications`, `Profile` and `Settings`.
 - `Work.client.lua` handles shift UI, and `Hud.client.lua` shows the balance.
 
-### Profile schema v1 (exists)
+### Save v2 (exists, 2026-12-06)
+
+```
+Profiles_v2/u<UserId> = {
+  version = 2, _name, __lock,
+  account = { created, slots, restrictions[], claims{}, achievements{}, created_n, deleted[], lastSwitch, lastDelete },
+  characters = { c1 = <character>, c2 = ... },   -- a character = the v1 profile body below, plus:
+                                                 --   character { id, name, background, look{outfit}, created, lastPlayed, migrated? }
+                                                 --   history [ { k, text, t, pub } ]
+  order = { "c1", ... }, active = "c1" | nil, nextId, trash = { [id] = { t, body } }
+}
+```
+Rules and the migration are in `src/shared/Characters.lua` (tests: `tools/tests/characters_test.luau`). `housing.lease` is now filled (`{ home, name, since, rent, starter, movedIn? }`) and `housing.layouts[home] = { wall, floor }`.
+
+### Profile schema v1 (the character body)
 
 ```
 version, _name, __lock
@@ -49,8 +70,8 @@ transit    { card, balance }
 phone      { wallpaper, theme, notify{bank, jobs, system} }
 inbox      []
 employment { current?, history[], applications{}, saved{}, experience{industry=n}, skills{industry=n}, totalShifts, shiftLog }
-education  { applications{}, enrolment?, degrees[] }          -- scaffold, no service yet
-housing    { lease?, owned{}, layouts{} }                     -- scaffold, no service yet
+education  { applications{}, enrolment?, degrees[] }          -- set by backgrounds; no education service yet
+housing    { lease?, owned{}, layouts{} }                     -- Services/Housing (2026-12-06)
 inventory  { furniture{}, items{} }                           -- scaffold, no service yet
 social     { connections{}, requestsIn{}, requestsOut{}, referrals{given, received} }  -- scaffold
 achievements, stats{ playSeconds }
@@ -84,10 +105,10 @@ achievements, stats{ playSeconds }
 6. **Some profile sections are scaffolds only.**
    - Education, housing, inventory and social have fields but no service, so the phone can't show them yet.
 7. **Profile growth.**
-   - The ledger (100), inbox (40), application records and shift logs are capped individually. Their total size isn't checked against the DataStore limit, and nothing archives old records.
+   - The ledger (100), inbox (40), application records and shift logs are capped individually. Nothing archives old records. _(2026-12-06: saves now warn above 3 MB.)_
 8. **No automated tests or exploit checks.**
    - Duplicate pay, remote flooding and session-lock behaviour have only been reasoned about, not exercised in multi-client tests.
-9. **Arrival.**
+9. **Arrival.** _(Done: arrival at Yonge & Dundas through the location registry; legacy districts no longer built.)_
    - Players spawn in the legacy Downtown district: the first district to offer a spawn wins.
 
 ## 3. Proposed architecture
