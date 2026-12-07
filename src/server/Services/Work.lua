@@ -12,6 +12,7 @@
 -- performance) + tips, where performance compares tasks done with the tasks
 -- expected for the time worked. Pay goes through Economy with the shift's id, so
 -- it can only be paid once. Leaving the workplace too long ends the shift.
+local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -158,10 +159,15 @@ local function push(player)
 			table.insert(steps, { label = "Hand over at PICK UP", done = false })
 			msg.task = s.order.icon .. " " .. s.order.name
 			msg.steps = steps
+			-- The station to use next: the client shows only that station's prompt
+			-- (the bar's stations are close together, and Roblox shows one prompt a key).
+			msg.focus = s.order.steps[s.order.done + 1] or "pickup"
 		else
+			msg.focus = "register"
 			local waiting = #sites[s.workplace.id].queue
 			msg.task = waiting > 0 and string.format("%d customer%s waiting · take an order at the register", waiting, waiting == 1 and "" or "s") or "Waiting for customers"
 		end
+		msg.site = s.workplace.id
 	elseif s.kind == "retail" then
 		local site = sites[s.workplace.id]
 		local lines = {}
@@ -628,7 +634,11 @@ function Work.start()
 		sites[id] = site
 		local employer = Jobs.EMPLOYERS[wp.employer]
 		prompt(wp.stations.clock, "Clock in / out", employer.name, 0.3, function(player)
-			if shifts[player] then
+			local current = shifts[player]
+			if current and current.workplace ~= wp then
+				-- Only your own workplace's clock ends your shift.
+				Remotes.notify(player, "You're on a shift at " .. current.employer.name .. ". Clock out there, or End shift in the Jobs app")
+			elseif current then
 				endShift(player, "Clocked out")
 			else
 				local ok, err = startShift(player, wp)
@@ -642,16 +652,20 @@ function Work.start()
 			end
 		end)
 		if wp.kind == "cafe" then
-			prompt(wp.stations.register, "Take order", "Register", 0, function(player)
-				cafeAction(player, site, "register")
-			end)
-			prompt(wp.stations.pickup, "Hand over", "Pick up", 0, function(player)
-				cafeAction(player, site, "pickup")
-			end)
-			for _, station in ipairs({ "grind", "espresso", "milk", "water", "oven", "cups" }) do
-				prompt(wp.stations[station], STEP_LABEL[station], "Bar", 0.6, function(player)
-					cafeAction(player, site, station)
+			-- Station prompts are tagged so the client can show only the one the
+			-- barista needs next (Work.client), and none to anyone not on shift here.
+			local function station(name, action, object, hold)
+				local p = prompt(wp.stations[name], action, object, hold, function(player)
+					cafeAction(player, site, name)
 				end)
+				p:SetAttribute("Site", id)
+				p:SetAttribute("Station", name)
+				CollectionService:AddTag(p, "CafeStation")
+			end
+			station("register", "Take order", "Register", 0)
+			station("pickup", "Hand over", "Pick up", 0)
+			for _, name in ipairs({ "grind", "espresso", "milk", "water", "oven", "cups" }) do
+				station(name, STEP_LABEL[name], "Bar", 0.6)
 			end
 		elseif wp.kind == "retail" then
 			prompt(wp.stations.register, "Ring up", "Till", 1.5, function(player)

@@ -144,9 +144,12 @@ return {
 					local b = Instance.new("TextButton")
 					b.Text = ""
 					b.AutoButtonColor = mode ~= nil
-					b.BorderSizePixel = 0
-					b.Position = UDim2.fromOffset((cx - 1) * CELL + 1, (cz - 1) * CELL + 1)
-					b.Size = UDim2.fromOffset(CELL - 2, CELL - 2)
+					-- Full-size cells with an inset border for the grid lines, so taps between cells still land.
+					b.BorderSizePixel = 1
+					b.BorderMode = Enum.BorderMode.Inset
+					b.BorderColor3 = theme.line
+					b.Position = UDim2.fromOffset((cx - 1) * CELL, (cz - 1) * CELL)
+					b.Size = UDim2.fromOffset(CELL, CELL)
 					b.BackgroundColor3 = blocked[HomeGrid.key(cx, cz)] and theme.muted or theme.bg
 					b.BackgroundTransparency = blocked[HomeGrid.key(cx, cz)] and 0.6 or 0
 					b.ZIndex = 1

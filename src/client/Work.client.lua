@@ -1,6 +1,7 @@
 -- Work panel: while you're on a shift, shows the employer, shift timer, the
 -- current task and its steps, and what you've earned. For deliveries it also
 -- marks the pickup or drop-off with a beam and a distance label.
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -147,9 +148,29 @@ local function renderSteps(steps)
 	end
 end
 
+-- Café stations (tagged "CafeStation" by Services/Work): show only the station
+-- the current order needs next, and only at the café you're working at. Others
+-- see none of them (they'd only say "Staff only"). The time clock isn't tagged.
+local function focusStation(prompt)
+	prompt.Enabled = state.active == true and state.site ~= nil and prompt:GetAttribute("Site") == state.site and prompt:GetAttribute("Station") == state.focus
+end
+local function focusStations()
+	for _, prompt in ipairs(CollectionService:GetTagged("CafeStation")) do
+		if prompt:IsA("ProximityPrompt") then
+			focusStation(prompt)
+		end
+	end
+end
+CollectionService:GetInstanceAddedSignal("CafeStation"):Connect(function(prompt)
+	if prompt:IsA("ProximityPrompt") then
+		focusStation(prompt)
+	end
+end)
+
 local function apply(msg)
 	state = msg
 	panel.Visible = msg.active == true
+	focusStations()
 	if not msg.active then
 		setWaypoint(nil)
 		return

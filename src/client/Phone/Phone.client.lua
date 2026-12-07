@@ -206,6 +206,7 @@ end
 
 local function goHome()
 	appArea.Visible = false
+	home.Visible = true
 	for _, a in pairs(apps) do
 		if a.page then
 			a.page.Visible = false
@@ -230,6 +231,8 @@ function api.open(id)
 		end
 	end
 	title.Text = a.def.name
+	-- Hide the home screen: its icons share ZIndex with the app and could catch taps meant for it.
+	home.Visible = false
 	appArea.Visible = true
 	state.current = id
 	paintChrome()

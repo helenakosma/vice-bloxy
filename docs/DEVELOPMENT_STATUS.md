@@ -12,7 +12,7 @@
 | Planned | not started |
 | Blocked | waiting on something |
 
-Updated 2026-12-06. See [Performance audit](PERFORMANCE_AUDIT.md) for
+Updated 2026-12-07 (full Studio run of the slice, single player, saving off). See [Performance audit](PERFORMANCE_AUDIT.md) for
 measurements, [Current state](CURRENT_STATE.md) for the code map, the
 [Game Design Document](GAME_DESIGN_DOCUMENT.md) for decisions and the
 [Gameplay roadmap](GAMEPLAY_ROADMAP.md) for the phases and the audit.
@@ -32,8 +32,8 @@ measurements, [Current state](CURRENT_STATE.md) for the code map, the
 | Island ferries, ferry captain job, water taxis, private boats | Planned | Phases 4–7, after the islands |
 | Player profiles (DataStore, session locks, versioned, template reconcile) | Implemented | Pre-existing. A failed load isn't replaced by defaults. Concurrent-session behaviour is not yet tested with two servers |
 | Accounts with several characters (save v2) | Implemented, **not yet tested** | `Profiles_v2`: one record and one lock per account holding every character. A v1 save is copied forward as character 1 on first join (v1 kept, marked `migratedV2`; `Characters.toV1` reverses it). Rules and migration: `luau tools/tests/characters_test.luau`, 54 checks pass (offline, not Studio). **Waiting on you before publishing** (GDD §5) |
-| Character screen: create, choose, switch, delete | Implemented, **not yet tested** | `Services/Characters`, `client/CharacterSelect`. 3 slots, switch cooldown 120 s, no switching mid-shift or with an unpaid basket, deletes need the typed name and are kept 7 days, account restrictions apply to all characters, no transfers between characters. Names filtered by Roblox and shown overhead |
-| Spawning | Implemented, **not yet tested** | `CharacterAutoLoads` stays off: `Services/Characters` loads an avatar once the world is ready and a character is chosen, and respawns after death (`Players.RespawnTime`) |
+| Character screen: create, choose, switch, delete | Implemented, **partly verified** (Studio, single player, 2026-12-07) | Seen working: a bad name ("Sam123") refused, creating a student and a graduate (right starter money, look and home), the 120 s switch cooldown message, switching back with money, job and intro progress kept. Not yet checked: delete, rejoin, the mid-shift refusal, the character screen's countdown (it doesn't tick; minor). `Services/Characters`, `client/CharacterSelect`. 3 slots, switch cooldown 120 s, no switching mid-shift or with an unpaid basket, deletes need the typed name and are kept 7 days, account restrictions apply to all characters, no transfers between characters. Names filtered by Roblox and shown overhead |
+| Spawning | Implemented, **partly verified** (2026-12-07) | New characters arrive at Yonge & Dundas. Death and respawn not yet checked. `CharacterAutoLoads` stays off: `Services/Characters` loads an avatar once the world is ready and a character is chosen, and respawns after death (`Players.RespawnTime`) |
 | Appearance per character | Partial | "My avatar" or five plain-clothes colour presets on the player's own avatar. No wardrobe yet |
 | Economy (server-authoritative pay and charge, transaction ids, ledger) | Implemented, tested | Pre-existing. Shopping and opportunities use transaction ids |
 | Phone router (request envelope, rate limit) | Implemented | Pre-existing |
@@ -46,18 +46,18 @@ measurements, [Current state](CURRENT_STATE.md) for the code map, the
 
 | System | Status | Notes |
 |---|---|---|
-| Jobs: café, retail, courier | Implemented | Pre-existing: listings, applications, interviews, shifts, deliveries |
+| Jobs: café, retail, courier | Implemented; café **verified** (Studio, single player, 2026-12-07) | Pre-existing: listings, applications, interviews, shifts, deliveries. Seen working: apply → offer in seconds → accept → hired; clock in, take an order, make it (hot chocolate: milk, water, cups, hand over), tips paid; clocking out pays wage × hours plus tips; walking away ends the shift with pay ("You left work"). Fixed in this run: another workplace's time clock (Metro Threads) ended a Grind Coffee shift; it now says to clock out at your own work. Café prompts sit 1.8 studs apart, so the one Roblox showed was often the wrong one; now only the next step's prompt is enabled (server sends it with each work update; checked step by step). Retail and courier shifts not rechecked |
 | Shopping (Eaton Centre stores) | Implemented, verified | Pick up, basket, pay at the till, inventory (a latte bought for $5 and used by a favour). Food and drink are kept as consumables. Café counters now sell their whole menu |
 | Opportunities framework (favours, social, pet) | Implemented, **verified** (Studio, single player) | `Services/Opportunities.lua`, catalog, phone app "Activities", world marker. All three starters completed end to end, rewards paid once, and progress saved across a restart. Invalid requests are rejected (wrong type, unknown or over-long id, cooldown, nothing to drop) |
 | Dog companion | Placeholder | Drawn on the walker's client only; a shared pet comes with the pets system |
 | Personal needs | Implemented, **not yet tested** | `Services/Needs.lua`, values in `Shared/Needs.lua`. Six needs, 0-100, change only while you're online (time away is skipped). One loop every 10 s for the whole server. Restored by eating and drinking from your inventory (phone app "Wellbeing"), resting still at the food courts or Sankofa Square, freshening up at the mall washroom signs (placeholder until home showers), company of other players, and activities and shopping. Low needs: one reminder each, a HUD line, and walking a little slower when exhausted. Nothing costs money or progress |
-| Starter accommodation | Implemented, **not yet tested** | `Services/Housing`, `Catalog/Homes`. Rent-free, permanent. Residence room on Church St (students) or a studio by Finch station (others). Door: a residents' intercom post at the home's location id (placements provisional, check in Studio). Inside: an instanced studio (35 parts, a light and 3 prompts) built when you go in, stacked above the building (y ≥ 1600), removed 20 s after you leave. Sleep (energy) and shower (hygiene) through Needs |
+| Starter accommodation | Implemented, **partly verified** (2026-12-07) | Seen working: the residence intercom's "Go inside", Sleep (energy to 100), the door out. Shower not rechecked. Door placement on the sidewalk still to be judged by eye. `Services/Housing`, `Catalog/Homes`. Rent-free, permanent. Residence room on Church St (students) or a studio by Finch station (others). Door: a residents' intercom post at the home's location id (placements provisional, check in Studio). Inside: an instanced studio (35 parts, a light and 3 prompts) built when you go in, stacked above the building (y ≥ 1600), removed 20 s after you leave. Sleep (energy) and shower (hygiene) through Needs |
 | Decorating (walls, floor) | Implemented, **not yet tested** | Phone app "Home": 6 wall colours, 4 floors, saved per home |
-| Furniture (order, place, move, use) | Implemented, **partly verified** (Studio, single player, 2026-12-06) | Seen working: ordering (charged once each, refused with too little money), the list staying put after buying, Place scrolling up to the plan, placing (a turned piece too), refusal on the bed with a reason, pieces built in the room live and facing as the plan shows (checked from above), Watch TV (happiness +10, then a cooldown message), wall/floor change with furniture placed, no errors in Output. Not yet checked: moving or putting away a placed piece, sitting, rugs in the room, the limits, the lamp light cap, rejoin. `Catalog/Furniture` (14 original pieces), rules in `Shared/HomeGrid` (37 offline checks: `luau tools/tests/homegrid_test.luau`), `Services/Housing`. Phone → Home → "Your furniture": order (charged with id `furn:<charId>:<n>`, delivered to storage at once) and Place from the same row. The room plan (14 × 11 cells of 2 studs, window at the top, door at the bottom) places, moves, turns and puts away pieces; built-in fittings and the way in from the door are blocked; rugs go under things. Works from anywhere; the interior rebuilds its furniture live if it exists. Seats sit you down; TV, record player and bookshelf give a break (happiness, shared cooldown). Limits: 30 owned per character, 20 placed per home, 4 lamps cast light. No selling back yet. Placement is in the phone only; dragging in the room is a later polish |
+| Furniture (order, place, move, use) | Implemented, **mostly verified** (Studio, single player, 2026-12-06 and 2026-12-07) | Seen 2026-12-07: placing a beanbag and a rug under it, a second rug overlapping refused ("Something's already there"), turning a placed piece where it stands, moving it onto the other rug, sitting on it (`Humanoid.SeatPart` = the beanbag), Put away (back to storage, gone from the room), money charged once per piece. Fixed in this run: taps on the plan could open another phone app (the home screen stayed visible under apps and caught taps), and the 2 px gaps between plan cells ignored taps (about a quarter of the plan). Seen 2026-12-06: ordering (charged once each, refused with too little money), the list staying put after buying, Place scrolling up to the plan, placing (a turned piece too), refusal on the bed with a reason, pieces built in the room live and facing as the plan shows (checked from above), Watch TV (happiness +10, then a cooldown message), wall/floor change with furniture placed, no errors in Output. Not yet checked in Studio: the limits (20 placed, 30 owned; covered by the offline checks only), the lamp light cap, rejoin. `Catalog/Furniture` (14 original pieces), rules in `Shared/HomeGrid` (37 offline checks: `luau tools/tests/homegrid_test.luau`), `Services/Housing`. Phone → Home → "Your furniture": order (charged with id `furn:<charId>:<n>`, delivered to storage at once) and Place from the same row. The room plan (14 × 11 cells of 2 studs, window at the top, door at the bottom) places, moves, turns and puts away pieces; built-in fittings and the way in from the door are blocked; rugs go under things. Works from anywhere; the interior rebuilds its furniture live if it exists. Seats sit you down; TV, record player and bookshelf give a break (happiness, shared cooldown). Limits: 30 owned per character, 20 placed per home, 4 lamps cast light. No selling back yet. Placement is in the phone only; dragging in the room is a later polish |
 | Backgrounds | Implemented, **not yet tested** | `Catalog/Backgrounds`: student, graduate, entrepreneur, creative, fresh start. Effects use existing systems (money, home, degree, earlier shifts, enrolment, contacts). Creative's and student's head starts are weak until relationships and education matter |
 | Opportunity offers (people ask you) | Implemented, **partly verified** (Studio, single player, 2026-12-06) | Seen working: an offer arriving on its own in the evening (Biscuit's walk) and one through `OppsDebug` (Maya's dinner), the notification, "Asked you" with minutes left, Not now (removed), Yes (became the active activity), offers kept out of "Around the city", the Settings toggle listed. Not yet checked: expiry, rejoin, no offers on a shift, finishing an offer, muting. Six offers from Maya, Jordan, Priya, Sam, Dana and Alex, each asked only once your relationship with them is 10+ and at suitable in-game hours. First about 2 min after a character starts playing, then at most one every 3 min, 3 open at most, each open 10 min; none while you're on a shift. Activities → "Asked you": Yes or Not now (quiet for 30 min, no penalty). A phone notification per offer, category "People asking you" in Settings. One Clock job every 15 s visits only characters whose next offer is due |
-| Intro opportunities (first 10-15 minutes) | Implemented, **not yet tested** | One per background (`intro.*`), optional, listed first in Activities. New `check` step (moved in, applied for a job, employed, transit card). Times are estimates |
-| Personal history | Implemented, **not yet tested** | `Services/History`: arrived, moved in, first job, first of each opportunity kind, intros. Private unless shown (Profile → Your story). Other players can't view them yet |
+| Intro opportunities (first 10-15 minutes) | Implemented, **partly verified** (2026-12-07) | Listed first in Activities; accepting works; going inside the residence completes step 1. Later steps not yet played through. Distances now in metres on flat ground (the home's height and raw studs had shown 1643 m inside the home). One per background (`intro.*`), optional, listed first in Activities. New `check` step (moved in, applied for a job, employed, transit card). Times are estimates |
+| Personal history | Implemented, **tested** (2026-12-07) | Profile → Your story listed the first entries and the Shown toggle worked (the list jumps to the top after a toggle; minor). `Services/History`: arrived, moved in, first job, first of each opportunity kind, intros. Private unless shown (Profile → Your story). Other players can't view them yet |
 | Game Design Document and design docs | Done | GDD plus pillars, character progression, opportunity engine, economy, business, social, recreation, retention and analytics, roadmap. `SOCIETY_DESIGN.md` is marked superseded by the GDD |
 | Financial recovery | Planned | |
 | Minor crime example | Planned | |
@@ -98,6 +98,19 @@ relationship threshold (10) and 40-minute cooldown in `Catalog/Opportunities`.
   now granted whenever a character loads if it was never paid (id
   `starter:<charId>`, so never twice): test characters that missed it get it
   next time they're played.
+- Fixed 2026-12-07 after the full Studio run (rechecked in a fresh
+  playtest): the Jobs detail view drew twice after applying (two renders
+  raced; each now clears only if it's still the latest); another
+  workplace's time clock ended your shift; café prompts hid each other;
+  Activities distances counted the home's height and showed raw studs; the
+  phone's home screen caught taps meant for an open app; gaps between the
+  furniture plan's cells ignored taps.
+- Minor, seen 2026-12-07, not fixed: Jobs → My job always offers "End
+  shift", even off shift; "Experience: No shifts yet" after a short shift;
+  the phone covers the work panel; Profile → Your story jumps to the top
+  after a toggle; the character screen's switch countdown doesn't tick; a
+  café customer's patience (100 s) runs from arrival, so one who waited
+  before you clocked in can leave mid-order (balance, not a bug).
 - `Fares` charges card purchases without a stable transaction id (see
   [Economy design](ECONOMY_DESIGN.md) §8).
 
@@ -115,8 +128,15 @@ is due (at most once every 60 s each), with a scan of about 20 templates for
 those. Characters: none (events only). Saves: one extra
 DataStore read and write on a player's first join after the migration; the
 record is larger by the number of characters (size warning at 3 MB).
+Café prompt focus (2026-12-07): no new loop; on each work update the client
+visits the café station prompts tagged `CafeStation` (8 per café), and each
+streamed-in prompt once. Not measured.
 
 ## Manual Studio tests (this pass)
+
+Run 2026-12-07 (single player, saving off): 1, 2 (except shower), 3, 4
+(except the mid-shift refusal), 11 (except the limits, Watch TV and rejoin),
+12 and 13 passed. 5–10 not rerun.
 
 1. **New account** (Studio without API access, or a fresh test user): the
    loading screen hands over to the character screen. Make a character
@@ -162,6 +182,15 @@ record is larger by the number of characters (size warning at 3 MB).
     sofa (allowed), a second rug on it (refused). Go home: sit on the sofa,
     "Watch TV" (happiness rises; again straight away says to wait). Walls and
     floor changes keep the furniture. Rejoin (API access on): layout kept.
+    While placing, tap cells near the plan's lines and over where the phone's
+    app icons would be: the piece is placed and no other app opens.
+12. **Café prompts:** hired at Grind Coffee, clock in. Only "Take order"
+    shows. Take it: only the order's next station shows (for example milk,
+    then hot water, then cups, then Pick up), then the register again. Off
+    shift, none of the café's station prompts show.
+13. **Another workplace's clock:** on a Grind Coffee shift, use Metro
+    Threads' time clock → "You're on a shift at Grind Coffee. Clock out
+    there, or End shift in the Jobs app"; the shift carries on.
 
 ## Waiting on you
 

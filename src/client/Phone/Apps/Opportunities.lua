@@ -20,7 +20,9 @@ local function distanceTo(target)
 	if not (root and target) then
 		return nil
 	end
-	return (root.Position - Vector3.new(target.x, target.y, target.z)).Magnitude
+	-- Flat distance in walking metres (0.28 m a stud, as the subway guide), so the
+	-- height of a home's interior (stacked high above the street) doesn't count.
+	return (Vector2.new(root.Position.X, root.Position.Z) - Vector2.new(target.x, target.z)).Magnitude * 0.28
 end
 
 local function leftText(s)

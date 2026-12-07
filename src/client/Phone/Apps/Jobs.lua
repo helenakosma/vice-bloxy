@@ -58,6 +58,7 @@ return {
 			end)
 		end
 
+		local gen = 0 -- render generation: only the newest render draws
 		local function clear()
 			for _, child in ipairs(scroll:GetChildren()) do
 				if child:IsA("GuiObject") then
@@ -84,8 +85,15 @@ return {
 		end
 
 		-- Find: filters and job cards; tap a card for the full listing.
-		local function renderFind()
+		local function renderFind(my)
 			local r = api.request("jobs.list")
+			-- Clear only once the answer is here, and only for the newest render: a
+			-- second render() started while this one waited (a push, a tap) would
+			-- otherwise add its own copy.
+			if my ~= gen then
+				return
+			end
+			clear()
 			if not r.ok then
 				UI.text(scroll, r.error or "Couldn't load jobs", 13, theme.muted)
 				return
@@ -99,7 +107,7 @@ return {
 				end
 				if not l then
 					detail = nil
-					return renderFind()
+					return renderFind(my)
 				end
 				local back = UI.button(scroll, "‹ All jobs", theme.card, theme.accent, { LayoutOrder = 0, Size = UDim2.new(0, 110, 0, 30) })
 				back.Activated:Connect(function()
@@ -191,8 +199,12 @@ return {
 		end
 
 		-- Applied: every application with its status and the reasons.
-		local function renderApplied()
+		local function renderApplied(my)
 			local r = api.request("jobs.applications")
+			if my ~= gen then
+				return
+			end
+			clear()
 			if not r.ok then
 				UI.text(scroll, r.error or "Couldn't load", 13, theme.muted)
 				return
@@ -262,8 +274,12 @@ return {
 
 		-- My job: what you do, pay, promotion progress, actions, history.
 		local quitArmed = false
-		local function renderMine()
+		local function renderMine(my)
 			local r = api.request("jobs.mine")
+			if my ~= gen then
+				return
+			end
+			clear()
 			if not r.ok then
 				UI.text(scroll, r.error or "Couldn't load", 13, theme.muted)
 				return
@@ -343,17 +359,17 @@ return {
 		end
 
 		function render()
-			clear()
 			for key, b in pairs(tabButtons) do
 				b.BackgroundColor3 = key == tab and theme.accent or theme.card
 				b.TextColor3 = key == tab and C(255, 255, 255) or theme.text
 			end
+			gen += 1
 			if tab == "find" then
-				renderFind()
+				renderFind(gen)
 			elseif tab == "applied" then
-				renderApplied()
+				renderApplied(gen)
 			else
-				renderMine()
+				renderMine(gen)
 			end
 		end
 

@@ -230,7 +230,9 @@ RunService.RenderStepped:Connect(function(dt)
 	if pos and anchor.Parent then
 		local char = player.Character
 		local root = char and char:FindFirstChild("HumanoidRootPart")
-		local d = root and (root.Position - pos).Magnitude
+		-- Flat walking metres (0.28 m a stud, as the subway guide): a home's
+		-- interior sits high above the street, and its height isn't a walk.
+		local d = root and (Vector2.new(root.Position.X, root.Position.Z) - Vector2.new(pos.X, pos.Z)).Magnitude * 0.28
 		local line = active.text or ""
 		if d then
 			line = string.format("%d m · %s", math.floor(d), line)
