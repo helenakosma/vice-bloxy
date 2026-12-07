@@ -142,9 +142,9 @@ World (map team)                builds geometry; tags anchors with a LocationId
   - The existing `Workplaces.registry` keeps working during the move.
   - Long term, the café and store fit-outs should be built by a gameplay-owned "fit-out" step that runs after the world, at an anchor. The mall builder would then only provide the unit and its tag.
 
-### 3.3 Clock (proposed, Phase 1)
+### 3.3 Clock (implemented 2026-12-06, not yet tested in Studio)
 
-`Clock.now()` returns in-game minutes since an epoch, with `Clock.hour()` and `Clock.day()`. It has one configured time scale (currently 1 game hour = 1 real minute) and is synced to the `Atmosphere` cycle. Employers' hours, shift calendars and later rent and course schedules use it instead of reading `Lighting`.
+`Services/Clock` reads game time from the `Atmosphere` cycle (`Lighting.ClockTime`, 1 game hour = 1 real minute): `Clock.hour()`, `Clock.day()` (days since the server started), `Clock.between(from, to)` (wraps past midnight). It runs the shared scheduler: `Clock.every(seconds, name, fn)` for timed jobs, `Clock.onHour(fn)` and `Clock.onDay(fn)`, all from one 1 s loop, each job protected by `pcall` and never started twice while it is still running. Employers' hours (`Work`) and opportunity offers use it. Still to move onto it: shift calendars, rent periods, courses and the real-date calendar (Recreation design).
 
 ### 3.4 Shared state (proposed, Phase 3–5; not in the first slice)
 

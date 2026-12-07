@@ -32,6 +32,12 @@
 --   once      true: done once per character, never offered again
 --   background  only offered to characters with this background
 --   intro     true: one of the optional first things to do (listed first)
+--   offer     true: only ever offered (by its giver, through the phone), never
+--             listed for anyone to pick; it expires if not accepted
+--   minRelationship  the giver only asks once your relationship with them
+--             is at least this (from favours, intros, a background's contacts)
+--   hours     { from, to } in-game hours when it can be offered (wraps
+--             past midnight); it can be done at any time once accepted
 --
 -- Locations are ids from Catalog/Locations (never coordinates).
 local Opportunities = {}
@@ -126,6 +132,94 @@ intro("intro.fresh", { id = "jordan", name = "Jordan" }, "A clean slate",
 		MOVE_IN_FINCH,
 		APPLY,
 	})
+
+-- Offers: people you know ask you directly. Follow-ups to the first favours,
+-- the intros and the creative background's contacts.
+local function offer(id, def)
+	def.offer = true
+	def.cooldown = def.cooldown or 40 * 60
+	Opportunities.list[id] = def
+end
+
+offer("offer.maya.dinner", {
+	kind = "favour",
+	giver = { id = "maya", name = "Maya" },
+	title = "Maya's late night",
+	blurb = "Maya's still at her desk on a deadline and hasn't eaten. Could you bring her a meal from a food court?",
+	minRelationship = 10,
+	hours = { 17, 23 },
+	steps = {
+		{ type = "item", product = "meal", near = "eaton.eatery", text = "Buy a meal at a food court (the Urban Eatery has plenty)" },
+		{ type = "deliver", location = "yonge.dundas", product = "meal", text = "Bring it to Maya at Yonge & Dundas" },
+	},
+	rewards = { moneyKey = "favourSmall", relationship = 10, social = 5 },
+})
+offer("offer.jordan.coffee", {
+	kind = "social",
+	giver = { id = "jordan", name = "Jordan" },
+	title = "Coffee with Jordan",
+	blurb = "Jordan's got a free hour this morning and wants to catch up over coffee in the Eaton Centre.",
+	minRelationship = 10,
+	hours = { 7, 12 },
+	steps = {
+		{ type = "visit", location = "eaton.cafe", text = "Meet Jordan at the café in the Eaton Centre" },
+		{ type = "stay", location = "eaton.cafe", seconds = 45, text = "Catch up for a bit" },
+	},
+	rewards = { relationship = 10, social = 15 },
+})
+offer("offer.priya.evening", {
+	kind = "pet",
+	giver = { id = "priya", name = "Priya" },
+	title = "Biscuit's evening walk",
+	blurb = "Priya's working late. Biscuit needs his evening walk down to Queen and back.",
+	minRelationship = 10,
+	hours = { 17, 22 },
+	companion = "dog",
+	steps = {
+		{ type = "visit", location = "yonge.dundas", text = "Pick up Biscuit at Yonge & Dundas" },
+		{ type = "route", locations = { "station.queen", "station.dundas" }, text = "Walk Biscuit down to Queen and back" },
+		{ type = "visit", location = "yonge.dundas", text = "Bring Biscuit back to Priya" },
+	},
+	rewards = { moneyKey = "petWalk", relationship = 10, social = 10 },
+})
+offer("offer.sam.study", {
+	kind = "social",
+	giver = { id = "sam", name = "Sam (residence don)" },
+	title = "Study group at the SLC",
+	blurb = "Sam's floor is studying together at the Student Learning Centre this afternoon. Come along?",
+	minRelationship = 10,
+	hours = { 13, 21 },
+	steps = {
+		{ type = "visit", location = "tmu.campus", text = "Meet the study group at the Student Learning Centre" },
+		{ type = "stay", location = "tmu.campus", seconds = 60, text = "Study together for a while" },
+	},
+	rewards = { relationship = 10, social = 15 },
+})
+offer("offer.dana.prices", {
+	kind = "favour",
+	giver = { id = "dana", name = "Dana (small-business mentor)" },
+	title = "Price check for Dana",
+	blurb = "Dana's advising a new café and wants to know what the Eaton Centre's food places are like right now.",
+	minRelationship = 10,
+	hours = { 10, 19 },
+	steps = {
+		{ type = "route", locations = { "eaton.foodhall", "eaton.cafe", "eaton.eatery" }, text = "Look in at the food hall, the café and the Urban Eatery" },
+	},
+	rewards = { moneyKey = "favourSmall", relationship = 10, social = 5 },
+})
+offer("offer.alex.interview", {
+	kind = "social",
+	giver = { id = "alex", name = "Alex (career centre)" },
+	title = "Interview practice with Alex",
+	blurb = "Alex can run through interview questions with you over lunch at Queen Street Market Hall.",
+	minRelationship = 10,
+	hours = { 11, 15 },
+	steps = {
+		{ type = "visit", location = "eaton.foodhall", text = "Meet Alex at Queen Street Market Hall" },
+		{ type = "stay", location = "eaton.foodhall", seconds = 45, text = "Practise a few questions" },
+	},
+	rewards = { relationship = 10, social = 10 },
+})
 
 -- How many can be active at once (one: keeps the phone and the marker simple).
 Opportunities.MAX_ACTIVE = 1

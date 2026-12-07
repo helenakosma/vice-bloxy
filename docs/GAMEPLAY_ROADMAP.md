@@ -16,11 +16,11 @@ Classified against the directive from source inspection. Only the items marked "
 | Multiple characters, selection, creation, backgrounds | **Was missing → implemented** (this pass) | not yet tested in Studio |
 | Starter housing | **Was missing → implemented** (this pass) | instanced studio, sleep, shower, decorating |
 | Employment (café, retail, courier) | **Partial** | applications, interviews, shifts, pay, promotions exist; no shift scheduling, no assessments, three industries |
-| Opportunity engine | **Partial** | favours, invitations, pet walks, intros; no offers, expiry or simulation inputs |
+| Opportunity engine | **Partial** | favours, invitations, pet walks, intros; offers with expiry, relationship and hour gates added (not yet tested); no location or city-event inputs |
 | Needs and wellbeing | **Complete for now** (not yet tested) | routine bonuses missing |
 | Shopping | **Complete** (verified) | Eaton Centre only |
 | Phone | **Partial** | Bank, Jobs, Activities, Wellbeing, Home, Calendar, Profile, Notifications, Settings; no maps, TTC times or messages |
-| Clock / central scheduler | **Missing** | Atmosphere's cycle only; services read `os.time()` |
+| Clock / central scheduler | **Was missing → implemented** (2026-12-06, not yet tested) | game hour, day, timed jobs, hour/day listeners; Work and offers use it |
 | Education, skills, qualifications | **Missing** (fields only) | |
 | Businesses, marketplace, organizations, events | **Missing** | |
 | Transport gameplay (TTC jobs, ferries, water taxis) | **Missing** | Line 1 runs (Codex); islands paused |
@@ -65,7 +65,7 @@ Economy log ── balancing ── loans, investments (approval)
 | 0 | Audit; classification; dependency plan | **Done** (this document) |
 | 1 | Accounts, multiple characters, selection, creation, backgrounds, starter housing, persistence, transactions, inventory, location registry; test rejoin and switching | **Implemented** (2026-12-06); Studio tests pending |
 | 2 | Vertical slice: identity → job → interactive work → validated pay → experience → favour → shopping → apartment customisation → persistence | **Every step has code now**; needs one end-to-end Studio run and polish (shift summary card, payslip) |
-| 3 | Opportunity engine connected to jobs, favours, NPCs, basic events, ambitions, changing with simulation state | Partial (no offers, expiry, scheduler) |
+| 3 | Opportunity engine connected to jobs, favours, NPCs, basic events, ambitions, changing with simulation state | Partial: offers, expiry and the scheduler implemented (not yet tested); locations and events next |
 | 4 | Needs, housing improvements, shopping, gatherings, a few polished activities (chess, billiards, photography) | Needs done; furniture next |
 | 5 | TTC, Harbourfront, ferries, water taxis, district activities (with the waterfront work) | Waiting on the islands |
 | 6 | One small-business slice (a café) | Planned |
@@ -75,9 +75,9 @@ Economy log ── balancing ── loans, investments (approval)
 ## 4. Next recommended steps
 
 1. **Studio run of this slice** (steps in [Development status](DEVELOPMENT_STATUS.md), "Manual Studio tests"), then fix what it finds. Check the two home doors' placement on the sidewalks.
-2. **Central scheduler** (`Services/Clock`, Architecture §3.3): one loop, game-time and real-date cycles, a subscribe API. Many later systems depend on it.
+2. ~~Central scheduler~~ (`Services/Clock`): implemented 2026-12-06. Real-date cycles (the calendar proposal) still wait on the user.
 3. **Furniture** for homes (catalog furniture bought in stores, placed on a grid inside the instanced interior, validated on the server, saved compactly in `housing.layouts`). Completes the Phase 2 slice's "apartment customisation".
-4. **Opportunity offers and expiry** on the scheduler (Phase 3).
+4. ~~Opportunity offers and expiry~~: implemented 2026-12-06 (Studio test pending). Next in Phase 3: location-triggered offers.
 5. **Economy log** (aggregate sources and sinks per kind per day) before any balancing.
 
 ## 5. Waiting on the user

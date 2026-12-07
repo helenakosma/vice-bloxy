@@ -6,15 +6,27 @@
 --
 -- Profile (PlayerData):
 --   opportunities = { active = { id, step, progress = {}, started } | nil,
---                     done = { [id] = { n, last } }, social = <points> }
+--                     done = { [id] = { n, last } }, social = <points>,
+--                     offers = { [id] = { t, expires } },
+--                     declined = { [id] = <time> } }
 --   relationships = { [giverId] = <points> }
 --
 -- One bounded loop (every CHECK seconds) looks only at players with an active
--- opportunity. Router: "opps.get", "opps.accept" { id }, "opps.abandon".
+-- opportunity. Router: "opps.get", "opps.accept" { id }, "opps.abandon",
+-- "opps.decline" { id }.
+--
+-- Offers: templates marked `offer` are never listed for anyone to pick. A
+-- Clock job (every OFFER_TICK s) visits only characters whose next offer is
+-- due, and the giver asks them directly through the phone: when your
+-- relationship with the giver is high enough and the in-game hour suits.
+-- An offer lasts Offers.LifeSeconds; "Not now" quiets that one for a while,
+-- with no penalty. Not while you're on a shift.
 -- Push to the client: { type = "opp", active = <summary or nil> } (the phone
 -- app and the on-screen marker use it).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
 
 local Catalog = require(ReplicatedStorage.Shared.Catalog.Opportunities)
 local Products = require(ReplicatedStorage.Shared.Catalog.Products)
@@ -27,16 +39,22 @@ local Locations = require(script.Parent.Locations)
 local Remotes = require(script.Parent.Parent.Remotes)
 local Needs = require(script.Parent.Needs)
 local History = require(script.Parent.History)
+local Clock = require(script.Parent.Clock)
 local NeedGains = require(ReplicatedStorage.Shared.Needs).Gains
 
 local Opportunities = {}
 
 local CHECK = 1
+local OFFER_TICK = 15
+local OfferSettings = Settings.Offers
+local nextOffer = {} -- [player] = os.clock() when the next offer may come
 
 local function section(data)
 	data.opportunities = data.opportunities or { done = {}, social = 0 }
 	data.opportunities.done = data.opportunities.done or {}
 	data.opportunities.social = data.opportunities.social or 0
+	data.opportunities.offers = data.opportunities.offers or {}
+	data.opportunities.declined = data.opportunities.declined or {}
 	data.relationships = data.relationships or {}
 	return data.opportunities
 end
@@ -86,6 +104,55 @@ local function eligible(data, def, id)
 		return false
 	end
 	return true
+end
+
+local function waitLeft(opps, def, id, now)
+	local done = opps.done[id]
+	return done and math.max(0, (def.cooldown or 0) - (now - done.last)) or 0
+end
+
+-- Could the giver ask this character for this one right now?
+local function offerable(data, def, id, now)
+	if not def.offer or not eligible(data, def, id) then
+		return false
+	end
+	local opps = section(data)
+	if opps.offers[id] or (opps.active and opps.active.id == id) then
+		return false
+	end
+	if waitLeft(opps, def, id, now) > 0 then
+		return false
+	end
+	local declined = opps.declined[id]
+	if declined and now - declined < OfferSettings.DeclineQuietSeconds then
+		return false
+	end
+	if (data.relationships[def.giver.id] or 0) < (def.minRelationship or 0) then
+		return false
+	end
+	if def.hours and not Clock.between(def.hours[1], def.hours[2]) then
+		return false
+	end
+	return true
+end
+
+-- Drops offers that ran out (or whose template is gone) and old "not now"s.
+local function tidyOffers(data, now)
+	local opps = section(data)
+	local n = 0
+	for id, o in pairs(opps.offers) do
+		if now >= o.expires or not Catalog.list[id] then
+			opps.offers[id] = nil
+		else
+			n += 1
+		end
+	end
+	for id, t in pairs(opps.declined) do
+		if now - t >= OfferSettings.DeclineQuietSeconds then
+			opps.declined[id] = nil
+		end
+	end
+	return n
 end
 
 local function place(id)
@@ -262,11 +329,11 @@ local function available(data)
 	local out = {}
 	local now = os.time()
 	for id, def in pairs(Catalog.list) do
-		if not eligible(data, def, id) then
+		if def.offer or not eligible(data, def, id) then
 			continue
 		end
 		local done = opps.done[id]
-		local wait = done and math.max(0, (def.cooldown or 0) - (now - done.last)) or 0
+		local wait = waitLeft(opps, def, id, now)
 		table.insert(out, {
 			id = id,
 			title = def.title,
@@ -290,10 +357,116 @@ local function available(data)
 	return out
 end
 
+-- What people have asked you (soonest to expire first).
+local function offersView(data)
+	local now = os.time()
+	tidyOffers(data, now)
+	local out = {}
+	for id, o in pairs(section(data).offers) do
+		local def = Catalog.list[id]
+		table.insert(out, {
+			id = id,
+			title = def.title,
+			kind = def.kind,
+			giver = def.giver.name,
+			blurb = def.blurb,
+			rewards = rewardText(def),
+			steps = #def.steps,
+			expiresIn = o.expires - now,
+		})
+	end
+	table.sort(out, function(a, b)
+		return a.expiresIn < b.expiresIn
+	end)
+	return out
+end
+
+-- Picks one offer for this character if one fits; returns its id.
+local function makeOffer(player, data)
+	local now = os.time()
+	if tidyOffers(data, now) >= OfferSettings.Max then
+		return nil
+	end
+	local choices = {}
+	for id, def in pairs(Catalog.list) do
+		if offerable(data, def, id, now) then
+			table.insert(choices, id)
+		end
+	end
+	if #choices == 0 then
+		return nil
+	end
+	table.sort(choices) -- pairs order isn't stable; keep the pick reproducible
+	local id = choices[math.random(#choices)]
+	local def = Catalog.list[id]
+	section(data).offers[id] = { t = now, expires = now + OfferSettings.LifeSeconds }
+	Notify.send(player, {
+		title = def.giver.name .. " is asking",
+		body = def.title .. ". Open Activities to say yes or not now.",
+		app = "opps",
+		category = "opps",
+	})
+	Remotes.Push:FireClient(player, { type = "opp", active = summary(data) })
+	return id
+end
+
+local Work -- required lazily (it needs the world's workplaces)
+local function onShift(player)
+	if Work == nil then
+		local ok, mod = pcall(require, script.Parent.Work)
+		Work = ok and mod or false
+	end
+	return Work and Work.onShift(player) or false
+end
+
+-- The Clock job: only characters whose next offer is due.
+local function offerTick()
+	local now = os.clock()
+	for player, due in pairs(nextOffer) do
+		if now < due then
+			continue
+		end
+		if not player.Parent then
+			nextOffer[player] = nil
+			continue
+		end
+		local data = PlayerData.get(player)
+		if not data then
+			continue
+		end
+		local made = nil
+		if not onShift(player) then
+			made = makeOffer(player, data)
+		end
+		-- nothing fitted (hour, relationships, busy): look again in a minute
+		nextOffer[player] = now + (made and OfferSettings.EverySeconds or 60)
+	end
+end
+
 function Opportunities.start()
 	Router.on("opps.get", function(player)
 		local data = PlayerData.get(player)
-		return { list = available(data), active = summary(data), social = section(data).social }
+		return {
+			list = available(data),
+			offers = offersView(data),
+			active = summary(data),
+			social = section(data).social,
+		}
+	end)
+
+	Router.on("opps.decline", function(player, args)
+		local id = args.id
+		if type(id) ~= "string" or #id > 64 then
+			return nil, "Bad request"
+		end
+		local data = PlayerData.get(player)
+		local opps = section(data)
+		if not opps.offers[id] then
+			return nil, "That offer has gone"
+		end
+		opps.offers[id] = nil
+		opps.declined[id] = os.time()
+		return {}
 	end)
 
 	Router.on("opps.accept", function(player, args)
@@ -313,8 +486,14 @@ function Opportunities.start()
 		if opps.active then
 			return nil, "Finish or drop what you're doing first"
 		end
-		local done = opps.done[id]
-		if done and os.time() - done.last < (def.cooldown or 0) then
+		if def.offer then
+			-- only when they asked you, and the offer hasn't run out
+			tidyOffers(data, os.time())
+			if not opps.offers[id] then
+				return nil, "That offer has gone"
+			end
+			opps.offers[id] = nil
+		elseif waitLeft(opps, def, id, os.time()) > 0 then
 			return nil, "Not right now: try again a bit later"
 		end
 		opps.active = { id = id, step = 1, progress = {}, started = os.time() }
@@ -334,14 +513,46 @@ function Opportunities.start()
 		return {}
 	end)
 
-	-- Tell a returning player about the one they had going.
+	-- Tell a returning player about the one they had going; offers start a
+	-- little after a character starts playing.
 	PlayerData.onLoaded(function(player, data)
+		nextOffer[player] = os.clock() + OfferSettings.FirstAfterSeconds
 		task.delay(3, function()
 			if player.Parent then
 				push(player, data)
 			end
 		end)
 	end)
+
+	PlayerData.onLeaving(function(player)
+		nextOffer[player] = nil
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		nextOffer[player] = nil
+	end)
+	Clock.every(OFFER_TICK, "offers", offerTick)
+
+	-- Studio only, for testing: ServerStorage.OppsDebug:Invoke(player,
+	-- { offer = true } or { relationship = { maya = 20 } }). Never on a live server.
+	if RunService:IsStudio() then
+		local debug = Instance.new("BindableFunction")
+		debug.Name = "OppsDebug"
+		debug.OnInvoke = function(player, opts)
+			local data = PlayerData.get(player)
+			if not data then
+				return "no profile"
+			end
+			section(data)
+			for giver, points in pairs(opts.relationship or {}) do
+				data.relationships[giver] = points
+			end
+			if opts.offer then
+				return makeOffer(player, data) or "nothing fits right now (hour, relationships, Max, cooldowns)"
+			end
+			return "ok"
+		end
+		debug.Parent = ServerStorage
+	end
 
 	task.spawn(function()
 		while true do

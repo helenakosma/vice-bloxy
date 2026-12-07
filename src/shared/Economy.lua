@@ -113,6 +113,17 @@ return {
 	Opportunities = {
 		Money = { favourSmall = 25, petWalk = 30, intro = 40 },
 		ArriveStuds = 28, -- default "you're there" distance when a place gives none
+		-- Offers: people you know ask you directly (Services/Opportunities,
+		-- run by Services/Clock). At most one new offer per EverySeconds per
+		-- character, at most Max open at once, each lasting LifeSeconds. Not
+		-- now (declining) quiets that one for DeclineQuietSeconds; no penalty.
+		Offers = {
+			FirstAfterSeconds = 120, -- after a character starts playing
+			EverySeconds = 180,
+			Max = 3,
+			LifeSeconds = 600, -- 10 real minutes = 10 in-game hours
+			DeclineQuietSeconds = 30 * 60,
+		},
 		StayGraceStuds = 40, -- how far you can wander during a "stay" before the clock pauses
 	},
 }

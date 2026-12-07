@@ -226,6 +226,32 @@ local function applyBackground(data, bgId, now)
 	Rules.addHistory(data, "arrived", "Arrived in Toronto: " .. bg.name:lower(), now)
 end
 
+-- Show the phone what changed (it reloads its theme, balance and badges).
+local function tellPhone(player)
+	Remotes.Push:FireClient(player, { type = "character" })
+end
+
+-- Starting money, once per character (transaction id starter:<charId>, so it
+-- can never pay twice). Runs whenever a character becomes active, so one that
+-- missed it (a crash, or the 2026-12-06 switching bug) gets it on next load.
+-- Characters copied from v1 saves kept their own balance and get none.
+local function grantStarter(player, data)
+	local record = PlayerData.record(player)
+	local id = data.character.id
+	local key = "starter:" .. tostring(id)
+	if not record or not id or data.character.migrated or record.account.claims[key] then
+		return
+	end
+	local funds = EconomySettings.Characters.StartingFunds[data.character.background] or 0
+	if funds > 0 then
+		local ok = Economy.pay(player, funds, "starter", "Moving-in money", key)
+		if not ok then
+			return
+		end
+	end
+	record.account.claims[key] = os.time()
+end
+
 -- Make `id` active, put the avatar in the world.
 local function activate(player, id, initial)
 	local record = PlayerData.record(player)
@@ -239,10 +265,6 @@ local function activate(player, id, initial)
 	return data
 end
 
--- Show the phone what changed (it reloads its theme, balance and badges).
-local function tellPhone(player)
-	Remotes.Push:FireClient(player, { type = "character" })
-end
 
 local function welcome(player, data)
 	local bg = Backgrounds.list[data.character.background]
@@ -274,7 +296,8 @@ end
 function Characters.start()
 	-- Everyone has a home: characters from before homes existed (v1 saves) get
 	-- their background's starter home the first time they're played.
-	PlayerData.onLoaded(function(_, data)
+	PlayerData.onLoaded(function(player, data)
+		grantStarter(player, data)
 		if not data.housing.lease then
 			local bg = Backgrounds.list[data.character.background] or Backgrounds.list.fresh_start
 			Housing.assignStarter(data, bg.home)
@@ -362,11 +385,7 @@ function Characters.start()
 		local id = Rules.add(record, body, now)
 		local initial = PlayerData.get(player) == nil
 		local data = activate(player, id, initial)
-		local funds = EconomySettings.Characters.StartingFunds[args.background] or 0
-		if funds > 0 then
-			Economy.pay(player, funds, "starter", "Moving-in money", "starter:" .. id)
-			record.account.claims["starter:" .. id] = now
-		end
+		grantStarter(player, data)
 		task.spawn(PlayerData.saveNow, player)
 		task.delay(3, function()
 			if player.Parent and PlayerData.get(player) == data then

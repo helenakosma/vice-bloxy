@@ -70,7 +70,7 @@ local function template()
 		},
 		money = { balance = Economy.StartingBalance, ledger = {}, seen = {} },
 		transit = { card = false, balance = 0 },
-		phone = { wallpaper = 1, theme = "dark", notify = { bank = true, jobs = true, system = true } },
+		phone = { wallpaper = 1, theme = "dark", notify = { bank = true, jobs = true, system = true, opps = true } },
 		inbox = {},
 		employment = { history = {}, applications = {}, saved = {}, experience = {}, skills = {}, totalShifts = 0 },
 		education = { applications = {}, enrolment = nil, degrees = {} },

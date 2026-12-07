@@ -40,6 +40,7 @@ measurements, [Current state](CURRENT_STATE.md) for the code map, the
 | Location registry (ids → places; tagged anchors win) | Implemented, tested | Arrival at Yonge & Dundas verified. New: `eaton.foodhall`, `eaton.eatery`, `eaton.cafe` anchors from the mall builder |
 | Arrival and loading gate | Implemented, verified | Characters load only once the spawn is at Yonge & Dundas; loading screen |
 | Time | Partial | Day/night cycle exists (1 city hour = 1 real minute). The three-clock model (environmental, scheduling, economic) is planned |
+| Clock and scheduler | Implemented, **not yet tested** | `Services/Clock`: game hour and day from the day/night cycle, `between` for opening hours, timed jobs and hour/day listeners from one 1 s loop. Work's opening hours and opportunity offers use it ([Architecture](SOCIETY_ARCHITECTURE.md) §3.3) |
 
 ## Gameplay
 
@@ -53,6 +54,7 @@ measurements, [Current state](CURRENT_STATE.md) for the code map, the
 | Starter accommodation | Implemented, **not yet tested** | `Services/Housing`, `Catalog/Homes`. Rent-free, permanent. Residence room on Church St (students) or a studio by Finch station (others). Door: a residents' intercom post at the home's location id (placements provisional, check in Studio). Inside: an instanced studio (35 parts, a light and 3 prompts) built when you go in, stacked above the building (y ≥ 1600), removed 20 s after you leave. Sleep (energy) and shower (hygiene) through Needs |
 | Decorating (walls, floor) | Implemented, **not yet tested** | Phone app "Home": 6 wall colours, 4 floors, saved per home. Furniture is next |
 | Backgrounds | Implemented, **not yet tested** | `Catalog/Backgrounds`: student, graduate, entrepreneur, creative, fresh start. Effects use existing systems (money, home, degree, earlier shifts, enrolment, contacts). Creative's and student's head starts are weak until relationships and education matter |
+| Opportunity offers (people ask you) | Implemented, **not yet tested** | Six offers from Maya, Jordan, Priya, Sam, Dana and Alex, each asked only once your relationship with them is 10+ and at suitable in-game hours. First about 2 min after a character starts playing, then at most one every 3 min, 3 open at most, each open 10 min; none while you're on a shift. Activities → "Asked you": Yes or Not now (quiet for 30 min, no penalty). A phone notification per offer, category "People asking you" in Settings. One Clock job every 15 s visits only characters whose next offer is due |
 | Intro opportunities (first 10-15 minutes) | Implemented, **not yet tested** | One per background (`intro.*`), optional, listed first in Activities. New `check` step (moved in, applied for a job, employed, transit card). Times are estimates |
 | Personal history | Implemented, **not yet tested** | `Services/History`: arrived, moved in, first job, first of each opportunity kind, intros. Private unless shown (Profile → Your story). Other players can't view them yet |
 | Game Design Document and design docs | Done | GDD plus pillars, character progression, opportunity engine, economy, business, social, recreation, retention and analytics, roadmap. `SOCIETY_DESIGN.md` is marked superseded by the GDD |
@@ -68,7 +70,10 @@ These are in `src/shared/Economy.lua` and labelled TEMPORARY TEST VALUES:
 creative $450, fresh start $550; `StartingBalance` is now 0), plus the
 pre-existing wage and rent values. All of `src/shared/Needs.lua` (rates, what
 food restores, rest and company gains, sleeping and showering at home) is
-temporary too, as are the cooldowns and slot count in `src/shared/Characters.lua`.
+temporary too, as are the cooldowns and slot count in `src/shared/Characters.lua`,
+and the offer timings in `Opportunities.Offers` (first after 120 s, every
+180 s, 3 open, 600 s to say yes, 30 min quiet after Not now) plus each offer's
+relationship threshold (10) and 40-minute cooldown in `Catalog/Opportunities`.
 
 ## Known issues
 
@@ -84,6 +89,13 @@ temporary too, as are the cooldowns and slot count in `src/shared/Characters.lua
 - Studio with API access uses the real DataStores: your own v1 save is copied
   to v2 the first time you test (v1 stays).
 - Switching characters respawns you at the arrival point (not at home).
+- Fixed 2026-12-06 after the first Studio test: making a second character and
+  switching failed with "Characters:238: attempt to call a nil value" (a helper
+  used before it was defined). The switch itself had already happened, so the
+  screen stayed open and new characters got no starter money. Starter money is
+  now granted whenever a character loads if it was never paid (id
+  `starter:<charId>`, so never twice): test characters that missed it get it
+  next time they're played.
 - `Fares` charges card purchases without a stable transaction id (see
   [Economy design](ECONOMY_DESIGN.md) §8).
 
@@ -93,7 +105,10 @@ Not measured (no Studio run). By construction: two intercom posts (4 parts) are
 always present; each occupied home adds 35 parts, one PointLight and three
 prompts, only while someone is inside or for 20 s after, streamed only to its
 resident (`PersistentPerPlayer`). New loops: Housing, one every 5 s over
-existing home copies only. Characters: none (events only). Saves: one extra
+existing home copies only; Clock, one 1 s loop that only compares times and
+starts due jobs; the offers job every 15 s, visiting players whose next offer
+is due (at most once every 60 s each), with a scan of about 20 templates for
+those. Characters: none (events only). Saves: one extra
 DataStore read and write on a player's first join after the migration; the
 record is larger by the number of characters (size warning at 3 MB).
 
@@ -122,6 +137,18 @@ record is larger by the number of characters (size warning at 3 MB).
    loads straight in as your display name with your old balance, job and
    inventory, and a Finch studio; Output prints "copied … v1 profile forward".
 8. **Death:** reset → respawn after about 5 s with the same look and name.
+9. **Opening hours on the Clock:** a café job's "closed" message and shift
+   start still follow the day/night cycle (no change expected).
+10. **Offers:** in the command bar,
+    `game.ServerStorage.OppsDebug:Invoke(game.Players:GetPlayers()[1], { relationship = { maya = 10, jordan = 10, priya = 10, sam = 10, dana = 10, alex = 10 }, offer = true })`
+    returns an offer id (or "nothing fits right now" if the in-game hour suits
+    none). A notification arrives; Activities → "Asked you" shows it with
+    minutes left. "Not now" removes it; asking again with `{ offer = true }`
+    doesn't bring that one back. "Yes" starts it (refused while another
+    activity is active). Without the debug call, a creative character
+    (contacts at 15) gets its first offer about 2 min after spawning, if the
+    hour suits. Settings → "People asking you" off makes them silent.
+    Rejoin: open offers are kept until they run out.
 
 ## Waiting on you
 
@@ -155,3 +182,9 @@ map team:
 - Avatars now load through `Services/Characters`, not `CharacterAutoLoads`
   (`Main.server.lua`). World code that needs a spawn should keep using the
   SpawnLocation; Characters loads avatars onto it.
+- Game time now goes through `Services/Clock` (`Clock.hour()`,
+  `Clock.between()`, `Clock.every()`), which reads the `Atmosphere` cycle's
+  `Lighting.ClockTime`. If the day/night cycle changes speed or source, only
+  Clock needs updating. Server code should use Clock rather than reading
+  `Lighting.ClockTime` (the client's Calendar and indoor lighting still read
+  it directly, which is fine).

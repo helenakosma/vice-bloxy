@@ -22,6 +22,8 @@ local World = require(script.Parent.World)
 -- early get their profiles loaded straight away.
 local Services = script.Parent.Services
 require(Services.PlayerData).start()
+-- Game time and the shared scheduler (one loop for timed jobs).
+require(Services.Clock).start()
 require(Services.Economy).start()
 require(Services.Phone).start()
 require(Services.Employment).start()

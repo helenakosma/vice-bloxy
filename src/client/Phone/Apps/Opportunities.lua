@@ -1,7 +1,8 @@
 -- Opportunities app: favours, invitations and pet walks from people around the
 -- city (Services/Opportunities). Shows what you're doing now (the step, how
--- far, drop it) and what's on offer (accept). Everything is checked on the
--- server; the app only asks.
+-- far, drop it), what people you know have asked you (yes / not now, before
+-- it runs out) and what's on offer around the city (accept). Everything is
+-- checked on the server; the app only asks.
 local Players = game:GetService("Players")
 
 local UI = require(script.Parent.Parent.PhoneUI)
@@ -20,6 +21,13 @@ local function distanceTo(target)
 		return nil
 	end
 	return (root.Position - Vector3.new(target.x, target.y, target.z)).Magnitude
+end
+
+local function leftText(s)
+	if s >= 60 then
+		return string.format("%d min left to say yes", math.ceil(s / 60))
+	end
+	return string.format("%d s left to say yes", math.max(0, s))
 end
 
 local function waitText(s)
@@ -100,9 +108,37 @@ return {
 				UI.text(now, "Nothing on right now", 16, theme.text, { Font = Enum.Font.GothamBold })
 				UI.text(now, "People around the city could use a hand, or want company. Pick one below: you can drop it any time.", 12, theme.muted, { AutomaticSize = Enum.AutomaticSize.Y })
 			end
-			UI.text(scroll, string.format("Around the city  ·  social %d", r.social or 0), 15, theme.text, { Font = Enum.Font.GothamBold, LayoutOrder = 2 })
+			-- People you know asking you directly.
+			local order = 2
+			local offers = r.offers or {}
+			if #offers > 0 then
+				UI.text(scroll, "Asked you", 15, theme.text, { Font = Enum.Font.GothamBold, LayoutOrder = order })
+				for _, o in ipairs(offers) do
+					order += 1
+					local card = UI.card(scroll, theme, order)
+					local kind = KIND[o.kind] or KIND.favour
+					UI.text(card, kind.icon .. "  " .. o.title, 15, theme.text, { Font = Enum.Font.GothamBold })
+					UI.text(card, o.giver .. " asked · " .. leftText(o.expiresIn), 11, theme.muted)
+					UI.text(card, o.blurb, 12, theme.text, { AutomaticSize = Enum.AutomaticSize.Y })
+					UI.text(card, o.rewards, 12, theme.good, { AutomaticSize = Enum.AutomaticSize.Y })
+					if r.active then
+						UI.text(card, "Finish or drop what you're doing to say yes", 12, theme.muted, { AutomaticSize = Enum.AutomaticSize.Y })
+					else
+						local yes = UI.button(card, "Yes", Color3.fromRGB(240, 150, 60), nil, { Size = UDim2.new(1, 0, 0, 34) })
+						yes.MouseButton1Click:Connect(function()
+							act("opps.accept", { id = o.id })
+						end)
+					end
+					local no = UI.button(card, "Not now", theme.card, theme.muted, { Size = UDim2.new(1, 0, 0, 30) })
+					no.MouseButton1Click:Connect(function()
+						act("opps.decline", { id = o.id })
+					end)
+				end
+				order += 1
+			end
+			UI.text(scroll, string.format("Around the city  ·  social %d", r.social or 0), 15, theme.text, { Font = Enum.Font.GothamBold, LayoutOrder = order })
 			for i, o in ipairs(r.list) do
-				local card = UI.card(scroll, theme, 2 + i)
+				local card = UI.card(scroll, theme, order + i)
 				local kind = KIND[o.kind] or KIND.favour
 				UI.text(card, kind.icon .. "  " .. o.title, 15, theme.text, { Font = Enum.Font.GothamBold })
 				UI.text(card, kind.label .. " · " .. o.giver .. (o.times > 0 and string.format(" · done %d×", o.times) or ""), 11, theme.muted)

@@ -13,7 +13,6 @@
 -- expected for the time worked. Pay goes through Economy with the shift's id, so
 -- it can only be paid once. Leaving the workplace too long ends the shift.
 local HttpService = game:GetService("HttpService")
-local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -26,6 +25,7 @@ local Economy = require(script.Parent.Economy)
 local Notify = require(script.Parent.Notify)
 local Router = require(script.Parent.Router)
 local Employment = require(script.Parent.Employment)
+local Clock = require(script.Parent.Clock)
 local Remotes = require(script.Parent.Parent.Remotes)
 local Workplaces = require(script.Parent.Parent.World.Workplaces)
 local Buildings = require(script.Parent.Parent.World.Buildings)
@@ -56,7 +56,7 @@ local function root(player)
 end
 
 local function isOpen(employer)
-	local h = Lighting.ClockTime
+	local h = Clock.hour()
 	local open, close = employer.hours[1], employer.hours[2]
 	return h >= open and h < close
 end
