@@ -70,6 +70,9 @@ return {
 		-- Promotion: shifts at your current level and average performance needed.
 		PromotionShifts = { 2, 3, 4, 5, 6, 8, 10 },
 		PromotionPerformance = 0.7,
+		-- Café customers leave after waiting this long (seconds): in the queue before
+		-- anyone takes their order, then again once it's taken. TEMPORARY TEST VALUES.
+		CustomerPatience = { queue = 100, served = 120 },
 		-- Tips at the café by how fast the order was handed over (seconds).
 		Tips = { { 40, 6 }, { 70, 4 }, { math.huge, 2 } },
 		-- Deliveries: base + per stud of distance, and the courier level bonus.

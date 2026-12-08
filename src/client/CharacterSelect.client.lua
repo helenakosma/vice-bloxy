@@ -60,7 +60,10 @@ gui.Parent = player:WaitForChild("PlayerGui")
 
 local state = { overlay = false, list = nil, busy = false }
 
+local waitToken = 0 -- bumped on each redraw, so only the newest countdown runs
+
 local function clear()
+	waitToken += 1
 	for _, c in ipairs(body:GetChildren()) do
 		c:Destroy()
 	end
@@ -346,8 +349,20 @@ local function showList(list)
 		end)
 	end
 	UI.text(s, string.format("%d of %d character slots. Characters don't share money, items, homes or jobs.", #list.characters, list.slots or Rules.Slots), 12, T.muted, { LayoutOrder = 2, AutomaticSize = Enum.AutomaticSize.Y })
+	waitToken += 1
 	if state.overlay and (list.switchWait or 0) > 0 then
-		say(string.format("You can switch characters again in %d s", list.switchWait))
+		local token, ends = waitToken, os.clock() + list.switchWait
+		task.spawn(function()
+			while token == waitToken and gui.Enabled do
+				local left = math.ceil(ends - os.clock())
+				if left <= 0 then
+					say("You can switch characters now", true)
+					break
+				end
+				say(string.format("You can switch characters again in %d s", left))
+				task.wait(1)
+			end
+		end)
 	end
 end
 

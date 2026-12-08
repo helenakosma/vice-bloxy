@@ -298,6 +298,8 @@ local function setOpen(open)
 	state.open = open
 	local viewport = Workspace.CurrentCamera.ViewportSize
 	fit.Scale = math.clamp((viewport.Y - 110) / H, 0.55, 1)
+	-- Screen space the open phone takes from the right edge (the work panel moves aside).
+	Players.LocalPlayer:SetAttribute("PhoneWidth", open and math.ceil(20 + W * fit.Scale) or 0)
 	if open then
 		phone.Visible = true
 		TweenService:Create(phone, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Position = UDim2.new(1, -20, 1, -84) }):Play()
@@ -354,6 +356,12 @@ local function showBanner(item)
 	task.delay(4.5, function()
 		if token == bannerToken then
 			local t = TweenService:Create(banner, TweenInfo.new(0.2), { Position = UDim2.new(0.5, 0, 0, -90) })
+			-- -90 alone leaves its lower edge showing under the top bar, so hide it.
+			t.Completed:Connect(function()
+				if token == bannerToken then
+					banner.Visible = false
+				end
+			end)
 			t:Play()
 		end
 	end)

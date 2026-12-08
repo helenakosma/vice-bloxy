@@ -12,7 +12,7 @@
 | Planned | not started |
 | Blocked | waiting on something |
 
-Updated 2026-12-07 (full Studio run of the slice, single player, saving off). See [Performance audit](PERFORMANCE_AUDIT.md) for
+Updated 2026-12-07 (full Studio run of the slice, single player, saving off; then a second pass of small fixes, rechecked in a fresh playtest; one banner fix found there is not yet rechecked). See [Performance audit](PERFORMANCE_AUDIT.md) for
 measurements, [Current state](CURRENT_STATE.md) for the code map, the
 [Game Design Document](GAME_DESIGN_DOCUMENT.md) for decisions and the
 [Gameplay roadmap](GAMEPLAY_ROADMAP.md) for the phases and the audit.
@@ -73,7 +73,7 @@ pre-existing wage and rent values. All of `src/shared/Needs.lua` (rates, what
 food restores, rest and company gains, sleeping and showering at home) is
 temporary too, as are the cooldowns and slot count in `src/shared/Characters.lua`,
 furniture prices (`Furniture.Prices`: small $40, medium $90, large $180,
-premium $320) and limits, `Needs.Home.Relax`, and the offer timings in `Opportunities.Offers` (first after 120 s, every
+premium $320) and limits, `Needs.Home.Relax`, café customer patience (`Employment.CustomerPatience`: 100 s queueing, 120 s once served), and the offer timings in `Opportunities.Offers` (first after 120 s, every
 180 s, 3 open, 600 s to say yes, 30 min quiet after Not now) plus each offer's
 relationship threshold (10) and 40-minute cooldown in `Catalog/Opportunities`.
 
@@ -105,12 +105,21 @@ relationship threshold (10) and 40-minute cooldown in `Catalog/Opportunities`.
   Activities distances counted the home's height and showed raw studs; the
   phone's home screen caught taps meant for an open app; gaps between the
   furniture plan's cells ignored taps.
-- Minor, seen 2026-12-07, not fixed: Jobs → My job always offers "End
-  shift", even off shift; "Experience: No shifts yet" after a short shift;
-  the phone covers the work panel; Profile → Your story jumps to the top
-  after a toggle; the character screen's switch countdown doesn't tick; a
-  café customer's patience (100 s) runs from arrival, so one who waited
-  before you clocked in can leave mid-order (balance, not a bug).
+- Fixed 2026-12-07, second pass (rechecked in a fresh playtest, manual
+  test 14): Jobs → My job shows "End shift" only on a shift
+  and redraws when a shift starts or ends; Experience explains that a shift
+  counts once you've worked 3/4 of it, and the shift-over message says when
+  one was too short; the work panel moves left of the phone while the phone
+  is open; Profile → Your story flips the button in place (no jump to the
+  top); the character screen counts the switch wait down; café customers now
+  wait 100 s in the queue and then 120 s more once you take their order
+  (`Economy.Employment.CustomerPatience`, temporary test values), so one who
+  queued before you clocked in no longer walks out mid-order.
+- Fixed 2026-12-07 during that recheck (compiled; **not yet rechecked in
+  Studio**): the phone's notification banner never fully hid. Its slide-out
+  stopped with its lower edge still showing under the top bar, so the last
+  notification stayed on screen until the next one. It now hides once it
+  has slid away.
 - `Fares` charges card purchases without a stable transaction id (see
   [Economy design](ECONOMY_DESIGN.md) §8).
 
@@ -191,6 +200,18 @@ Run 2026-12-07 (single player, saving off): 1, 2 (except shower), 3, 4
 13. **Another workplace's clock:** on a Grind Coffee shift, use Metro
     Threads' time clock → "You're on a shift at Grind Coffee. Clock out
     there, or End shift in the Jobs app"; the shift carries on.
+14. **Second-pass fixes:** off shift, Jobs → My job has no "End shift";
+    clock in with the phone on My job → it appears. Open the phone on a shift:
+    the work panel sits left of it. Work 1-2 minutes and clock out: the
+    message says the shift was too short to count. Profile → Your story:
+    scroll down, toggle an entry: the list stays put. Switch character, then
+    open Switch character again: the wait counts down to "You can switch
+    characters now". At the café, take an order and make it slowly (over
+    100 s since the customer arrived, under 120 s since you took it): the
+    customer still takes it.
+15. **Notification banner:** after any notification (for example the welcome
+    one), the banner slides up after about 4.5 s and nothing of it stays
+    visible at the top of the screen.
 
 ## Waiting on you
 

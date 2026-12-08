@@ -205,6 +205,7 @@ local function endShift(player, reason)
 		site.staff[player] = nil
 		if s.order then
 			s.order.takenBy = nil
+			s.order.taken = nil
 		end
 		if s.carryTask then
 			s.carryTask.claimed = nil
@@ -240,8 +241,9 @@ local function endShift(player, reason)
 		local total = pay + s.tips + s.earned
 		Notify.send(player, {
 			title = "Shift over · " .. s.employer.name,
-			body = string.format("%s%s · %d task%s%s", reason and (reason .. " · ") or "", total > 0 and ("earned " .. ("$" .. total)) or "no pay", s.tasks, s.tasks == 1 and "" or "s",
-				s.kind ~= "delivery" and string.format(" · performance %d%%", math.floor(performance * 100 + 0.5)) or ""),
+			body = string.format("%s%s · %d task%s%s%s", reason and (reason .. " · ") or "", total > 0 and ("earned " .. ("$" .. total)) or "no pay", s.tasks, s.tasks == 1 and "" or "s",
+				s.kind ~= "delivery" and string.format(" · performance %d%%", math.floor(performance * 100 + 0.5)) or "",
+				counts and "" or (s.kind == "delivery" and " · runs of 3+ deliveries count as experience" or " · too short to count as experience (work 3/4 of a shift)")),
 			app = "bank",
 			category = "jobs",
 		})
@@ -309,6 +311,7 @@ local function cafeAction(player, site, station)
 		for _, order in ipairs(site.queue) do
 			if not order.takenBy then
 				order.takenBy = player
+				order.taken = now() -- the customer waits afresh for their drink
 				s.order = order
 				push(player)
 				return
@@ -365,10 +368,12 @@ local function cafeTick(site)
 		staff += 1
 	end
 	local t = now()
-	-- Customers give up after 100 s.
+	-- Customers give up after waiting too long in the queue, or for their drink.
+	local patience = E.CustomerPatience
 	for i = #site.queue, 1, -1 do
 		local order = site.queue[i]
-		if t - order.created > 100 then
+		local since = order.taken or order.created
+		if t - since > (order.taken and patience.served or patience.queue) then
 			if order.takenBy and shifts[order.takenBy] then
 				shifts[order.takenBy].order = nil
 				Remotes.notify(order.takenBy, "The customer gave up waiting")

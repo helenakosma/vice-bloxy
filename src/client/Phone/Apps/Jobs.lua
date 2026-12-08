@@ -310,11 +310,14 @@ return {
 						api.toast(res.ok and "Delivery run started" or (res.error or "Couldn't start"))
 					end)
 				end
-				local stop = UI.button(card, "End shift", theme.bg, theme.text)
-				stop.Activated:Connect(function()
-					local res = api.request("work.end")
-					api.toast(res.ok and "Shift ended" or (res.error or ""))
-				end)
+				if r.onShift then
+					local stop = UI.button(card, "End shift", theme.bg, theme.text)
+					stop.Activated:Connect(function()
+						local res = api.request("work.end")
+						api.toast(res.ok and "Shift ended" or (res.error or ""))
+						render()
+					end)
+				end
 
 				local promo = UI.card(scroll, theme, 2)
 				UI.text(promo, "Next promotion", 14, theme.text, { Font = Enum.Font.GothamBold })
@@ -349,6 +352,7 @@ return {
 			if not any then
 				UI.text(exp, "No shifts yet", 13, theme.muted)
 			end
+			UI.text(exp, "A shift counts once you've worked 3/4 of it (a delivery run: 3 deliveries).", 11, theme.muted, { AutomaticSize = Enum.AutomaticSize.Y })
 			if #r.history > 0 then
 				local hist = UI.card(scroll, theme, 4)
 				UI.text(hist, "History", 14, theme.text, { Font = Enum.Font.GothamBold })
@@ -376,6 +380,17 @@ return {
 		api.onPush("notify", function(msg)
 			if page.Visible and msg.item and msg.item.category == "jobs" then
 				render()
+			end
+		end)
+		-- Redraw My job when a shift starts or ends (work updates arrive often; only the change matters).
+		local wasActive = nil
+		api.onPush("work", function(msg)
+			local active = msg.active == true
+			if active ~= wasActive then
+				wasActive = active
+				if page.Visible and tab == "mine" then
+					render()
+				end
 			end
 		end)
 		return { refresh = render }

@@ -392,7 +392,10 @@ function Employment.start()
 			local h = data.employment.history[i]
 			table.insert(history, { employerName = Jobs.EMPLOYERS[h.employer] and Jobs.EMPLOYERS[h.employer].name or h.employer, title = h.title, from = h.from, to = h.to, reason = h.reason })
 		end
-		return { job = currentSummary(data), history = history, experience = data.employment.experience, totalShifts = data.employment.totalShifts }
+		-- Work requires Employment, so look it up lazily.
+		local okW, Work = pcall(require, script.Parent.Work)
+		local onShift = okW and Work.onShift and Work.onShift(player) or false
+		return { job = currentSummary(data), history = history, experience = data.employment.experience, totalShifts = data.employment.totalShifts, onShift = onShift }
 	end)
 
 	Router.on("jobs.quit", function(player)

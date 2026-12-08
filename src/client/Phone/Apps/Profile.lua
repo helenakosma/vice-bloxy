@@ -133,7 +133,12 @@ return {
 				toggle.Activated:Connect(function()
 					local res = api.request("history.show", { i = i, show = not e.pub })
 					if res.ok then
-						renderStory()
+						e.pub = not e.pub
+						toggle.Text = e.pub and "Shown" or "Hidden"
+						toggle.BackgroundColor3 = e.pub and theme.accent or theme.bg
+						toggle.TextColor3 = if e.pub then Color3.fromRGB(255, 255, 255) else theme.muted
+					else
+						api.toast(res.error or "Couldn't change that")
 					end
 				end)
 			end

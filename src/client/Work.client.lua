@@ -28,6 +28,12 @@ panel.BackgroundColor3 = C(20, 22, 28)
 panel.BackgroundTransparency = 0.12
 panel.BorderSizePixel = 0
 panel.Visible = false
+-- Sit left of the phone while it's open.
+local function placePanel()
+	panel.Position = UDim2.new(1, -12 - (player:GetAttribute("PhoneWidth") or 0), 0, 230)
+end
+player:GetAttributeChangedSignal("PhoneWidth"):Connect(placePanel)
+placePanel()
 panel.Parent = gui
 Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 12)
 local pad = Instance.new("UIPadding", panel)
