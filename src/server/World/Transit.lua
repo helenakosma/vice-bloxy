@@ -561,6 +561,70 @@ local function buildCrossover(folder, cross)
 	end
 end
 
+-- Joined runs. Lengthwise pieces (track bed, ballast, rails, tunnel walls,
+-- walkways, roof) come one 20-stud step at a time. A piece that carries straight
+-- on from the last one in its lane, with the same cross-section, colour and
+-- material, is joined to it, so a straight stretch is one part, not one per
+-- step. Each piece is `pad` longer than its segment (pad / 2 past each end), and
+-- so is the joined part, so it fills exactly the space the pieces did. Bends,
+-- changes of slope and gaps start a new part, and no part grows past Roblox's
+-- 2048-stud limit on any axis.
+local MAX_PART = 2048
+local JOIN_EPS = 1e-3
+
+local function newRuns(pad)
+	local open, order = {}, {}
+	local function emit(run)
+		local length = (run.b - run.a).Magnitude
+		local cf = CFrame.lookAt((run.a + run.b) / 2, run.b) * run.offset
+		local size = V3(run.sx, run.sy, length + pad)
+		local p
+		if run.solid then
+			p = Util.solid(run.folder, size, cf, run.colour, run.material)
+		else
+			p = Util.deco(run.folder, size, cf, run.colour, run.material)
+		end
+		if run.finish then
+			run.finish(p)
+		end
+	end
+	local runs = {}
+	-- A box along a -> b (its centre line), sx wide and sy thick, placed at
+	-- lookAt(mid, b) * offset. `finish` (optional) is called on the finished part.
+	function runs.add(key, folder, a, b, sx, sy, offset, colour, material, solid, finish)
+		local length = (b - a).Magnitude
+		if length < 0.05 then
+			return
+		end
+		local run = open[key]
+		if run then
+			if run.folder == folder and run.sx == sx and run.sy == sy and run.offset == offset and run.colour == colour and run.material == material and run.solid == solid then
+				local t0 = (a - run.a):Dot(run.dir)
+				local t1 = (b - run.a):Dot(run.dir)
+				if t0 > -JOIN_EPS and t0 < run.len + JOIN_EPS and t1 > run.len and t1 + pad <= MAX_PART
+					and (run.a + run.dir * t0 - a).Magnitude < JOIN_EPS
+					and (run.a + run.dir * t1 - b).Magnitude < JOIN_EPS then
+					run.b, run.len = b, t1
+					return
+				end
+			end
+			emit(run)
+		else
+			table.insert(order, key)
+		end
+		open[key] = { folder = folder, a = a, b = b, dir = (b - a) / length, len = length, sx = sx, sy = sy, offset = offset, colour = colour, material = material, solid = solid, finish = finish }
+	end
+	-- Makes the parts still open (call once the pieces are all added).
+	function runs.flush()
+		for _, key in ipairs(order) do
+			emit(open[key])
+		end
+		table.clear(open)
+		table.clear(order)
+	end
+	return runs
+end
+
 local function buildLine(folder)
 	local railAt = state.railAt
 	local step = 20
@@ -569,6 +633,34 @@ local function buildLine(folder)
 	local BALLAST = Color3.fromRGB(70, 64, 58)
 	local SLEEPER = Color3.fromRGB(96, 92, 86)
 	local RAIL_STEEL = Color3.fromRGB(150, 150, 156)
+	local BED = Color3.fromRGB(90, 88, 84)
+	local POWER_RAIL = Color3.fromRGB(110, 110, 114)
+	local COVER_BOARD = Color3.fromRGB(214, 176, 60)
+	local WALKWAY = Color3.fromRGB(120, 118, 112)
+	local HANDRAIL = Color3.fromRGB(230, 190, 40)
+	local TRAY = Color3.fromRGB(46, 46, 50)
+	-- Lengthwise pieces go through `runs` (joined along straight stretches; same
+	-- 0.2 overlap as Kit.span). Offsets are made once so equal pieces compare equal.
+	local runs = newRuns(0.2)
+	local lifts = {}
+	local function lift(h)
+		local cf = lifts[h]
+		if not cf then
+			cf = CFrame.new(0, h, 0)
+			lifts[h] = cf
+		end
+		return cf
+	end
+	local chamfer = {}
+	local wallTexture = {}
+	for _, side in ipairs({ -1, 1 }) do
+		chamfer[side] = CFrame.new(side * (HALF - 2), TUNNEL_TOP - 2, 0) * CFrame.Angles(0, 0, side * math.rad(45))
+		local face = side < 0 and Enum.NormalId.Right or Enum.NormalId.Left
+		wallTexture[side] = function(w)
+			Util.texture(w, face, "concrete_stained", 14, 14)
+		end
+	end
+	local zone = nil
 	while z < LINE_END - 0.1 do
 		local z2 = math.min(z + step, LINE_END)
 		local ya, yb = railAt(z), railAt(z2)
@@ -579,12 +671,21 @@ local function buildLine(folder)
 		local station = inStation(midZ)
 		local elevated = math.min(ya, yb) >= 0
 		n = n + 1
+		-- Runs stop at every station box, crossover, portal and change of section,
+		-- so pieces stay split where the structure around them changes.
+		local here = (station and station.name or "")
+			.. (inCrossover(midZ) and "|x" or "|")
+			.. (elevated and "|e" or (math.max(ya, yb) + TUNNEL_TOP <= -1 and "|c" or "|o"))
+		if here ~= zone then
+			runs.flush()
+			zone = here
+		end
 
 		-- Track bed (viaduct deck with parapets and columns when elevated).
 		if elevated then
-			span(folder, a, b, HALF * 2 + 2, 1.6, -0.8, CONCRETE, M.Concrete, true)
+			runs.add("deck", folder, a, b, HALF * 2 + 2, 1.6, lift(-0.8), CONCRETE, M.Concrete, true)
 			for _, side in ipairs({ -1, 1 }) do
-				span(folder, a + V3(side * (HALF + 0.4), 0, 0), b + V3(side * (HALF + 0.4), 0, 0), 0.8, 3.6, 1.8, CONCRETE, M.Concrete, true)
+				runs.add("parapet" .. side, folder, a + V3(side * (HALF + 0.4), 0, 0), b + V3(side * (HALF + 0.4), 0, 0), 0.8, 3.6, lift(1.8), CONCRETE, M.Concrete, true)
 			end
 			if n % 2 == 0 then
 				for _, side in ipairs({ -1, 1 }) do
@@ -599,20 +700,20 @@ local function buildLine(folder)
 				end
 			end
 		else
-			span(folder, a, b, HALF * 2, 1, -0.5, Color3.fromRGB(90, 88, 84), M.Concrete, true)
+			runs.add("bed", folder, a, b, HALF * 2, 1, lift(-0.5), BED, M.Concrete, true)
 		end
 
 		-- Each track: ballast, sleepers, two running rails and the power rail on
 		-- the outer side (with its yellow cover board).
 		local sleeperEvery = station and 4 or 20 / 3
 		for _, t in ipairs({ -TRACK, TRACK }) do
-			span(folder, a + V3(t, 0, 0), b + V3(t, 0, 0), 8.4, 0.3, 0.15, BALLAST, M.Slate, false)
+			runs.add("ballast" .. t, folder, a + V3(t, 0, 0), b + V3(t, 0, 0), 8.4, 0.3, lift(0.15), BALLAST, M.Slate, false)
 			for _, r in ipairs({ -3, 3 }) do
-				span(folder, a + V3(t + r, 0, 0), b + V3(t + r, 0, 0), 0.35, 0.4, 0.75, RAIL_STEEL, M.Metal, false)
+				runs.add("rail" .. t .. ":" .. r, folder, a + V3(t + r, 0, 0), b + V3(t + r, 0, 0), 0.35, 0.4, lift(0.75), RAIL_STEEL, M.Metal, false)
 			end
 			local outer = t > 0 and 1 or -1
-			span(folder, a + V3(t + outer * 5, 0, 0), b + V3(t + outer * 5, 0, 0), 0.5, 0.5, 0.65, Color3.fromRGB(110, 110, 114), M.Metal, false)
-			span(folder, a + V3(t + outer * 5, 0, 0), b + V3(t + outer * 5, 0, 0), 1.1, 0.12, 1.0, Color3.fromRGB(214, 176, 60), M.SmoothPlastic, false)
+			runs.add("power" .. t, folder, a + V3(t + outer * 5, 0, 0), b + V3(t + outer * 5, 0, 0), 0.5, 0.5, lift(0.65), POWER_RAIL, M.Metal, false)
+			runs.add("cover" .. t, folder, a + V3(t + outer * 5, 0, 0), b + V3(t + outer * 5, 0, 0), 1.1, 0.12, lift(1.0), COVER_BOARD, M.SmoothPlastic, false)
 			local s = sleeperEvery / 2
 			while s < step do
 				local p = a + dir * s + V3(t, 0, 0)
@@ -625,32 +726,27 @@ local function buildLine(folder)
 		if not elevated and not station then
 			local covered = math.max(ya, yb) + TUNNEL_TOP <= -1
 			if covered then
-				local frame = CFrame.lookAt((a + b) / 2, b)
-				local len = (b - a).Magnitude + 0.2
 				for _, side in ipairs({ -1, 1 }) do
-					-- Walls, chamfered top corners, wall lamps.
-					local w = span(folder, a + V3(side * (HALF + 0.5), 0, 0), b + V3(side * (HALF + 0.5), 0, 0), 1, TUNNEL_TOP, TUNNEL_TOP / 2, CONCRETE, M.Concrete, true)
-					if w then
-						Util.texture(w, side < 0 and Enum.NormalId.Right or Enum.NormalId.Left, "concrete_stained", 14, 14)
-					end
-					Util.deco(folder, V3(6, 1, len), frame * CFrame.new(side * (HALF - 2), TUNNEL_TOP - 2, 0) * CFrame.Angles(0, 0, side * math.rad(45)), CONCRETE, M.Concrete)
+					-- Walls (textured once joined), chamfered top corners, wall lamps.
+					runs.add("wall" .. side, folder, a + V3(side * (HALF + 0.5), 0, 0), b + V3(side * (HALF + 0.5), 0, 0), 1, TUNNEL_TOP, lift(TUNNEL_TOP / 2), CONCRETE, M.Concrete, true, wallTexture[side])
+					runs.add("chamfer" .. side, folder, a, b, 6, 1, chamfer[side], CONCRETE, M.Concrete, false)
 					if n % 2 == 0 then
 						local lamp = Util.deco(folder, V3(0.4, 0.6, 1.6), CFrame.new(LINE_X + side * (HALF - 0.1), midY + 12, midZ), Color3.fromRGB(255, 236, 200), M.Neon)
 						lamp.CastShadow = false
 					end
 					-- Maintenance walkway along the wall, with a handrail.
-					span(folder, a + V3(side * (HALF - 2.25), 0, 0), b + V3(side * (HALF - 2.25), 0, 0), 4.5, 1.6, 0.8, Color3.fromRGB(120, 118, 112), M.Concrete, true)
-					span(folder, a + V3(side * (HALF - 4.4), 0, 0), b + V3(side * (HALF - 4.4), 0, 0), 0.2, 0.2, 5.6, Color3.fromRGB(230, 190, 40), M.Metal, false)
+					runs.add("walkway" .. side, folder, a + V3(side * (HALF - 2.25), 0, 0), b + V3(side * (HALF - 2.25), 0, 0), 4.5, 1.6, lift(0.8), WALKWAY, M.Concrete, true)
+					runs.add("handrail" .. side, folder, a + V3(side * (HALF - 4.4), 0, 0), b + V3(side * (HALF - 4.4), 0, 0), 0.2, 0.2, lift(5.6), HANDRAIL, M.Metal, false)
 					if n % 2 == 1 then
 						local post = a + dir * 2 + V3(side * (HALF - 4.4), 0, 0)
-						Util.deco(folder, V3(0.2, 4, 0.2), CFrame.new(post + V3(0, 3.6, 0)), Color3.fromRGB(230, 190, 40), M.Metal)
+						Util.deco(folder, V3(0.2, 4, 0.2), CFrame.new(post + V3(0, 3.6, 0)), HANDRAIL, M.Metal)
 					end
 					-- Cable trays.
 					for _, h in ipairs({ 10, 11.2 }) do
-						span(folder, a + V3(side * (HALF - 0.35), 0, 0), b + V3(side * (HALF - 0.35), 0, 0), 0.6, 0.25, h, Color3.fromRGB(46, 46, 50), M.Metal, false)
+						runs.add("tray" .. side .. ":" .. h, folder, a + V3(side * (HALF - 0.35), 0, 0), b + V3(side * (HALF - 0.35), 0, 0), 0.6, 0.25, lift(h), TRAY, M.Metal, false)
 					end
 				end
-				span(folder, a, b, HALF * 2 + 2, 1, TUNNEL_TOP + 0.5, CONCRETE, M.Concrete, true)
+				runs.add("roof", folder, a, b, HALF * 2 + 2, 1, lift(TUNNEL_TOP + 0.5), CONCRETE, M.Concrete, true)
 				-- Columns between the tracks.
 				if n % 2 == 1 and not inCrossover(midZ) then
 					Util.solid(folder, V3(2, TUNNEL_TOP, 2), CFrame.new(LINE_X, midY + TUNNEL_TOP / 2, midZ), CONCRETE, M.Concrete)
@@ -668,6 +764,7 @@ local function buildLine(folder)
 		end
 		z = z2
 	end
+	runs.flush()
 	-- Buffer stops at both ends.
 	for _, t in ipairs({ -TRACK, TRACK }) do
 		for _, info in ipairs({ { LINE_START + 2, railAt(LINE_START) }, { LINE_END - 2, railAt(LINE_END) } }) do
@@ -1068,6 +1165,10 @@ local function makeCar(parent, name, kind, dest)
 		p.TopSurface = Enum.SurfaceType.Smooth
 		p.BottomSurface = Enum.SurfaceType.Smooth
 		p.CanCollide = collide ~= false
+		-- Vehicles move every frame: nothing listens for touches, and parts you
+		-- can walk through needn't answer raycasts either.
+		p.CanTouch = false
+		p.CanQuery = collide ~= false
 		p.Parent = model
 		Util.tick()
 		return p
@@ -1230,6 +1331,8 @@ local function makeSubwayCar(parent, name, rng)
 		p.BottomSurface = Enum.SurfaceType.Smooth
 		p.CanCollide = collide ~= false
 		p.CastShadow = collide ~= false
+		p.CanTouch = false -- moves every frame; nothing listens for touches
+		p.CanQuery = collide ~= false
 		p.Parent = model
 		Util.tick()
 		return p
@@ -1770,6 +1873,19 @@ function Transit.build(folder)
 		table.insert(zones, { min = h.min - V3(2, 2, 2), max = h.max + V3(2, 6, 2) })
 	end
 	return { safeZones = zones }
+end
+
+-- Where each street entrance meets the sidewalk (after Transit.layout), so
+-- street furniture built later can keep its mouth clear. x, z: the top step;
+-- sz: which way it faces (the street is at z - 26 * sz); half: half its width.
+function Transit.entranceMouths()
+	local list = {}
+	for _, entrances in pairs(state.entrances or {}) do
+		for _, e in ipairs(entrances) do
+			table.insert(list, { x = e.spot.X, z = e.spot.Y - 20 * e.sz, sz = e.sz, half = 23 })
+		end
+	end
+	return list
 end
 
 return Transit

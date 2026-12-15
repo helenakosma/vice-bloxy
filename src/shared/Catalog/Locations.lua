@@ -106,17 +106,17 @@ Locations.list = {
 	},
 
 	-- Homes' street doors (Catalog/Homes; Services/Housing puts the door here).
-	-- PROVISIONAL placements, to check in Studio: the residence door is on the
-	-- east sidewalk of Church St beside the TMU_KERR block (the real TMU
-	-- residences are a little further east and north, on Church and Jarvis at
-	-- Gerrard); the studio door is on the east sidewalk of Yonge, about 70 studs
-	-- south of Finch station (Yonge in North York is 84 wide with 14-stud
-	-- sidewalks, so 49 east of the centre line is mid-sidewalk).
+	-- The residence is the Daphne Cockwell tower on Church St (World/Campus): its
+	-- anchor is on the Church St sidewalk in front of the lobby door; the rect is
+	-- the fallback (TMU_DCC's east edge, 4 studs out: Church's west sidewalk).
+	-- The studio door is on the east sidewalk of Yonge, about 70 studs south of
+	-- Finch station (Yonge in North York is 84 wide with 14-stud sidewalks, so 49
+	-- east of the centre line is mid-sidewalk).
 	["home.tmu_residence"] = {
-		name = "Church St Residence",
+		name = "DCC Residence",
 		kind = "home",
-		area = "Garden District",
-		source = { rect = "TMU_KERR", facing = { -1, 0 }, inset = -6 },
+		area = "Church & Dundas",
+		source = { rect = "TMU_DCC", facing = { 1, 0 }, inset = -4 },
 	},
 	-- The downtown starter studio's door, on Front St East's north sidewalk
 	-- (Front is 64 wide with 10-stud sidewalks, so 4 studs out from the lot is

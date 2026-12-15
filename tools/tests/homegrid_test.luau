@@ -1,6 +1,7 @@
 -- Tests for src/shared/HomeGrid.lua (furniture placement in homes).
 -- Run from the repo root:  luau tools/tests/homegrid_test.luau
--- Pure Luau: the catalog here is a stand-in with only footprints.
+-- Pure Luau: the catalogs here are stand-ins (footprints only, and ids for
+-- the decorating choices), since Catalog/Homes needs Roblox types.
 local G = require("../../src/shared/HomeGrid")
 
 local passed, failed = 0, 0
@@ -99,6 +100,90 @@ check("rug on the bed refused", not ok)
 -- Counts
 local counts = G.counts({ { f = "lamp" }, { f = "lamp" }, { f = "sofa" } })
 check("counts", counts.lamp == 2 and counts.sofa == 1 and counts.rug == nil)
+
+-- Decorating requests (HomeGrid.checkStyle) against a stand-in catalog
+local choices = {
+	wall = { white = {}, sage = {} },
+	floor = { oak = {} },
+	bedding = { navy = {}, sage = {} },
+	lights = { warm = {}, fairy = {} },
+	accent = { white = {}, oak = {} },
+	posters = { lakeshore = {}, skyline = {} },
+	slots = 3,
+}
+local res, err = G.checkStyle({ bedding = "sage" }, choices)
+check("bedding accepted", res and res.bedding == "sage")
+res = G.checkStyle({ wall = "white", floor = "oak", lights = "fairy", accent = "oak" }, choices)
+check("several at once", res and res.wall == "white" and res.floor == "oak" and res.lights == "fairy" and res.accent == "oak")
+res, err = G.checkStyle({ bedding = "plaid" }, choices)
+check("unknown bedding refused", res == nil and err == "Unknown bedding")
+check("unknown light refused", G.checkStyle({ lights = "disco" }, choices) == nil)
+check("unknown accent refused", G.checkStyle({ accent = "gold" }, choices) == nil)
+check("unknown wall refused", G.checkStyle({ wall = "plaid" }, choices) == nil)
+check("non-string id refused", G.checkStyle({ bedding = 1 }, choices) == nil)
+check("table id refused", G.checkStyle({ accent = {} }, choices) == nil)
+check("long id refused", G.checkStyle({ bedding = string.rep("n", 33) }, choices) == nil)
+check("a field of another list refused", G.checkStyle({ bedding = "lakeshore" }, choices) == nil)
+res, err = G.checkStyle({}, choices)
+check("empty request refused", res == nil and err == "Nothing to change")
+check("non-table refused", G.checkStyle("bedding", choices) == nil)
+check("one bad field spoils the request", G.checkStyle({ bedding = "navy", lights = "disco" }, choices) == nil)
+res = G.checkStyle({ slot = 2, poster = "skyline" }, choices)
+check("poster accepted", res and res.slot == 2 and res.poster == "skyline")
+res = G.checkStyle({ slot = 3, poster = "" }, choices)
+check("poster taken down", res and res.slot == 3 and res.poster == "")
+check("poster without slot refused", G.checkStyle({ poster = "skyline" }, choices) == nil)
+check("slot without poster refused", G.checkStyle({ slot = 1 }, choices) == nil)
+check("slot 0 refused", G.checkStyle({ slot = 0, poster = "skyline" }, choices) == nil)
+check("slot 4 refused", G.checkStyle({ slot = 4, poster = "skyline" }, choices) == nil)
+check("fractional slot refused", G.checkStyle({ slot = 1.5, poster = "skyline" }, choices) == nil)
+check("NaN slot refused", G.checkStyle({ slot = 0 / 0, poster = "skyline" }, choices) == nil)
+check("string slot refused", G.checkStyle({ slot = "1", poster = "skyline" }, choices) == nil)
+check("unknown poster refused", G.checkStyle({ slot = 1, poster = "cola" }, choices) == nil)
+check("non-string poster refused", G.checkStyle({ slot = 1, poster = false }, choices) == nil)
+
+-- Saved posters are cleaned to exactly 3 strings
+local list = G.posters({ "skyline", "junk", 7 }, choices.posters, 3)
+check("posters cleaned", #list == 3 and list[1] == "skyline" and list[2] == "" and list[3] == "")
+list = G.posters(nil, choices.posters, 3)
+check("no saved posters", #list == 3 and list[1] == "" and list[3] == "")
+list = G.posters({ [2] = "lakeshore", [9] = "skyline" }, choices.posters, 3)
+check("holes filled, extras dropped", #list == 3 and list[1] == "" and list[2] == "lakeshore" and list[4] == nil)
+check("non-table saved posters", G.posters("skyline", choices.posters, 3)[1] == "")
+
+-- Suites: stable, in range, spread
+check("hash is stable", G.hash("123:c1") == G.hash("123:c1"))
+check("hash differs", G.hash("123:c1") ~= G.hash("123:c2"))
+check("hash in 32 bits", G.hash(string.rep("z", 200)) < 4294967296 and G.hash("") == 5381)
+local suitesList = G.sortSuites({ "1510", "1503", "903", "1504", "Lounge", "1506" })
+check("suites sorted by number", suitesList[1] == "903" and suitesList[2] == "1503" and suitesList[5] == "1510" and suitesList[6] == "Lounge")
+local suites8 = G.sortSuites({ "1508", "1501", "1502", "1503", "1504", "1505", "1506", "1507" })
+local inRange, stable, seen = true, true, {}
+for u = 1, 500 do
+	local key = tostring(1000000 + u * 7919) .. ":c" .. (u % 3 + 1)
+	local s1 = G.suiteFor(key, suites8)
+	if not table.find(suites8, s1) then
+		inRange = false
+	end
+	if G.suiteFor(key, suites8) ~= s1 then
+		stable = false
+	end
+	seen[s1] = (seen[s1] or 0) + 1
+end
+check("suite always one of the doors", inRange)
+check("suite stable for a character", stable)
+local used = 0
+for _, n in pairs(seen) do
+	used += 1
+	check("no suite gets almost everyone", n < 200)
+end
+check("characters spread over all suites", used == 8)
+-- the order doors were found in doesn't matter
+local shuffled = G.sortSuites({ "1505", "1508", "1501", "1507", "1503", "1502", "1506", "1504" })
+check("same suite whatever the door order", G.suiteFor("42:c1", shuffled) == G.suiteFor("42:c1", suites8))
+check("no doors, no suite", G.suiteFor("42:c1", {}) == nil)
+check("bad key, no suite", G.suiteFor(nil, suites8) == nil)
+check("one door", G.suiteFor("42:c1", { "1501" }) == "1501")
 
 print(string.format("%d passed, %d failed", passed, failed))
 if failed > 0 then

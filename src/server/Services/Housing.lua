@@ -6,12 +6,22 @@
 --   * The front door is in the city, at the home's entrance location id (a
 --     residents' intercom post Housing puts there). Only people who live there
 --     can go in.
+--   * Suite doors (homes with suiteDoors = true, e.g. the TMU residence): the
+--     building tags each suite door part "HomeDoor" (attributes HomeId, Suite,
+--     FloorY; its Front face looks into the corridor). Each character gets a
+--     stable suite (HomeGrid.suiteFor: a hash of the character's key over the
+--     sorted suite names) and only that door lets them in; leaving puts them
+--     back in the corridor in front of it. No intercom post is built while
+--     such doors exist (it's the fallback if none are tagged at start).
+--   * Residence lifts ("HomeLift" call panels, World/Campus): residents ride up
+--     from the street lobby to the suites floor; anyone rides down.
 --   * Inside is instanced: each occupied home gets its own copy of the
 --     interior, built when someone goes in and removed shortly after they've
 --     left. Copies are stacked high above the building's own street position
 --     (so the minimap still shows you "at home"), one slot each.
 --   * At home: sleep (energy) and shower (hygiene) through Services/Needs, and
---     decorate (wall colour and floor, saved per home in housing.layouts).
+--     decorate (walls, floor, bedding, lights, trim colour, posters; saved per
+--     home in housing.layouts, all optional). The room is Services/HomeRoom.
 --   * Furniture (Catalog/Furniture): ordered from the phone and delivered to
 --     your storage at once (charged with a transaction id per order), then
 --     placed on the room's grid (Shared/HomeGrid checks every placement).
@@ -21,11 +31,16 @@
 --   * One loop (every LOOP seconds) visits only the copies that exist.
 --
 -- Profile: housing.lease = { home, name, since, rent, starter, movedIn? },
---          housing.layouts[homeId] = { wall, floor, items = { { f, x, z, r } } },
+--          housing.layouts[homeId] = { wall, floor, bedding?, lights?, accent?,
+--                                      posters? = { id or "" x3 },
+--                                      items = { { f, x, z, r } } },
 --          housing.furniture = { [itemId] = owned count }, housing.orders = n
--- Router: "housing.get", "housing.style" { wall?, floor? },
+-- Router: "housing.get",
+--         "housing.style" { wall?, floor?, bedding?, lights?, accent?,
+--                           slot? + poster? (id, or "" to take it down) },
 --         "housing.buy" { item }, "housing.place" { item, x, z, r },
 --         "housing.move" { i, x, z, r }, "housing.store" { i }.
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -43,6 +58,7 @@ local Router = require(script.Parent.Router)
 local Economy = require(script.Parent.Economy)
 local Notify = require(script.Parent.Notify)
 local Remotes = require(script.Parent.Parent.Remotes)
+local HomeRoom = require(script.Parent.HomeRoom)
 
 local Housing = {}
 
@@ -51,12 +67,20 @@ local STACK = 30 -- studs between stacked copies
 local LOOP = 5
 local EMPTY_SECONDS = 20 -- a copy nobody's in is removed after this
 local MAX_LIGHTS = 4 -- lamps beyond this glow without casting light
+local DOOR_TAG = "HomeDoor"
+local DOOR_REACH = 14 -- studs from a suite door you can be to use it
+local STYLE_GAP = 0.2 -- seconds between decorating changes per player
 
 local folder = nil
 local instances = {} -- key -> { model, slot, owner, homeId, spawn, parts }
 local usedSlots = {} -- slot -> key
 local inside = {} -- player -> key
-local cooldowns = {} -- player -> { sleep = t, shower = t }
+local cooldowns = {} -- player -> { sleep = t, shower = t, style = t }
+-- Suite doors: homeId -> suite -> { part (nil while unloaded), cframe, size, floorY }.
+-- Kept after a door part goes (e.g. unloaded) so suites stay stable.
+local suites = {}
+local suiteNames = {} -- homeId -> sorted suite names (rebuilt when a suite is added)
+local posts = {} -- homeId -> fallback intercom post
 
 local C = Color3.fromRGB
 
@@ -70,6 +94,29 @@ local function styleOf(data, homeId)
 	local wall = saved and Homes.WallById[saved.wall] or Homes.WallById[def.style.wall]
 	local floor = saved and Homes.FloorById[saved.floor] or Homes.FloorById[def.style.floor]
 	return wall, floor
+end
+
+-- The decor in a saved layout, every field checked (old saves have none).
+local function decorOf(data, homeId)
+	local def = Homes.list[homeId]
+	local saved = data.housing.layouts[homeId]
+	local d = Homes.DecorDefaults
+	local style = def.style
+	local function pick(map, field)
+		return (saved and map[saved[field]]) or map[style[field]] or map[d[field]]
+	end
+	local posters = HomeGrid.posters(saved and saved.posters, Homes.PosterById, #Homes.PosterSlots)
+	local defs = {}
+	for i, id in ipairs(posters) do
+		defs[i] = Homes.PosterById[id] or false
+	end
+	return {
+		bedding = pick(Homes.BeddingById, "bedding"),
+		lights = pick(Homes.LightsById, "lights"),
+		accent = pick(Homes.AccentById, "accent"),
+		posters = defs,
+		posterIds = posters,
+	}
 end
 
 -- A home's saved layout (style and furniture), made if missing.
@@ -105,25 +152,8 @@ local function leaseOf(data)
 end
 
 ---------------------------------------------------------------------------
--- The interior ("studio": 28 x 22, 12 high; local origin at the floor's centre)
+-- The interior: Services/HomeRoom builds it (the "studio" grid in HomeGrid)
 ---------------------------------------------------------------------------
-local function part(model, name, size, at, colour, material, props)
-	local p = Instance.new("Part")
-	p.Name = name
-	p.Anchored = true
-	p.Size = size
-	p.CFrame = at
-	p.Color = colour
-	p.Material = material or Enum.Material.SmoothPlastic
-	p.TopSurface = Enum.SurfaceType.Smooth
-	p.BottomSurface = Enum.SurfaceType.Smooth
-	for k, v in pairs(props or {}) do
-		p[k] = v
-	end
-	p.Parent = model
-	return p
-end
-
 local function prompt(parent, action, object, hold, fn)
 	local p = Instance.new("ProximityPrompt")
 	p.ActionText = action
@@ -137,75 +167,45 @@ local function prompt(parent, action, object, hold, fn)
 end
 
 local function paint(inst, wall, floor)
-	for _, p in ipairs(inst.parts.walls) do
-		p.Color = wall.colour
-	end
-	inst.parts.floor.Color = floor.colour
-	inst.parts.floor.Material = floor.material
+	HomeRoom.paint(inst.parts, wall, floor)
 end
 
 local actions -- forward: sleep, shower, leave
 
-local function buildStudio(origin, name)
-	local model = Instance.new("Model")
-	model.Name = name
-	local function at(x, y, z, ry)
-		return origin * CFrame.new(x, y, z) * CFrame.Angles(0, math.rad(ry or 0), 0)
-	end
-	local walls = {}
-	local wallMat = Enum.Material.Plaster
-	local floor = part(model, "Floor", Vector3.new(28, 1, 22), at(0, -0.5, 0), C(176, 132, 88), Enum.Material.WoodPlanks)
-	part(model, "Ceiling", Vector3.new(28, 1, 22), at(0, 12.5, 0), C(245, 245, 242))
-	table.insert(walls, part(model, "WallBack", Vector3.new(30, 14, 1), at(0, 6, -11.5), C(236, 236, 232), wallMat))
-	table.insert(walls, part(model, "WallLeft", Vector3.new(1, 14, 22), at(-14.5, 6, 0), C(236, 236, 232), wallMat))
-	table.insert(walls, part(model, "WallRight", Vector3.new(1, 14, 22), at(14.5, 6, 0), C(236, 236, 232), wallMat))
-	table.insert(walls, part(model, "WallFrontL", Vector3.new(13, 14, 1), at(-8.5, 6, 11.5), C(236, 236, 232), wallMat))
-	table.insert(walls, part(model, "WallFrontR", Vector3.new(13, 14, 1), at(8.5, 6, 11.5), C(236, 236, 232), wallMat))
-	table.insert(walls, part(model, "Lintel", Vector3.new(4, 5, 1), at(0, 10.5, 11.5), C(236, 236, 232), wallMat))
-	-- Window onto a city evening (a lit panel; the real skyline is far below).
-	part(model, "WindowView", Vector3.new(10, 5, 0.2), at(0, 6.5, -10.9), C(120, 150, 200), Enum.Material.Neon, { Transparency = 0.15 })
-	for _, f in ipairs({ { 0, 9.2, 10.6, 0.4 }, { 0, 3.8, 10.6, 0.4 }, { -5.2, 6.5, 0.4, 5.8 }, { 5.2, 6.5, 0.4, 5.8 } }) do
-		part(model, "WindowFrame", Vector3.new(f[3], f[4], 0.4), at(f[1], f[2], -10.8), C(250, 250, 250))
-	end
-	-- Door out.
-	local door = part(model, "Door", Vector3.new(4, 8, 0.5), at(0, 4, 11.2), C(120, 84, 56), Enum.Material.Wood)
-	part(model, "Handle", Vector3.new(0.3, 0.3, 0.6), at(1.4, 4, 10.9), C(200, 200, 205), Enum.Material.Metal)
-	-- Bed (sleep).
-	part(model, "BedFrame", Vector3.new(6, 1.4, 9), at(-10, 0.7, -5.5), C(150, 112, 80), Enum.Material.Wood)
-	local mattress = part(model, "Mattress", Vector3.new(5.6, 0.9, 8.4), at(-10, 1.85, -5.5), C(240, 240, 240), Enum.Material.Fabric)
-	part(model, "Blanket", Vector3.new(5.8, 0.3, 5), at(-10, 2.4, -3.8), C(70, 100, 150), Enum.Material.Fabric)
-	part(model, "Pillow", Vector3.new(4, 0.6, 1.6), at(-10, 2.6, -8.6), C(250, 250, 250), Enum.Material.Fabric)
-	part(model, "Nightstand", Vector3.new(2, 2.4, 2), at(-13, 1.2, -9.4), C(150, 112, 80), Enum.Material.Wood)
-	-- Shower (back right corner).
-	part(model, "ShowerTray", Vector3.new(5, 0.3, 5), at(11.3, 0.15, -8.3), C(240, 242, 245), Enum.Material.Marble)
-	part(model, "ShowerGlass", Vector3.new(5, 8, 0.2), at(11.3, 4.3, -5.8), C(200, 230, 240), Enum.Material.Glass, { Transparency = 0.6 })
-	part(model, "ShowerGlass2", Vector3.new(0.2, 8, 3), at(8.8, 4.3, -7.3), C(200, 230, 240), Enum.Material.Glass, { Transparency = 0.6 })
-	local head = part(model, "ShowerHead", Vector3.new(1.2, 0.3, 1.2), at(12.4, 9, -9.6), C(200, 200, 205), Enum.Material.Metal)
-	-- Kitchenette (right wall) and fridge.
-	part(model, "Counter", Vector3.new(2.6, 3.4, 8), at(12.7, 1.7, 3), C(235, 235, 230))
-	part(model, "Worktop", Vector3.new(2.8, 0.3, 8.2), at(12.6, 3.55, 3), C(60, 60, 66), Enum.Material.Granite)
-	part(model, "Sink", Vector3.new(1.6, 0.2, 2), at(12.6, 3.6, 1.5), C(190, 192, 196), Enum.Material.Metal)
-	part(model, "Fridge", Vector3.new(2.6, 6.4, 2.6), at(12.7, 3.2, 9), C(225, 228, 232), Enum.Material.Metal)
-	-- Desk, chair, rug, plant, light.
-	part(model, "Desk", Vector3.new(2.6, 0.4, 5.5), at(-12.6, 3, 5), C(150, 112, 80), Enum.Material.Wood)
-	part(model, "DeskLegs", Vector3.new(2.2, 2.8, 5), at(-12.6, 1.4, 5), C(60, 60, 66), Enum.Material.Metal, { Transparency = 0.2 })
-	part(model, "Chair", Vector3.new(2, 2, 2), at(-10.4, 1, 5), C(60, 70, 90), Enum.Material.Fabric)
-	part(model, "Rug", Vector3.new(9, 0.1, 6), at(-1, 0.05, 1), C(170, 80, 70), Enum.Material.Fabric)
-	part(model, "Pot", Vector3.new(1.6, 1.6, 1.6), at(-13, 0.8, 9.6), C(170, 100, 70))
-	part(model, "Leaves", Vector3.new(2.6, 2.6, 2.6), at(-13, 2.6, 9.6), C(70, 140, 80), Enum.Material.Grass, { Shape = Enum.PartType.Ball })
-	local lamp = part(model, "Lamp", Vector3.new(3, 0.4, 3), at(0, 11.8, 0), C(255, 244, 220), Enum.Material.Neon)
-	local light = Instance.new("PointLight")
-	light.Range = 30
-	light.Brightness = 1.3
-	light.Color = C(255, 236, 210)
-	light.Shadows = false
-	light.Parent = lamp
-	for _, p in ipairs(model:GetChildren()) do
-		if p:IsA("BasePart") and p.Size.Magnitude < 6 then
-			p.CastShadow = false
+---------------------------------------------------------------------------
+-- Suites (homes with suiteDoors)
+---------------------------------------------------------------------------
+local function sortedSuites(homeId)
+	local list = suiteNames[homeId]
+	if not list then
+		list = {}
+		for name in pairs(suites[homeId] or {}) do
+			table.insert(list, name)
 		end
+		HomeGrid.sortSuites(list)
+		suiteNames[homeId] = list
 	end
-	return model, { walls = walls, floor = floor, door = door, bed = mattress, shower = head }, at(0, 3, 7, 0)
+	return list
+end
+
+-- This character's suite in a suite-door home (nil if it has none, or no doors yet).
+local function suiteOf(player, data, homeId)
+	local def = Homes.list[homeId]
+	if not (def and def.suiteDoors) then
+		return nil
+	end
+	return HomeGrid.suiteFor(keyFor(player, data), sortedSuites(homeId))
+end
+
+-- Where you stand after leaving through a suite door: in the corridor, 3
+-- studs out from its Front face, at FloorY + 3, facing away from the door.
+local function outsideDoor(info)
+	local look = info.cframe.LookVector
+	local flat = Vector3.new(look.X, 0, look.Z)
+	flat = flat.Magnitude > 0.01 and flat.Unit or Vector3.new(0, 0, -1)
+	local p = info.cframe.Position + flat * (info.size.Z / 2 + 3)
+	p = Vector3.new(p.X, info.floorY + 3, p.Z)
+	return CFrame.lookAt(p, p + flat)
 end
 
 -- Builds (or rebuilds) the placed furniture inside a copy.
@@ -312,9 +312,10 @@ local function instanceFor(player, data)
 	local slot = freeSlot()
 	usedSlots[slot] = key
 	local origin = CFrame.new(entrance.position + Vector3.new(0, BASE_Y + slot * STACK, 0))
-	local model, parts, spawn = buildStudio(origin, "Home_" .. key)
+	local model, parts, spawn = HomeRoom.build(origin, "Home_" .. key, { suite = suiteOf(player, data, lease.home) })
 	inst = { model = model, slot = slot, owner = player, homeId = lease.home, spawn = spawn, parts = parts, origin = origin }
 	paint(inst, styleOf(data, lease.home))
+	HomeRoom.decorate(model, parts, decorOf(data, lease.home))
 	buildFurniture(inst, layoutOf(data, lease.home).items)
 	prompt(parts.door, "Leave", "Front door", 0, function(p)
 		if p == player then
@@ -343,7 +344,10 @@ local function instanceFor(player, data)
 	return inst, key
 end
 
-local function moveTo(player, cframe)
+-- Moves a character, held in place for a moment so the floor streams in.
+-- waitFloor: hold until there's something solid under them (up to 3 s), for
+-- floors that may be built on demand (a residence corridor).
+local function moveTo(player, cframe, waitFloor)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	if not root then
@@ -357,7 +361,17 @@ local function moveTo(player, cframe)
 	end
 	root.Anchored = true
 	character:PivotTo(cframe)
-	task.delay(0.6, function()
+	task.spawn(function()
+		task.wait(0.6)
+		if waitFloor then
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Exclude
+			params.FilterDescendantsInstances = { character }
+			local deadline = os.clock() + 2.4
+			while root.Parent and os.clock() < deadline and not Workspace:Raycast(cframe.Position, Vector3.new(0, -8, 0), params) do
+				task.wait(0.2)
+			end
+		end
 		if root.Parent then
 			root.Anchored = false
 		end
@@ -365,15 +379,27 @@ local function moveTo(player, cframe)
 	return true
 end
 
-local function enter(player, homeId)
+-- door: the suite door used (suite-door homes), or nil for the intercom.
+local function enter(player, homeId, door)
 	local data = PlayerData.get(player)
 	local lease = leaseOf(data)
 	if not lease or lease.home ~= homeId then
-		Remotes.notify(player, "Residents only · this isn't your building")
+		Remotes.notify(player, door and "Residents only" or "Residents only · this isn't your building")
 		return
 	end
 	if inside[player] then
 		return
+	end
+	if door then
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if not (root and door.part and door.part.Parent and (root.Position - door.part.Position).Magnitude <= DOOR_REACH) then
+			return
+		end
+		local mine = suiteOf(player, data, homeId)
+		if mine ~= door.suite then
+			Remotes.notify(player, string.format("That's suite %s · yours is %s", door.suite, tostring(mine)))
+			return
+		end
 	end
 	local inst, key = instanceFor(player, data)
 	if not inst then
@@ -399,6 +425,14 @@ function actions.leave(player)
 	local data = PlayerData.get(player)
 	local lease = leaseOf(data)
 	inside[player] = nil
+	-- Suite-door homes: back out into the corridor in front of your own door.
+	local mine = lease and data and suiteOf(player, data, lease.home)
+	local info = mine and suites[lease.home][mine]
+	if info then
+		moveTo(player, outsideDoor(info), true)
+		Remotes.Push:FireClient(player, { type = "home", inside = false })
+		return
+	end
 	local entrance = lease and Locations.resolve(Homes.list[lease.home].entrance)
 	local target = entrance and (entrance.cframe * CFrame.new(0, 3, -4)) or Locations.arrival()
 	if target then
@@ -449,6 +483,7 @@ local function buildEntrance(homeId, def)
 	end
 	local base = place.cframe
 	local post = Instance.new("Part")
+	posts[homeId] = post
 	post.Name = "Intercom_" .. homeId
 	post.Anchored = true
 	post.Size = Vector3.new(1, 5, 1)
@@ -488,6 +523,144 @@ local function buildEntrance(homeId, def)
 	end)
 end
 
+-- A suite door the building tagged "HomeDoor": remember it, put the prompt on
+-- it, and drop the fallback intercom. Called again when a door is rebuilt.
+local pendingDoors = {} -- part -> attribute listener, until its attributes are set
+local function registerDoor(part)
+	if not part:IsA("BasePart") then
+		return
+	end
+	local homeId, suite, floorY = part:GetAttribute("HomeId"), part:GetAttribute("Suite"), part:GetAttribute("FloorY")
+	if type(suite) == "number" then
+		suite = tostring(suite)
+	end
+	local def = type(homeId) == "string" and Homes.list[homeId]
+	if not (def and def.suiteDoors and type(suite) == "string" and #suite > 0 and #suite <= 16) then
+		-- attributes may be set just after the tag: try again when they change
+		if not pendingDoors[part] then
+			pendingDoors[part] = part.AttributeChanged:Connect(function()
+				local c = pendingDoors[part]
+				if c then
+					pendingDoors[part] = nil
+					c:Disconnect()
+				end
+				registerDoor(part)
+			end)
+		end
+		return
+	end
+	local conn = pendingDoors[part]
+	if conn then
+		pendingDoors[part] = nil
+		conn:Disconnect()
+	end
+	if type(floorY) ~= "number" then
+		floorY = part.Position.Y - part.Size.Y / 2
+	end
+	suites[homeId] = suites[homeId] or {}
+	local info = suites[homeId][suite]
+	if not info then
+		info = {}
+		suites[homeId][suite] = info
+		suiteNames[homeId] = nil -- re-sort
+	end
+	info.part, info.cframe, info.size, info.floorY = part, part.CFrame, part.Size, floorY
+	if posts[homeId] then
+		posts[homeId]:Destroy()
+		posts[homeId] = nil
+	end
+	if not part:FindFirstChild("SuiteDoorPrompt") then
+		local p = prompt(part, "Go inside", "Suite " .. suite, 0.3, function(player)
+			enter(player, homeId, { suite = suite, part = part })
+		end)
+		p.Name = "SuiteDoorPrompt"
+		p.MaxActivationDistance = 8
+	end
+end
+
+local function unregisterDoor(part)
+	local conn = pendingDoors[part]
+	if conn then
+		pendingDoors[part] = nil
+		conn:Disconnect()
+	end
+	local homeId, suite = part:GetAttribute("HomeId"), part:GetAttribute("Suite")
+	local info = suites[homeId] and suites[homeId][tostring(suite)]
+	if info and info.part == part then
+		info.part = nil -- keep the suite and where its door was
+	end
+end
+
+-- Residence lifts: call panels the building tagged "HomeLift" (attributes
+-- HomeId, Level = "street" or "suites", FloorY; the Front face looks into the
+-- room the lift opens onto). Going up from the street is for that home's
+-- residents only; going down is for anyone. Players land 4 studs in front of
+-- the other panel.
+local LIFT_TAG = "HomeLift"
+local LIFT_GAP = 2 -- seconds between rides per player
+local lifts = {} -- homeId -> level -> panel part
+
+local function registerLift(part)
+	if not part:IsA("BasePart") then
+		return
+	end
+	local homeId, level = part:GetAttribute("HomeId"), part:GetAttribute("Level")
+	if not (type(homeId) == "string" and Homes.list[homeId] and (level == "street" or level == "suites")) then
+		return
+	end
+	lifts[homeId] = lifts[homeId] or {}
+	lifts[homeId][level] = part
+	if part:FindFirstChild("LiftPrompt") then
+		return
+	end
+	local up = level == "street"
+	local p = prompt(part, up and "Up to the suites" or "Down to the lobby", "Lift", 0.3, function(player)
+		if inside[player] then
+			return
+		end
+		if up then
+			local lease = leaseOf(PlayerData.get(player))
+			if not lease or lease.home ~= homeId then
+				Remotes.notify(player, "Residents only")
+				return
+			end
+		end
+		cooldowns[player] = cooldowns[player] or {}
+		local last = cooldowns[player].lift
+		if last and os.clock() - last < LIFT_GAP then
+			return
+		end
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if not root or (root.Position - part.Position).Magnitude > 12 then
+			return
+		end
+		local other = lifts[homeId][up and "suites" or "street"]
+		if not (other and other.Parent) then
+			Remotes.notify(player, "The lift isn't working right now")
+			return
+		end
+		cooldowns[player].lift = os.clock()
+		local floorY = other:GetAttribute("FloorY")
+		if type(floorY) ~= "number" then
+			floorY = other.Position.Y - 4
+		end
+		local look = other.CFrame.LookVector
+		local out = Vector3.new(look.X, 0, look.Z).Unit
+		local pos = Vector3.new(other.Position.X, floorY + 3, other.Position.Z) + out * 4
+		moveTo(player, CFrame.lookAt(pos, pos + out), true)
+	end)
+	p.Name = "LiftPrompt"
+	p.MaxActivationDistance = 7
+end
+
+local function unregisterLift(part)
+	local homeId, level = part:GetAttribute("HomeId"), part:GetAttribute("Level")
+	if lifts[homeId] and lifts[homeId][level] == part then
+		lifts[homeId][level] = nil
+	end
+end
+
 ---------------------------------------------------------------------------
 -- Start
 ---------------------------------------------------------------------------
@@ -495,10 +668,24 @@ function Housing.start()
 	folder = Instance.new("Folder")
 	folder.Name = "Homes"
 	folder.Parent = Workspace
+	-- Suite doors first: a suite-door home with doors already tagged gets no
+	-- intercom post; later doors (built on demand) are picked up as they come.
+	CollectionService:GetInstanceAddedSignal(DOOR_TAG):Connect(registerDoor)
+	CollectionService:GetInstanceRemovedSignal(DOOR_TAG):Connect(unregisterDoor)
+	for _, part in ipairs(CollectionService:GetTagged(DOOR_TAG)) do
+		registerDoor(part)
+	end
+	CollectionService:GetInstanceAddedSignal(LIFT_TAG):Connect(registerLift)
+	CollectionService:GetInstanceRemovedSignal(LIFT_TAG):Connect(unregisterLift)
+	for _, part in ipairs(CollectionService:GetTagged(LIFT_TAG)) do
+		registerLift(part)
+	end
 	for homeId, def in pairs(Homes.list) do
-		local ok, err = pcall(buildEntrance, homeId, def)
-		if not ok then
-			warn("[Housing] " .. tostring(err))
+		if not (def.suiteDoors and suites[homeId] and next(suites[homeId])) then
+			local ok, err = pcall(buildEntrance, homeId, def)
+			if not ok then
+				warn("[Housing] " .. tostring(err))
+			end
 		end
 	end
 
@@ -534,6 +721,11 @@ function Housing.start()
 		end
 		local wall, floor = styleOf(data, lease.home)
 		local layout = layoutOf(data, lease.home)
+		local decor = decorOf(data, lease.home)
+		-- Suite-door homes: your suite, and its door as the way-finding target.
+		local suite = suiteOf(player, data, lease.home)
+		local door = suite and suites[lease.home][suite]
+		local target = door and door.cframe.Position or (entrance and entrance.position)
 		return {
 			furniture = data.housing.furniture,
 			items = layout.items,
@@ -551,34 +743,69 @@ function Housing.start()
 				movedIn = lease.movedIn,
 				entrance = entrance and entrance.name,
 				station = station,
-				target = entrance and { x = entrance.position.X, y = entrance.position.Y, z = entrance.position.Z },
+				target = target and { x = target.X, y = target.Y, z = target.Z },
+				suiteDoors = def.suiteDoors == true,
 			},
+			suite = suite,
 			wall = wall.id,
 			floor = floor.id,
+			bedding = decor.bedding.id,
+			lights = decor.lights.id,
+			accent = decor.accent.id,
+			posters = decor.posterIds,
 			inside = inside[player] ~= nil,
 		}
 	end)
 
+	-- Decorating. Every field is checked against Catalog/Homes (HomeGrid.checkStyle);
+	-- changes are saved in the home's layout and shown live in its copy.
 	Router.on("housing.style", function(player, args)
 		local data = PlayerData.get(player)
 		local lease = leaseOf(data)
 		if not lease then
 			return nil, "You don't have a home yet"
 		end
-		if args.wall ~= nil and not (type(args.wall) == "string" and Homes.WallById[args.wall]) then
-			return nil, "Unknown colour"
+		local change, why = HomeGrid.checkStyle(args, Homes.StyleChoices)
+		if not change then
+			return nil, why
 		end
-		if args.floor ~= nil and not (type(args.floor) == "string" and Homes.FloorById[args.floor]) then
-			return nil, "Unknown floor"
+		cooldowns[player] = cooldowns[player] or {}
+		local last = cooldowns[player].style
+		if last and os.clock() - last < STYLE_GAP then
+			return nil, "Slow down a little"
 		end
+		cooldowns[player].style = os.clock()
 		local wall, floor = styleOf(data, lease.home)
 		local saved = layoutOf(data, lease.home) -- keeps the furniture
-		saved.wall, saved.floor = args.wall or wall.id, args.floor or floor.id
+		saved.wall, saved.floor = change.wall or wall.id, change.floor or floor.id
+		for _, field in ipairs({ "bedding", "lights", "accent" }) do
+			if change[field] then
+				saved[field] = change[field]
+			end
+		end
+		if change.slot then
+			local posters = HomeGrid.posters(saved.posters, Homes.PosterById, #Homes.PosterSlots)
+			posters[change.slot] = change.poster
+			saved.posters = posters
+		end
 		local inst = instances[keyFor(player, data)]
 		if inst then
-			paint(inst, Homes.WallById[saved.wall], Homes.FloorById[saved.floor])
+			if change.wall or change.floor then
+				paint(inst, Homes.WallById[saved.wall], Homes.FloorById[saved.floor])
+			end
+			if change.bedding or change.lights or change.accent or change.slot then
+				HomeRoom.decorate(inst.model, inst.parts, decorOf(data, lease.home))
+			end
 		end
-		return { wall = saved.wall, floor = saved.floor }
+		local decor = decorOf(data, lease.home)
+		return {
+			wall = saved.wall,
+			floor = saved.floor,
+			bedding = decor.bedding.id,
+			lights = decor.lights.id,
+			accent = decor.accent.id,
+			posters = decor.posterIds,
+		}
 	end)
 
 	-- Furniture ------------------------------------------------------------

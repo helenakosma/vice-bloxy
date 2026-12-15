@@ -401,7 +401,10 @@ function Buildings.placeFrontage(folder, roads, rng, opts)
 							local right = Vector2.new(-front.Y, front.X) * -1
 							if Util.rectFree(center, front, right, w, depth) then
 								Util.rectMark(center, front, right, w, depth, Util.BUILT)
-								local cf = Util.groundCF(center, front, 0)
+								-- The lot (and its grid cells) stays 0.4 back from the
+								-- sidewalk, but the building stands right at the back of
+								-- the sidewalk: no bare slot in front of it.
+								local cf = Util.groundCF(center + front * 0.4, front, 0)
 								local style = choose(rng, road, center)
 								local ctx = {
 									rng = rng,
@@ -428,7 +431,7 @@ function Buildings.placeFrontage(folder, roads, rng, opts)
 										Billboards.maybe(model, cf, w, depth, center)
 									end
 								end
-								table.insert(Buildings.footprints, { center.X, center.Y, w, depth, math.deg(math.atan2(front.Y, front.X)) })
+								table.insert(Buildings.footprints, { cf.X, cf.Z, w, depth, math.deg(math.atan2(front.Y, front.X)) })
 								placed = placed + 1
 								done = true
 								t = t + w

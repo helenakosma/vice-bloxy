@@ -20,6 +20,7 @@ local Mall = require(World.Mall)
 local DowntownLandmarks = require(World.DowntownLandmarks)
 local EatonCentre = require(World.EatonCentre)
 local RealBlocks = require(World.RealBlocks)
+local Campus = require(World.Campus)
 
 local T = TorontoLayout
 
@@ -163,9 +164,10 @@ function Toronto.layout(ctx)
 	claimFree(T.EATON, Util.BUILT)
 	EatonCentre.layout(T.EATON) -- dig out the concourse before the ground is built
 	claimFree(T.SANKOFA, Util.PARK)
-	for _, rect in ipairs({ T.DUNDAS_NE, T.DUNDAS_NW, T.TMU_SLC, T.TMU_KERR, T.TMU_SOUTH, T.UOFT_SOUTH, T.UOFT_NORTH }) do
+	for _, rect in ipairs({ T.DUNDAS_NE, T.DUNDAS_NW, T.UOFT_SOUTH, T.UOFT_NORTH }) do
 		claimFree(rect, Util.BUILT)
 	end
+	Campus.claim(claimFree)
 	claimFree(T.MEL_LASTMAN, Util.PARK)
 	claimFree(T.MOUNT_PLEASANT_CEMETERY, Util.PARK)
 end
@@ -264,17 +266,121 @@ local function mall(folder, c, rng, Cars)
 	Util.sign(sign, Enum.NormalId.Front, "YONGE EGLINTON CENTRE", Color3.fromRGB(240, 240, 240), Enum.Font.GothamBlack).LightInfluence = 0
 end
 
--- Grass with paths and trees (parks, the cemetery, civic squares).
+-- Grass with paths and trees (parks, the cemetery, civic squares). The ground
+-- and path are laid on the park's own cells, so a road crossing the park keeps
+-- its asphalt, paint and sidewalks. Sidewalk cells clear of the asphalt count
+-- as park too: the raised sidewalk hides them, and no strip of bare land is
+-- left between the sidewalk and the grass.
 local function park(folder, rect, rng, trees, paving)
-	local w, d = rect.maxX - rect.minX, rect.maxZ - rect.minZ
-	local cx, cz = (rect.minX + rect.maxX) / 2, (rect.minZ + rect.maxZ) / 2
-	local ground = Util.solid(folder, V3(w, 1, d), CFrame.new(cx, -0.15, cz), paving and Color3.fromRGB(170, 166, 158) or Color3.fromRGB(86, 110, 64), paving and M.Pavement or M.Grass)
-	ground.CastShadow = false
-	Util.deco(folder, V3(w, 0.2, 8), CFrame.new(cx, 0.4, cz), Color3.fromRGB(160, 150, 136), M.Pavement)
+	local cz = (rect.minZ + rect.maxZ) / 2
+	local G, CELL = Util.GRID, Util.CELL
+	local function isLawn(ix, iz)
+		local x, z = G.minX + (ix + 0.5) * CELL, G.minZ + (iz + 0.5) * CELL
+		local v = Util.get(x, z)
+		if v == Util.PARK then
+			return true
+		elseif v ~= Util.WALK then
+			return false
+		end
+		for dx = -1, 1 do
+			for dz = -1, 1 do
+				if Util.get(x + dx * CELL, z + dz * CELL) == Util.ROAD then
+					return false
+				end
+			end
+		end
+		return true
+	end
+	local ix0, ix1 = math.floor((rect.minX - G.minX) / CELL), math.ceil((rect.maxX - G.minX) / CELL) - 1
+	local iz0, iz1 = math.floor((rect.minZ - G.minZ) / CELL), math.ceil((rect.maxZ - G.minZ) / CELL) - 1
+	-- Runs of lawn cells along x in row iz: { [key] = { first, last } }.
+	local function runsIn(iz, rowOk)
+		local runs, start = {}, nil
+		for ix = ix0, ix1 + 1 do
+			local ok = ix <= ix1 and rowOk(ix)
+			if ok and not start then
+				start = ix
+			elseif not ok and start then
+				runs[start .. ":" .. (ix - 1)] = { start, ix - 1 }
+				start = nil
+			end
+		end
+		return runs
+	end
+	-- A box from cell (ixA, izA) to cell (ixB, izB), clipped to the park.
+	local function box(ixA, ixB, zFrom, zTo, y, thick, color, material, solid)
+		local x0, x1 = math.max(rect.minX, G.minX + ixA * CELL), math.min(rect.maxX, G.minX + (ixB + 1) * CELL)
+		local z0, z1 = math.max(rect.minZ, zFrom), math.min(rect.maxZ, zTo)
+		if x1 - x0 > 0.05 and z1 - z0 > 0.05 then
+			local make = solid and Util.solid or Util.deco
+			return make(folder, V3(x1 - x0, thick, z1 - z0), CFrame.new((x0 + x1) / 2, y, (z0 + z1) / 2), color, material)
+		end
+		return nil
+	end
+	-- Ground: rows of runs, merged down while the next row has the same run.
+	local groundColor = paving and Color3.fromRGB(170, 166, 158) or Color3.fromRGB(86, 110, 64)
+	local open = {}
+	for iz = iz0, iz1 + 1 do
+		local runs = iz <= iz1 and runsIn(iz, function(ix)
+			return isLawn(ix, iz)
+		end) or {}
+		for key, r in pairs(open) do
+			if not runs[key] then
+				local ground = box(r[1], r[2], G.minZ + r[3] * CELL, G.minZ + iz * CELL, -0.15, 1, groundColor, paving and M.Pavement or M.Grass, true)
+				if ground then
+					ground.CastShadow = false
+				end
+				open[key] = nil
+			end
+		end
+		for key, r in pairs(runs) do
+			if not open[key] then
+				open[key] = { r[1], r[2], iz }
+			end
+		end
+	end
+	-- The path across the middle, wherever every row under it is lawn.
+	local pz0, pz1 = math.floor((cz - 4 - G.minZ) / CELL), math.ceil((cz + 4 - G.minZ) / CELL) - 1
+	for _, r in pairs(runsIn(pz0, function(ix)
+		for iz = pz0, pz1 do
+			if not isLawn(ix, iz) then
+				return false
+			end
+		end
+		return true
+	end)) do
+		box(r[1], r[2], cz - 4, cz + 4, 0.4, 0.2, Color3.fromRGB(160, 150, 136), M.Pavement, false)
+	end
+	-- Trees on the grass. The random draws are the same as before (the rest of
+	-- the district shares this stream); a tree that lands on a sidewalk moves to
+	-- the nearest park cell instead.
+	local function nearestPark(p)
+		local cix, ciz = math.floor((p.X - G.minX) / CELL), math.floor((p.Y - G.minZ) / CELL)
+		for ring = 1, 4 do
+			local best, bestD = nil, math.huge
+			for dx = -ring, ring do
+				for dz = -ring, ring do
+					if math.max(math.abs(dx), math.abs(dz)) == ring then
+						local q = Vector2.new(G.minX + (cix + dx + 0.5) * CELL, G.minZ + (ciz + dz + 0.5) * CELL)
+						local inside = q.X > rect.minX + 4 and q.X < rect.maxX - 4 and q.Y > rect.minZ + 4 and q.Y < rect.maxZ - 4
+						if inside and math.abs(q.Y - cz) > 8 and Util.get(q.X, q.Y) == Util.PARK and (q - p).Magnitude < bestD then
+							best, bestD = q, (q - p).Magnitude
+						end
+					end
+				end
+			end
+			if best then
+				return best
+			end
+		end
+		return nil
+	end
 	for _ = 1, trees do
 		local p = Vector2.new(rng:NextNumber(rect.minX + 8, rect.maxX - 8), rng:NextNumber(rect.minZ + 8, rect.maxZ - 8))
 		if math.abs(p.Y - cz) > 8 and Util.get(p.X, p.Y) ~= Util.ROAD then
-			Props.tree(folder, p, rng, rng:NextNumber(1, 1.4))
+			local scale = rng:NextNumber(1, 1.4)
+			local spot = Util.get(p.X, p.Y) == Util.PARK and p or nearestPark(p) or p
+			Props.tree(folder, spot, rng, scale)
 		end
 	end
 end
@@ -334,7 +440,12 @@ function Toronto.build(ctx)
 	DowntownLandmarks.sankofaSquare(ctx.makeFolder(folder, "SankofaSquare"), T.SANKOFA, rng)
 	DowntownLandmarks.screenBuilding(ctx.makeFolder(folder, "TenDundasEast"), T.DUNDAS_NE, 74, { "south", "west" }, "10 DUNDAS EAST", rng, { name = "PATTY JUNCTION", side = "sw" })
 	DowntownLandmarks.screenBuilding(ctx.makeFolder(folder, "YongeDundasNW"), T.DUNDAS_NW, 58, { "south", "east" }, nil, rng)
-	DowntownLandmarks.tmu(ctx.makeFolder(folder, "TMU"), T.TMU_SLC, T.TMU_KERR, T.TMU_SOUTH, rng)
+	-- The TMU campus block, Dundas to Gerrard (World/Campus, docs/TMU_CAMPUS.md).
+	-- Its own random stream, so it draws nothing from the district's.
+	local okCampus, errCampus = pcall(Campus.build, ctx.makeFolder(folder, "TMU"), Random.new(1986 + 303))
+	if not okCampus then
+		warn("[Campus] failed to build: " .. tostring(errCampus))
+	end
 	DowntownLandmarks.uoft(ctx.makeFolder(folder, "UofT"), T.UOFT_SOUTH, T.UOFT_NORTH, rng)
 	park(ctx.makeFolder(folder, "MelLastmanSquare"), T.MEL_LASTMAN, rng, 10, false)
 	park(ctx.makeFolder(folder, "MountPleasantCemetery"), T.MOUNT_PLEASANT_CEMETERY, rng, 70, false)

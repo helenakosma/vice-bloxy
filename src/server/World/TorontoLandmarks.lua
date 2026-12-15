@@ -4,6 +4,7 @@
 -- twisting "Marilyn" towers; and a red streetcar line with overhead wires.
 -- All names are fictional stand-ins for the real places.
 local Util = require(script.Parent.Util)
+local Roads = require(script.Parent.Roads)
 
 local TorontoLandmarks = {}
 
@@ -67,6 +68,41 @@ local function flag(folder, pos)
 	Util.deco(folder, V3(0.12, 1.6, 1.6), CFrame.new(pos.X + 0.2, top, pos.Y + 4.2) * CFrame.Angles(math.rad(45), 0, 0), red, M.Fabric)
 end
 
+-- The back of the sidewalk along one side of a site ("west", "east" or
+-- "south"): the lot line of the nearest straight road running past that whole
+-- side within `reach` studs, or the site's own edge if there is none.
+local function lotLine(rect, side, reach)
+	local own = ({ west = rect.minX, east = rect.maxX, south = rect.maxZ })[side]
+	local best, bestGap = own, math.huge
+	for _, road in ipairs(Roads.list) do
+		if road.walk > 0 then
+			local lot = road.width / 2 + road.walk
+			for i = 1, #road.points - 1 do
+				local a, b = road.points[i], road.points[i + 1]
+				local edge, gap
+				if side == "south" then
+					if math.abs(a.Y - b.Y) < 0.01 and math.min(a.X, b.X) <= rect.minX and math.max(a.X, b.X) >= rect.maxX then
+						edge = a.Y - lot
+						gap = edge - rect.maxZ
+					end
+				elseif math.abs(a.X - b.X) < 0.01 and math.min(a.Y, b.Y) <= rect.minZ and math.max(a.Y, b.Y) >= rect.maxZ then
+					if side == "west" then
+						edge = a.X + lot
+						gap = rect.minX - edge
+					else
+						edge = a.X - lot
+						gap = edge - rect.maxX
+					end
+				end
+				if gap and gap >= -0.01 and gap <= reach and gap < bestGap then
+					best, bestGap = edge, gap
+				end
+			end
+		end
+	end
+	return best
+end
+
 function TorontoLandmarks.cityHall(folder, rect)
 	local cx = (rect.minX + rect.maxX) / 2
 	local splitZ = rect.minZ + (rect.maxZ - rect.minZ) * 0.52 -- towers north, square south
@@ -112,10 +148,12 @@ function TorontoLandmarks.cityHall(folder, rect)
 	Util.cylinder(folder, 0.5, 54.4, saucer * CFrame.new(0, 23.8, 0), Color3.fromRGB(255, 226, 170), M.Neon, false)
 
 	-- The square: paving, reflecting pool, three arches and the TORONTO sign.
+	-- The paving runs out to the back of the sidewalks on Queen, Bay and
+	-- University, so no strip of bare ground is left between them.
 	local squareZ = (splitZ + rect.maxZ) / 2
-	local squareD = rect.maxZ - splitZ
-	local squareW = rect.maxX - rect.minX
-	Util.solid(folder, V3(squareW, 1, squareD), CFrame.new(cx, Util.WALK_TOP - 0.5, squareZ), Color3.fromRGB(176, 170, 160), M.Pavement)
+	local x0, x1 = lotLine(rect, "west", 16), lotLine(rect, "east", 16)
+	local z1 = lotLine(rect, "south", 16)
+	Util.solid(folder, V3(x1 - x0, 1, z1 - splitZ), CFrame.new((x0 + x1) / 2, Util.WALK_TOP - 0.5, (splitZ + z1) / 2), Color3.fromRGB(176, 170, 160), M.Pavement)
 	local poolW, poolD = 74, 26
 	local poolZ = squareZ + 4
 	Util.solid(folder, V3(poolW + 2, 1.2, poolD + 2), CFrame.new(cx, Util.WALK_TOP + 0.1, poolZ), Color3.fromRGB(150, 150, 146), M.Concrete)
@@ -148,7 +186,9 @@ function TorontoLandmarks.union(folder, centre, facing)
 	local base = Util.groundCF(centre, facing or Vector2.new(0, 1), 0) -- the portico faces this way
 	local body = Util.solid(folder, V3(w, h, d), base * CFrame.new(0, h / 2, 6), STONE, M.Limestone)
 	Util.texture(body, Front, "limestone", 12, 12)
-	-- Recessed portico with a row of tall columns.
+	-- Recessed portico with a row of tall columns, on a kerb-high stone
+	-- forecourt (the columns and doors start at WALK_TOP).
+	Util.solid(folder, V3(w, Util.WALK_TOP, 9), base * CFrame.new(0, Util.WALK_TOP / 2, -19.5), Util.shade(STONE, 0.92), M.Limestone)
 	local colH = 18
 	Util.deco(folder, V3(w - 20, colH, 0.4), base * CFrame.new(0, Util.WALK_TOP + colH / 2, -15.2), Color3.fromRGB(70, 66, 60), M.Slate)
 	for k = 0, 11 do
@@ -217,6 +257,7 @@ end
 
 function TorontoLandmarks.twistingTower(folder, centre, floors, phase)
 	local floorH = 5
+	local baseY = 0.35 -- the lowest slab (0.7 thick) sits on the ground
 	local twist = 0
 	for f = 0, floors - 1 do
 		local t = f / floors
@@ -224,19 +265,21 @@ function TorontoLandmarks.twistingTower(folder, centre, floors, phase)
 		twist = twist + math.rad(4 + 4 * math.sin(t * math.pi * 2 + phase))
 		local squeeze = 1 - 0.12 * math.sin(t * math.pi)
 		local length, width = 36 * squeeze, 22 * squeeze
-		local y = 1 + f * floorH
+		local y = baseY + f * floorH
 		local cf = CFrame.new(centre.X, y, centre.Y) * CFrame.Angles(0, twist + phase, 0)
 		roundedSlab(folder, cf, length + 3, width + 3, 0.7, Color3.fromRGB(244, 244, 240), M.SmoothPlastic, true)
 		local glass = Util.solid(folder, V3(length - width, floorH - 0.7, width - 1), cf * CFrame.new(0, floorH / 2, 0), Color3.fromRGB(110, 140, 156), M.Glass)
 		glass.Reflectance = 0.35
 		Util.nightWindow(glass, 0.35)
 	end
-	Util.deco(folder, V3(10, 6, 8), CFrame.new(centre.X, 1 + floors * floorH + 3, centre.Y), Color3.fromRGB(200, 200, 200), M.Metal)
+	Util.deco(folder, V3(10, 6, 8), CFrame.new(centre.X, baseY + floors * floorH + 3, centre.Y), Color3.fromRGB(200, 200, 200), M.Metal)
 end
 
 ---------------------------------------------------------------------------
 -- Streetcar line
 ---------------------------------------------------------------------------
+
+local SPAN_EVERY = 60 -- studs between overhead span wires
 
 -- Tracks, overhead wires and span poles along a road (in its inner lanes). The
 -- streetcars themselves run on it from Transit.lua.
@@ -258,16 +301,27 @@ function TorontoLandmarks.streetcarLine(folder, road)
 				end
 				Util.deco(folder, V3(0.12, 0.12, length + 2), Util.groundCF(centre, dir, 17), Color3.fromRGB(20, 20, 20), M.Metal)
 			end
-			-- Span-wire poles at the kerbs.
-			for _, side in ipairs({ -1, 1 }) do
-				local pole = mid + normal * side * (road.width / 2 + 1.2)
-				if Util.get(pole.X, pole.Y) == Util.WALK then
-					Util.cylinder(folder, 19, 0.6, CFrame.new(pole.X, Util.WALK_TOP + 9.5, pole.Y), Color3.fromRGB(50, 52, 50), M.Metal, true)
+			-- Span wires holding up the contact wires, each between two poles at
+			-- the kerbs, about every SPAN_EVERY studs. A span slides along a little
+			-- (or is left out) where a pole would miss the sidewalk, e.g. at a
+			-- crossing street.
+			local reach = road.width / 2 + 1.2
+			local spans = math.max(1, math.floor(length / SPAN_EVERY + 0.5))
+			for k = 1, spans do
+				local at = length * (k - 0.5) / spans
+				for _, nudge in ipairs({ 0, 6, -6, 12, -12, 18, -18, 24, -24, 30, -30 }) do
+					local t = at + nudge
+					local p = a + dir * t
+					local pole1, pole2 = p - normal * reach, p + normal * reach
+					if t > 0 and t < length and not Util.isJunction(p.X, p.Y) and Util.get(pole1.X, pole1.Y) == Util.WALK and Util.get(pole2.X, pole2.Y) == Util.WALK then
+						for _, pole in ipairs({ pole1, pole2 }) do
+							Util.cylinder(folder, 19, 0.6, CFrame.new(pole.X, Util.WALK_TOP + 9.5, pole.Y), Color3.fromRGB(50, 52, 50), M.Metal, true)
+						end
+						Util.beam(folder, V3(pole1.X, 17.6, pole1.Y), V3(pole2.X, 17.6, pole2.Y), 0.12, Color3.fromRGB(20, 20, 20), M.Metal)
+						break
+					end
 				end
 			end
-			local span1 = mid - normal * (road.width / 2 + 1.2)
-			local span2 = mid + normal * (road.width / 2 + 1.2)
-			Util.beam(folder, V3(span1.X, 17.6, span1.Y), V3(span2.X, 17.6, span2.Y), 0.12, Color3.fromRGB(20, 20, 20), M.Metal)
 		end
 	end
 end

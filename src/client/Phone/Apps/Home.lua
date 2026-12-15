@@ -1,5 +1,6 @@
--- Home app: where you live (Services/Housing), how to get there, and
--- decorating: wall colour, floor and furniture. "Show the way" puts a marker
+-- Home app: where you live (Services/Housing), how to get there (and your
+-- suite, in a residence with suite doors), and decorating: wall colour,
+-- floor, bedding, lights, trim colour, posters and furniture. "Show the way" puts a marker
 -- over your front door (drawn on this client only). Furniture: a plan of the
 -- room seen from above (back wall and window at the top, the door at the
 -- bottom); tap a piece to move, turn or put it away, or place one from
@@ -94,6 +95,7 @@ return {
 		local render
 		-- Furniture editing: nil, { new = itemId } or { move = index }; rot 0-3.
 		local mode, rot = nil, 0
+		local posterSlot = 1 -- which wall spot the poster picker changes
 		local planCard = nil
 		local function showPlan()
 			-- after the layout has updated, scroll the plan to the top
@@ -280,6 +282,8 @@ return {
 			end
 		end
 
+		-- field: the housing.style field to set to the option's id, or a
+		-- function(option) returning the request's args.
 		local function swatches(card, list, current, field)
 			local row = UI.frame(card, { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y })
 			local layout = Instance.new("UIGridLayout")
@@ -307,7 +311,8 @@ return {
 				})
 				b.Text = ""
 				b.Activated:Connect(function()
-					local r = api.request("housing.style", { [field] = option.id })
+					local args = type(field) == "function" and field(option) or { [field] = option.id }
+					local r = api.request("housing.style", args)
 					if r.ok then
 						api.toast(option.name .. " · saved")
 						render()
@@ -335,22 +340,28 @@ return {
 			UI.text(card, lease.name, 17, theme.text, { Font = Enum.Font.GothamBlack, AutomaticSize = Enum.AutomaticSize.Y })
 			UI.text(card, lease.area .. (lease.starter and " · starter home, rent-free" or ""), 12, theme.muted, { AutomaticSize = Enum.AutomaticSize.Y })
 			UI.text(card, lease.about or "", 12, theme.text, { AutomaticSize = Enum.AutomaticSize.Y })
+			if r.suite then
+				UI.text(card, "🔑 Suite " .. r.suite, 15, theme.text, { Font = Enum.Font.GothamBold, AutomaticSize = Enum.AutomaticSize.Y })
+			end
 			if r.inside then
 				UI.text(card, "You're home. Sleep in the bed, shower, and use the door to go out.", 12, theme.good, { AutomaticSize = Enum.AutomaticSize.Y })
 			elseif not lease.movedIn then
-				UI.text(card, "You haven't been in yet: your keys work at the residents' intercom by the door.", 12, theme.good, { AutomaticSize = Enum.AutomaticSize.Y })
+				local how = r.suite and ("You haven't been in yet: your key opens suite " .. r.suite .. "'s door on the residence floor.")
+					or "You haven't been in yet: your keys work at the residents' intercom by the door."
+				UI.text(card, how, 12, theme.good, { AutomaticSize = Enum.AutomaticSize.Y })
 			end
 
 			if not r.inside and lease.target then
 				local how = UI.card(scroll, theme, 2)
 				UI.text(how, "Getting there", 15, theme.text, { Font = Enum.Font.GothamBold })
-				UI.text(how, string.format("Door: %s. Nearest subway: %s (Line 1).", lease.entrance or "by the street", lease.station or "?"), 12, theme.text, { AutomaticSize = Enum.AutomaticSize.Y })
+				local door = r.suite and string.format("suite %s, %s", r.suite, lease.entrance or "the residence") or (lease.entrance or "by the street")
+				UI.text(how, string.format("Door: %s. Nearest subway: %s (Line 1).", door, lease.station or "?"), 12, theme.text, { AutomaticSize = Enum.AutomaticSize.Y })
 				local go = UI.button(how, marker and "Hide the way" or "Show the way", theme.accent)
 				go.Activated:Connect(function()
 					if marker then
 						clearMarker()
 					else
-						showMarker(lease.target, lease.entrance or "Home")
+						showMarker(lease.target, r.suite and ("Suite " .. r.suite) or lease.entrance or "Home")
 						api.toast("Marker set on your front door")
 					end
 					render()
@@ -363,6 +374,33 @@ return {
 			swatches(deco, Homes.Walls, r.wall, "wall")
 			UI.text(deco, "Floor", 12, theme.muted)
 			swatches(deco, Homes.Floors, r.floor, "floor")
+			UI.text(deco, "Bedding", 12, theme.muted)
+			swatches(deco, Homes.Bedding, r.bedding, "bedding")
+			UI.text(deco, "Lights", 12, theme.muted)
+			swatches(deco, Homes.Lights, r.lights, "lights")
+			UI.text(deco, "Trim and headboard", 12, theme.muted)
+			swatches(deco, Homes.Accents, r.accent, "accent")
+
+			-- Posters: pick a wall spot, then what hangs there.
+			local posters = r.posters or {}
+			UI.text(deco, "Posters", 12, theme.muted)
+			local tabs = UI.frame(deco, { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 28) })
+			UI.list(tabs, 6, true)
+			for i, slot in ipairs(Homes.PosterSlots) do
+				local tab = UI.button(tabs, slot.name, i == posterSlot and theme.accent or theme.line, nil, { Size = UDim2.new(1 / #Homes.PosterSlots, -4, 0, 26), TextSize = 11, LayoutOrder = i })
+				tab.Activated:Connect(function()
+					posterSlot = i
+					render()
+				end)
+			end
+			local options = { { id = "", name = "None", colour = theme.line } }
+			for _, poster in ipairs(Homes.Posters) do
+				table.insert(options, poster)
+			end
+			local slotNow = posterSlot
+			swatches(deco, options, posters[slotNow] or "", function(option)
+				return { slot = slotNow, poster = option.id }
+			end)
 
 			furniture(r, 4)
 		end

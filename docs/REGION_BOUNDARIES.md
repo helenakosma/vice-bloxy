@@ -14,7 +14,7 @@ Studs: x east, north is −Z.
 | Region id | Name | Kind | Status | Bounds (x, z) | Notes |
 |---|---|---|---|---|---|
 | `harbourfront` | Harbourfront | land | active | −1150..1150, −900..−770 | Queens Quay and the promenade. Listed before `mainland`, so it wins lookups |
-| `mainland` | Toronto | land | active | −1150..1150, −9520..−800 | Must equal `TorontoLayout.BOUNDS`. `World/init` warns at startup if not |
+| `mainland` | Toronto | land | active | −1150..1150, −9640..−800 | Must equal `TorontoLayout.BOUNDS`. `World/init` warns at startup if not |
 | `island.hanlans` | Hanlan's Point | land | reserved | not set | Bounds come with the approved projection ([World geography](WORLD_GEOGRAPHY.md) §4) |
 | `island.centre` | Centre Island | land | reserved | not set | |
 | `island.wards` | Ward's Island | land | reserved | not set | |

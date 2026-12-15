@@ -23,7 +23,7 @@ district's random seed came from its place in the list.
 | # | District | Bounds (studs) | Part budget | What it is | Now |
 |---|---|---|---|---|---|
 | 1 | Downtown | x −700..594, z −730..700 | 28,000 | Manhattan-style legacy city: wandering avenues, a diagonal boulevard, a park, the east river, the hero block around the old spawn (`HeroStreet`, `HeroInteriors`, "CENTRAL AV", "W 20 ST" signs) | **Not generated** |
-| 2 | Toronto | x −1150..1150, z −9520..−800 | 90,000 | Yonge St from the harbour to Steeles, Line 1, the Eaton Centre, landmarks | Active |
+| 2 | Toronto | x −1150..1150, z −9640..−800 | 90,000 | Yonge St from the harbour to Steeles, Line 1, the Eaton Centre, landmarks | Active |
 | 3 | Industrial | x −700..594, z 700..1200 | 9,000 | Roads only, with Line 1's Portlands terminal | **Not generated** |
 | 4 | Suburbs | x −1800..−700, z −730..1200 | 14,000 | Roads only | **Not generated** |
 | 5 | Vice Beach | x 1100..2300, z −300..1300 | (own) | Miami-inspired island | Already off (`VICE_BEACH_ACTIVE = false`) |
@@ -39,23 +39,26 @@ Downtown, `World/init.lua` makes the spawn at Yonge & Dundas itself.
 
 `TorontoLayout.STATIONS`, all under Yonge St at x = 100. Stations north of the
 cut at z = −1700 are moved 1,220 studs north (`TorontoLayout.GROW`) so the
-Eaton Centre fits between Queen and Dundas at 1 stud per foot.
+Eaton Centre fits between Queen and Dundas at 1 stud per foot. Gerrard St and
+everything north of it move another 120 studs (`TorontoLayout.CAMPUS_GROW`,
+approved 2026-12-15) so the TMU campus block, Dundas to Gerrard, has room for
+Gould St ([TMU campus](TMU_CAMPUS.md)).
 
 | # | Station | z | Tier |
 |---|---|---:|---|
-| 1 | FINCH | −9084 | major (terminal) |
-| 2 | NORTH YORK CENTRE | −8584 | major |
-| 3 | SHEPPARD-YONGE | −8298 | major |
-| 4 | YORK MILLS | −7607 | standard |
-| 5 | LAWRENCE | −6911 | standard |
-| 6 | EGLINTON | −6141 | major |
-| 7 | DAVISVILLE | −5697 | minor |
-| 8 | ST CLAIR | −5180 | standard |
-| 9 | SUMMERHILL | −4846 | minor |
-| 10 | ROSEDALE | −4574 | minor |
-| 11 | BLOOR-YONGE | −4274 | major |
-| 12 | WELLESLEY | −3850 | standard |
-| 13 | COLLEGE | −3467 | standard |
+| 1 | FINCH | −9204 | major (terminal) |
+| 2 | NORTH YORK CENTRE | −8704 | major |
+| 3 | SHEPPARD-YONGE | −8418 | major |
+| 4 | YORK MILLS | −7727 | standard |
+| 5 | LAWRENCE | −7031 | standard |
+| 6 | EGLINTON | −6261 | major |
+| 7 | DAVISVILLE | −5817 | minor |
+| 8 | ST CLAIR | −5300 | standard |
+| 9 | SUMMERHILL | −4966 | minor |
+| 10 | ROSEDALE | −4694 | minor |
+| 11 | BLOOR-YONGE | −4394 | major |
+| 12 | WELLESLEY | −3970 | standard |
+| 13 | COLLEGE | −3587 | standard |
 | 14 | DUNDAS (TMU) | −3131 | major (Eaton Centre link) |
 | 15 | QUEEN | −1616 | major |
 | 16 | KING | −1293 | major |
@@ -64,8 +67,8 @@ Eaton Centre fits between Queen and Dundas at 1 stud per foot.
 | 19 | CENTRAL | 0 | legacy, old Downtown |
 | 20 | PORTLANDS | 962 | legacy, elevated terminal in the Industrial district |
 
-**Finch** is the northern terminal (z −9084), and the map ends at Steeles
-(z −9460, bounds −9520). **"Harbour"** was never Toronto's Union: it was a
+**Finch** is the northern terminal (z −9204), and the map ends at Steeles
+(z −9580, bounds −9640). **"Harbour"** was never Toronto's Union: it was a
 legacy station 440 studs south of the real Union stop, across the 70-stud
 channel (`Layout.CHANNEL`, z −800..−730) in the Manhattan-style Downtown. The
 legacy Downtown ran from z −730 to 700. **"Portland"** in the brief is the

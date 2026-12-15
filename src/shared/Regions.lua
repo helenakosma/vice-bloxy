@@ -86,7 +86,7 @@ Regions.list = {
 		name = "Toronto",
 		kind = "land",
 		status = "active",
-		bounds = { minX = -1150, maxX = 1150, minZ = -9520, maxZ = Regions.SHORE_Z },
+		bounds = { minX = -1150, maxX = 1150, minZ = -9640, maxZ = Regions.SHORE_Z },
 	},
 
 	-- Reserved: nothing is built here yet. Bounds are placeholders inside the

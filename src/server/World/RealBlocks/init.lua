@@ -392,45 +392,6 @@ end
 ---------------------------------------------------------------------------
 -- Plazas: the cells of a block still open once the buildings are placed.
 ---------------------------------------------------------------------------
--- Rows of cell centres (z -> { x, ... }) -> rectangles { x0, x1, z0, z1 }: runs
--- along each row, stacked where consecutive rows have the same run.
-local function rectsOf(rows)
-	local zs = {}
-	for z in pairs(rows) do
-		table.insert(zs, z)
-	end
-	table.sort(zs)
-	local open = {} -- "x0:x1" -> rect { x0, x1, z0, z1 }
-	local rects = {}
-	for _, z in ipairs(zs) do
-		local xs = rows[z]
-		table.sort(xs)
-		local runs = {}
-		local i = 1
-		while i <= #xs do
-			local j = i
-			while j < #xs and xs[j + 1] - xs[j] < CELL + 0.1 do
-				j += 1
-			end
-			runs[xs[i] .. ":" .. xs[j]] = { xs[i] - CELL / 2, xs[j] + CELL / 2 }
-			i = j + 1
-		end
-		local nextOpen = {}
-		for key, run in pairs(runs) do
-			local r = open[key]
-			if r and math.abs(r[4] - (z - CELL / 2)) < 0.1 then
-				r[4] = z + CELL / 2
-			else
-				r = { run[1], run[2], z - CELL / 2, z + CELL / 2 }
-				table.insert(rects, r)
-			end
-			nextOpen[key] = r
-		end
-		open = nextOpen
-	end
-	return rects
-end
-
 local function inParks(parks, x, z)
 	for _, p in ipairs(parks) do
 		if x >= p[1] and x <= p[3] and z >= p[2] and z <= p[4] then
@@ -442,24 +403,120 @@ end
 
 -- Plazas and lawns: the cells of a block still open once the buildings are
 -- placed. Cells inside the area's park rectangles become grass with trees.
-local function pave(folder, block, parks)
-	local paved, green = {}, {}
-	eachCell(block.minX, block.maxX, block.minZ, block.maxZ, function(x, z)
-		if Util.get(x, z) == Util.FREE then
-			Util.set(x, z, Util.PARK)
-			local rows = inParks(parks, x, z) and green or paved
-			rows[z] = rows[z] or {}
-			table.insert(rows[z], x)
+-- The open cells are claimed in the grid as before, but the slabs follow the
+-- real edges: out to the block line (the back of the sidewalk) and up to the
+-- building boxes, so no bare slot is left beside a sidewalk or a building.
+-- Cells someone else took (subway entrances) stay clear, whole. ground: the
+-- buildings' ground boxes (optional; without them their cells stay clear too).
+local function pave(folder, block, parks, ground)
+	local boxes = {}
+	for _, b in ipairs(ground or {}) do
+		if b[1] < block.maxX and b[3] > block.minX and b[2] < block.maxZ and b[4] > block.minZ then
+			table.insert(boxes, b)
 		end
-	end)
-	local function slabs(rows, colour, material)
+	end
+	local function inBoxes(list, x, z)
+		for _, b in ipairs(list) do
+			if x > b[1] and x < b[3] and z > b[2] and z < b[4] then
+				return true
+			end
+		end
+		return false
+	end
+	-- Every cell touching the block: open cells inside become PARK; cells taken
+	-- by anything but this block's buildings (or, on the block line, by
+	-- anything but a sidewalk) are kept clear.
+	local foreign = {}
+	local cx = math.floor(block.minX / CELL) * CELL + CELL / 2
+	while cx - CELL / 2 < block.maxX do
+		local cz = math.floor(block.minZ / CELL) * CELL + CELL / 2
+		while cz - CELL / 2 < block.maxZ do
+			local v = Util.get(cx, cz)
+			local inside = cx > block.minX and cx < block.maxX and cz > block.minZ and cz < block.maxZ
+			if inside and v == Util.FREE then
+				Util.set(cx, cz, Util.PARK)
+			elseif not (v == Util.BUILT and inBoxes(boxes, cx, cz)) and (inside or (v ~= Util.WALK and v ~= Util.FREE and v ~= Util.PARK)) then
+				table.insert(foreign, { cx - CELL / 2, cz - CELL / 2, cx + CELL / 2, cz + CELL / 2 })
+			end
+			cz += CELL
+		end
+		cx += CELL
+	end
+	-- Split the block at every box, cell and park edge; each piece that no box
+	-- or taken cell covers is plaza or lawn.
+	local xs, zs = { block.minX, block.maxX }, { block.minZ, block.maxZ }
+	for _, list in ipairs({ boxes, foreign, parks }) do
+		for _, r in ipairs(list) do
+			for k, v in ipairs({ r[1], r[2], r[3], r[4] }) do
+				local into, lo, hi = xs, block.minX, block.maxX
+				if k % 2 == 0 then
+					into, lo, hi = zs, block.minZ, block.maxZ
+				end
+				if v > lo and v < hi then
+					table.insert(into, v)
+				end
+			end
+		end
+	end
+	local function sorted(list)
+		table.sort(list)
 		local out = {}
-		for _, r in ipairs(rectsOf(rows)) do
-			local x0, x1 = math.max(r[1], block.minX), math.min(r[2], block.maxX)
-			local z0, z1 = math.max(r[3], block.minZ), math.min(r[4], block.maxZ)
-			if x1 - x0 > 0.5 and z1 - z0 > 0.5 then
+		for _, v in ipairs(list) do
+			if #out == 0 or v - out[#out] > 1e-3 then
+				table.insert(out, v)
+			end
+		end
+		return out
+	end
+	xs, zs = sorted(xs), sorted(zs)
+	-- Pieces of one kind: runs along x, stacked where consecutive rows have the
+	-- same run.
+	local function pieces(isKind)
+		local rects, open = {}, {} -- open: "x0:x1" -> rect { x0, z0, x1, z1 }
+		for j = 1, #zs - 1 do
+			local z0, z1 = zs[j], zs[j + 1]
+			local zc = (z0 + z1) / 2
+			local runs, start = {}, nil
+			for i = 1, #xs do
+				local ok = i < #xs and isKind((xs[i] + xs[i + 1]) / 2, zc)
+				if ok and not start then
+					start = xs[i]
+				elseif not ok and start then
+					runs[start .. ":" .. xs[i]] = { start, xs[i] }
+					start = nil
+				end
+			end
+			local nextOpen = {}
+			for key, run in pairs(runs) do
+				local r = open[key]
+				if r and math.abs(r[4] - z0) < 1e-3 then
+					r[4] = z1
+				else
+					r = { run[1], z0, run[2], z1 }
+					table.insert(rects, r)
+				end
+				nextOpen[key] = r
+			end
+			open = nextOpen
+		end
+		return rects
+	end
+	local function isOpen(x, z)
+		return not inBoxes(boxes, x, z) and not inBoxes(foreign, x, z)
+	end
+	local paved = pieces(function(x, z)
+		return isOpen(x, z) and not inParks(parks, x, z)
+	end)
+	local green = pieces(function(x, z)
+		return isOpen(x, z) and inParks(parks, x, z)
+	end)
+	local function slabs(rects, colour, material)
+		local out = {}
+		for _, r in ipairs(rects) do
+			local x0, z0, x1, z1 = r[1], r[2], r[3], r[4]
+			if x1 - x0 > 0.05 and z1 - z0 > 0.05 then
 				Util.solid(folder, V3(x1 - x0, Util.WALK_TOP, z1 - z0), CFrame.new((x0 + x1) / 2, Util.WALK_TOP / 2, (z0 + z1) / 2), colour, material)
-				table.insert(out, { x0, z0, x1, z1 })
+				table.insert(out, r)
 			end
 		end
 		return out
@@ -544,8 +601,16 @@ function RealBlocks.build(folder, rng)
 			local plaza = Instance.new("Folder")
 			plaza.Name = "Plazas"
 			plaza.Parent = areaFolder
+			local ground = {}
+			for _, plan in ipairs(plans) do
+				for _, b in ipairs(plan.boxes) do
+					if b[5] < 1 and b[7] ~= "^" then
+						table.insert(ground, b)
+					end
+				end
+			end
 			for _, block in ipairs(area.blocks) do
-				pave(plaza, block, area.parks or {})
+				pave(plaza, block, area.parks or {}, ground)
 			end
 		end
 	end
@@ -553,5 +618,12 @@ function RealBlocks.build(folder, rng)
 	print(string.format("[RealBlocks] %d real buildings, %d parts", count, parts))
 	return count, parts
 end
+
+-- The same pieces for other real-building builders (World/Campus): boxes are
+-- { x0, z0, x1, z1, y0, y1, faces }, buildings { id, style, levels, boxes }.
+RealBlocks.clearBox = clear
+RealBlocks.markBox = mark
+RealBlocks.buildBuilding = build
+RealBlocks.pave = pave
 
 return RealBlocks

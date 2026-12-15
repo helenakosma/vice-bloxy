@@ -328,6 +328,14 @@ local function insideCar(cf, carLength, halfW, height, position)
 end
 
 local carried = false
+-- Moving every car's parts every frame was most of the client's physics time.
+-- A car whose place and doors haven't changed (dwelling, laid up) isn't moved
+-- again, and one far from the camera is moved every FAR_EVERY frames: the
+-- timetable has no state, so it's always placed where it belongs.
+local FAR = 450
+local FAR_EVERY = 6
+local frame = 0
+local camPos = Vector3.zero
 local function place(car, cf, doorsOpen, platformX, root, carLength, halfW, height)
 	-- Carry the local player along if they're inside this car.
 	local mine = false
@@ -341,6 +349,16 @@ local function place(car, cf, doorsOpen, platformX, root, carLength, halfW, heig
 	if doorsOpen and platformX then
 		platformSide = (platformX - cf.Position.X) > 0 and 1 or -1
 	end
+	if car.applied == cf and car.appliedSide == platformSide then
+		return mine
+	end
+	if not mine and (cf.Position - camPos).Magnitude > FAR then
+		car.phase = car.phase or math.random(0, FAR_EVERY - 1)
+		if (frame + car.phase) % FAR_EVERY ~= 0 then
+			return mine
+		end
+	end
+	car.applied, car.appliedSide = cf, platformSide
 	local cframes = table.create(#car.parts)
 	for i, offset in ipairs(car.offsets) do
 		local target = cf * offset
@@ -646,6 +664,9 @@ boardResult.OnClientEvent:Connect(function(name, ok)
 end)
 
 RunService.PreSimulation:Connect(function()
+	frame += 1
+	local camera = Workspace.CurrentCamera
+	camPos = camera and camera.CFrame.Position or camPos
 	local now = Workspace:GetServerTimeNow()
 	local svc = serviceTime(now)
 	local event = activeDelay(now)

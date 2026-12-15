@@ -304,6 +304,74 @@ local function span(folder, a, b, wide, thick, lift, color, material, solid)
 	return Util.deco(folder, size, cf, color, material)
 end
 
+-- Joined runs. Lengthwise pieces (deck strips, lines, barriers, median, gravel)
+-- come one curve sample at a time. A piece that carries straight on from the
+-- last one in its lane, with the same cross-section, colour and material, is
+-- joined to it, so a straight stretch is one part, not one per sample. Each
+-- piece is `pad` longer than its segment (pad / 2 past each end), and so is the
+-- joined part, so it fills exactly the space the pieces did. Bends, changes of
+-- slope and gaps start a new part, and no part grows past Roblox's 2048-stud
+-- limit on any axis.
+local MAX_PART = 2048
+local JOIN_EPS = 1e-3
+
+local function newRuns(pad)
+	local open, order = {}, {}
+	local function emit(run)
+		local length = (run.b - run.a).Magnitude
+		local cf = CFrame.lookAt((run.a + run.b) / 2, run.b) * run.offset
+		local size = V3(run.sx, run.sy, length + pad)
+		local p
+		if run.solid then
+			p = Util.solid(run.folder, size, cf, run.colour, run.material)
+		else
+			p = Util.deco(run.folder, size, cf, run.colour, run.material)
+		end
+		if run.finish then
+			run.finish(p)
+		end
+	end
+	local runs = {}
+	-- A box along a -> b (its centre line), sx wide and sy thick, placed at
+	-- lookAt(mid, b) * offset. `finish` (optional) is called on the finished part.
+	function runs.add(key, folder, a, b, sx, sy, offset, colour, material, solid, finish)
+		local length = (b - a).Magnitude
+		if length < 0.05 then
+			return
+		end
+		local run = open[key]
+		if run then
+			if run.folder == folder and run.sx == sx and run.sy == sy and run.offset == offset and run.colour == colour and run.material == material and run.solid == solid then
+				local t0 = (a - run.a):Dot(run.dir)
+				local t1 = (b - run.a):Dot(run.dir)
+				if t0 > -JOIN_EPS and t0 < run.len + JOIN_EPS and t1 > run.len and t1 + pad <= MAX_PART
+					and (run.a + run.dir * t0 - a).Magnitude < JOIN_EPS
+					and (run.a + run.dir * t1 - b).Magnitude < JOIN_EPS then
+					run.b, run.len = b, t1
+					return
+				end
+			end
+			emit(run)
+		else
+			table.insert(order, key)
+		end
+		open[key] = { folder = folder, a = a, b = b, dir = (b - a) / length, len = length, sx = sx, sy = sy, offset = offset, colour = colour, material = material, solid = solid, finish = finish }
+	end
+	-- Makes the parts still open (call once the pieces are all added).
+	function runs.flush()
+		for _, key in ipairs(order) do
+			emit(open[key])
+		end
+		table.clear(open)
+		table.clear(order)
+	end
+	return runs
+end
+
+local function noShadow(part)
+	part.CastShadow = false
+end
+
 local function cellAt(p)
 	return Util.get(p.X, p.Z)
 end
@@ -424,6 +492,13 @@ local function render(folder, hw)
 	local inner = hw.median and MEDIAN or 0
 	local laneW = (hw.width / 2 - SHOULDER - inner) / hw.lanes
 	local lift = hw.lift or 0
+	-- Lengthwise pieces go through `runs` (joined along straight stretches).
+	local runs = newRuns(0.35)
+	local deckOffset = CFrame.new(0, -0.8 + lift, 0)
+	local paintOffset = CFrame.new(0, 0.03 + lift, 0)
+	local barrierOffset = CFrame.new(0, 1.4, 0)
+	local medianOffset = CFrame.new(0, 1.2, 0)
+	local groundOffset = CFrame.new()
 
 	for i = 1, n - 1 do
 		local a, b = pts[i], pts[i + 1]
@@ -434,13 +509,13 @@ local function render(folder, hw)
 		-- Deck strips: each strip's ends follow the curve, so bends have no gaps.
 		for s = 1, strips do
 			local u = -hw.width / 2 + stripW * (s - 0.5)
-			span(folder, a + ra * u, b + rb * u, stripW + 0.25, 1.6, -0.8 + lift, DECK, M.Asphalt, true)
+			runs.add("deck" .. s, folder, a + ra * u, b + rb * u, stripW + 0.25, 1.6, deckOffset, DECK, M.Asphalt, true)
 		end
 
 		-- Edge lines, lane dashes, and a yellow centre line on two-way ramps.
 		for _, side in ipairs({ -1, 1 }) do
 			local e = side * (hw.width / 2 - SHOULDER)
-			span(folder, a + ra * e, b + rb * e, 0.45, 0.05, 0.03 + lift, WHITE, M.SmoothPlastic, false)
+			runs.add(side < 0 and "edgeL" or "edgeR", folder, a + ra * e, b + rb * e, 0.45, 0.05, paintOffset, WHITE, M.SmoothPlastic, false)
 			if i % 2 == 0 then
 				for k = 1, hw.lanes - 1 do
 					local o = side * (inner + laneW * k)
@@ -451,8 +526,8 @@ local function render(folder, hw)
 			end
 		end
 		if not hw.median then
-			span(folder, a + ra * 0.3, b + rb * 0.3, 0.35, 0.05, 0.03 + lift, YELLOW, M.SmoothPlastic, false)
-			span(folder, a - ra * 0.3, b - rb * 0.3, 0.35, 0.05, 0.03 + lift, YELLOW, M.SmoothPlastic, false)
+			runs.add("centreR", folder, a + ra * 0.3, b + rb * 0.3, 0.35, 0.05, paintOffset, YELLOW, M.SmoothPlastic, false)
+			runs.add("centreL", folder, a - ra * 0.3, b - rb * 0.3, 0.35, 0.05, paintOffset, YELLOW, M.SmoothPlastic, false)
 		end
 
 		if elevated then
@@ -461,12 +536,12 @@ local function render(folder, hw)
 				local e = side * (hw.width / 2 - 0.6)
 				local pa, pb = a + ra * e, b + rb * e
 				if not onOtherDeck(hw, (pa + pb) / 2) then
-					span(folder, pa, pb, 1.2, 2.8, 1.4, CONCRETE, M.Concrete, true)
+					runs.add(side < 0 and "barrierL" or "barrierR", folder, pa, pb, 1.2, 2.8, barrierOffset, CONCRETE, M.Concrete, true)
 				end
 			end
 			-- The median also stops where this road runs onto another deck (merges).
 			if hw.median and not onOtherDeck(hw, (a + b) / 2) then
-				span(folder, a, b, MEDIAN * 2 - 0.4, 2.4, 1.2, CONCRETE, M.Concrete, true)
+				runs.add("median", folder, a, b, MEDIAN * 2 - 0.4, 2.4, medianOffset, CONCRETE, M.Concrete, true)
 				if i % 5 == 0 then
 					local pole = CFrame.lookAt(a, b)
 					Util.deco(folder, V3(0.6, 16, 0.6), pole * CFrame.new(0, 8, 0), Color3.fromRGB(70, 72, 74), M.Metal)
@@ -490,14 +565,13 @@ local function render(folder, hw)
 				if cell == Util.RESERVED or cell == Util.FREE then
 					local g0 = V3(a.X, 0.06, a.Z)
 					local g1 = V3(b.X + (b.X - a.X), 0.06, b.Z + (b.Z - a.Z))
-					local ground = span(folder, g0, g1, hw.width + 4, 0.1, 0, GRAVEL, M.Ground, false)
-					if ground then
-						ground.CastShadow = false
-					end
+					runs.add("gravel", folder, g0, g1, hw.width + 4, 0.1, groundOffset, GRAVEL, M.Ground, false, noShadow)
 				end
 			end
 		end
 	end
+
+	runs.flush()
 
 	-- Suspension bridge: towers at the samples nearest the given x positions,
 	-- pillars only on land.

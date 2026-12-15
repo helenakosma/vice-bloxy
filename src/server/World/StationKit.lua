@@ -680,8 +680,27 @@ function Kit.entrance(folder, e, station, geo, rng)
 		if side == e.toward then
 			table.insert(gaps, { e.passZ - 10, e.passZ + 10 })
 		end
-		local w0, w1 = spot.Y + (E.LAND0 - 0.5) * sz, spot.Y + (E.LOBBY1 + 0.5) * sz
+		-- Up to the street under the stairs house; behind it the lobby is under
+		-- the ground (a sidewalk, a road or the lot), so its walls stop below
+		-- the ground instead of poking through the street (fixed 2026-12-15).
+		local w0, w1 = spot.Y + (E.LAND0 - 0.5) * sz, spot.Y + E.HOUSE_BACK * sz
 		Kit.wall(folder, false, math.min(w0, w1), math.max(w0, w1), spot.X + side * (HW + 0.5), y0, kerb, gaps, accent, geo.passageTop)
+		local b0, b1 = spot.Y + E.HOUSE_BACK * sz, spot.Y + (E.LOBBY1 + 0.5) * sz
+		Kit.wall(folder, false, math.min(b0, b1), math.max(b0, b1), spot.X + side * (HW + 0.5), y0, geo.ceilingTop or -1.5, gaps, accent, geo.passageTop)
+	end
+	-- The lot over the lobby (where no road or sidewalk covers it) is paved to
+	-- the kerb, so there's no open pit behind the stairs house.
+	do
+		local top = geo.ceilingTop or -1.5
+		local d = E.HOUSE_BACK
+		while d < E.LOBBY1 + 0.5 do
+			local d1 = math.min(d + 4, E.LOBBY1 + 0.5)
+			local cell = Util.get(spot.X, spot.Y + (d + d1) / 2 * sz)
+			if cell ~= Util.ROAD and cell ~= Util.WALK then
+				Util.solid(folder, V3(width + 2, kerb - top, d1 - d), at(0, (kerb + top) / 2, (d + d1) / 2), C(150, 148, 142), M.Concrete)
+			end
+			d = d1
+		end
 	end
 	Util.solid(folder, V3(width + 2, kerb - 1 - y0, 1), at(0, (kerb - 1 + y0) / 2, E.LAND0 - 0.5), accent, M.CeramicTiles)
 	Kit.wall(folder, true, spot.X - HW - 1, spot.X + HW + 1, spot.Y + (E.LOBBY1 + 0.5) * sz, y0, geo.ceilingTop, {}, accent, nil)
@@ -771,15 +790,22 @@ function Kit.entrance(folder, e, station, geo, rng)
 		prompt.ActionText = i == 1 and "Go down to the trains" or "Go up to the street"
 		prompt.ObjectText = "Elevator"
 		prompt.HoldDuration = 0.3
-		prompt.MaxActivationDistance = 10
+		prompt.MaxActivationDistance = 7
 		prompt.RequiresLineOfSight = false
 		prompt.Parent = cab.panel
+		-- Only from inside the cab, and always into the middle of the other one:
+		-- keeping the offset from outside the cab landed people under the
+		-- walkway, in a sealed space with no floor (fixed 2026-12-15).
+		local halfX, halfZ = cabW / 2 - 0.3, (E.CAB_Z1 - E.CAB_Z0) / 2 - 0.3
 		prompt.Triggered:Connect(function(player)
 			local character = player.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart")
-			if root and (root.Position - cab.centre.Position).Magnitude < 14 then
-				local offset = cab.centre:ToObjectSpace(root.CFrame)
-				character:PivotTo(other.centre * offset)
+			if not root then
+				return
+			end
+			local p = cab.centre:PointToObjectSpace(root.Position)
+			if math.abs(p.X) <= halfX and math.abs(p.Z) <= halfZ and p.Y > -4 and p.Y < E.CAB_H then
+				character:PivotTo(CFrame.new(other.centre.Position) * root.CFrame.Rotation)
 			end
 		end)
 	end

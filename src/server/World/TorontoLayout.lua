@@ -85,7 +85,7 @@ T.EAST_WEST = {
 	{ "College St", -2247, "arterial", W, E },
 	{ "Gerrard St", -2080, "street", T.BATHURST_X, 1060 },
 	{ "Dundas St", -1911, "arterial", W, E },
-	{ "Shuter St", -1760, "street", 140, 1060 }, -- starts at Yonge, east only
+	{ "Shuter St", -1760, "street", 100, 1060 }, -- starts at Yonge (its centre line, like the other T junctions), east only
 	{ "Queen St", -1616, "arterial", W, E },
 	{ "Richmond St", -1508, "street", T.BATHURST_X, 1060 },
 	{ "Adelaide St", -1400, "street", T.BATHURST_X, 1060 },
@@ -139,13 +139,9 @@ T.EATON = { minX = -270, maxX = 57, minZ = -1866, maxZ = -1661 } -- Yonge to Jam
 T.EATON_LINK = { station = "DUNDAS", u = 1412, v = 49.5 }
 T.SANKOFA = { minX = 142, maxX = 258, minZ = -1866, maxZ = -1787 } -- south-east corner of Yonge & Dundas
 -- The billboard buildings round Yonge & Dundas (with the Eaton Centre's corner).
-T.DUNDAS_NE = { minX = 144, maxX = 262, minZ = -2052, maxZ = -1957 } -- "10 Dundas East" screens
+-- "10 Dundas East" (the screens building on the north-east corner) and the TMU
+-- campus are set after the shift below, from World/Campus/Data.
 T.DUNDAS_NW = { minX = -88, maxX = 57, minZ = -2052, maxZ = -1957 } -- screens facing the square
--- Toronto Metropolitan University: the glass learning centre on Yonge, the Kerr
--- Hall quad east of Church, and a tower south of Gerrard.
-T.TMU_SLC = { minX = 144, maxX = 262, minZ = -2200, maxZ = -2108 }
-T.TMU_KERR = { minX = 330, maxX = 436, minZ = -2200, maxZ = -2108 }
-T.TMU_SOUTH = { minX = 330, maxX = 436, minZ = -2052, maxZ = -1957 }
 -- Market Square, the condo block on the north side of Front St East between
 -- Church and Jarvis, across from St Lawrence Market: the lot between Front,
 -- Wellington, Church and Jarvis (inside their road and sidewalk bands). Only a
@@ -217,9 +213,18 @@ end
 ---------------------------------------------------------------------------
 T.GROW = 1220
 T.GROW_CUT = -1700 -- between Queen St and the old Dundas St
+-- The TMU campus block. Real Dundas to Gerrard is 340 m; the distance scale left
+-- it 169 studs, too shallow for Gould St and the campus buildings either side
+-- (World/Campus, docs/TMU_CAMPUS.md). So Gerrard St and everything north of it
+-- moves north another CAMPUS_GROW studs; Dundas St and south stay put. Rects that
+-- straddle the cut stretch. Both cuts are in the original (pre-shift) frame.
+T.CAMPUS_GROW = 120
+T.CAMPUS_CUT = -2000 -- between Dundas St (-1911) and Gerrard St (-2080)
 
 function T.shiftZ(z)
-	if z < T.GROW_CUT then
+	if z < T.CAMPUS_CUT then
+		return z - T.GROW - T.CAMPUS_GROW
+	elseif z < T.GROW_CUT then
 		return z - T.GROW
 	end
 	return z
@@ -247,7 +252,7 @@ do
 	end
 	-- Rects north of the cut move whole; the Eaton Centre's north edge moves with
 	-- Dundas, so the block stretches. City Hall stays at Queen & Bay.
-	for _, key in ipairs({ "EATON", "SANKOFA", "DUNDAS_NE", "DUNDAS_NW", "TMU_SLC", "TMU_KERR", "TMU_SOUTH", "UOFT_SOUTH", "UOFT_NORTH", "MEL_LASTMAN", "MOUNT_PLEASANT_CEMETERY" }) do
+	for _, key in ipairs({ "EATON", "SANKOFA", "DUNDAS_NW", "UOFT_SOUTH", "UOFT_NORTH", "MEL_LASTMAN", "MOUNT_PLEASANT_CEMETERY" }) do
 		local r = T[key]
 		r.minZ, r.maxZ = sz(r.minZ), sz(r.maxZ)
 	end
@@ -267,6 +272,31 @@ do
 			end
 		end
 	end
+	-- The screens building west of Yonge keeps its depth on Dundas (the cut
+	-- would stretch it to Gerrard); the rest of that block fills with city.
+	T.DUNDAS_NW.minZ = T.DUNDAS_NW.maxZ - 95
+end
+
+---------------------------------------------------------------------------
+-- The TMU campus: Dundas to Gerrard, Yonge to Church (docs/TMU_CAMPUS.md).
+-- From OpenStreetMap by tools/geo/tmu_campus.py, in the shifted frame. Gould St
+-- crosses the block as a pedestrian street (paved, no cars) from Yonge's east
+-- sidewalk to Church's west sidewalk. CAMPUS_SOUTH and CAMPUS_NORTH are the lots
+-- either side of it; the hand-built buildings' footprints come with them.
+---------------------------------------------------------------------------
+do
+	local Data = require(script.Parent.Campus.Data)
+	local c = Data.campus
+	local function rect(b)
+		return { minX = b[1], minZ = b[2], maxX = b[3], maxZ = b[4] }
+	end
+	T.CAMPUS_SOUTH = { minX = c.x0, maxX = c.x1, minZ = c.south[2], maxZ = c.south[1] }
+	T.CAMPUS_NORTH = { minX = c.x0, maxX = c.x1, minZ = c.north[2], maxZ = c.north[1] }
+	T.GOULD = { minX = c.x0, maxX = c.x1, minZ = c.north[1], maxZ = c.south[2] }
+	T.TMU_SLC = rect(Data.signature.slc) -- Student Learning Centre, Yonge & Gould
+	T.TMU_KERR = rect(Data.signature.kerr) -- Kerr Hall, Gould to Gerrard, Victoria to Church
+	T.TMU_DCC = rect(Data.signature.dcc) -- the health sciences tower and residence, Church & Dundas
+	T.DUNDAS_NE = rect(Data.signature.tenor) -- "10 Dundas East", the screens on the north-east corner
 end
 
 return T

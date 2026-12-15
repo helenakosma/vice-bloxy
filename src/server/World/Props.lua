@@ -203,18 +203,34 @@ local function placeFurniture(folder, inRoad, rng, roads, opts)
 				if opts.skip and opts.skip(midWalk) then
 					r = 2 -- curated area: leave the clutter to the hand-placed kit
 				end
-				if tropical and r < 0.4 and onSidewalk(midWalk) then
-					palm(folder, midWalk, rng, 0.8)
-				elseif not tropical and not road.main and r < 0.35 and onSidewalk(midWalk) then
-					tree(folder, midWalk, rng)
-				elseif r < 0.45 and onSidewalk(kerbSide) then
-					hydrant(folder, kerbSide)
-				elseif r < 0.58 and onSidewalk(kerbSide) then
-					trashCan(folder, kerbSide)
-				elseif r < 0.64 and onSidewalk(kerbSide) then
-					newsBox(folder, kerbSide, towardRoad, rng)
-				elseif road.main and r < 0.665 and onSidewalk(midWalk) then
-					busStop(folder, midWalk, towardRoad)
+				-- Pick the item first, then check its spot: a spot that fails leaves
+				-- the gap empty. (Checking as part of the choice let every failed
+				-- hydrant, bin or news box fall through to a bus shelter: 592 of 718
+				-- shelters came from that, fixed 2026-12-15.)
+				if tropical and r < 0.4 then
+					if onSidewalk(midWalk) then
+						palm(folder, midWalk, rng, 0.8)
+					end
+				elseif not tropical and not road.main and r < 0.35 then
+					if onSidewalk(midWalk) then
+						tree(folder, midWalk, rng)
+					end
+				elseif r < 0.45 then
+					if onSidewalk(kerbSide) then
+						hydrant(folder, kerbSide)
+					end
+				elseif r < 0.58 then
+					if onSidewalk(kerbSide) then
+						trashCan(folder, kerbSide)
+					end
+				elseif r < 0.64 then
+					if onSidewalk(kerbSide) then
+						newsBox(folder, kerbSide, towardRoad, rng)
+					end
+				elseif road.main and r < 0.665 then
+					if onSidewalk(midWalk) then
+						busStop(folder, midWalk, towardRoad)
+					end
 				end
 				t = t + rng:NextNumber(14, 26)
 			end
@@ -225,13 +241,17 @@ local function placeFurniture(folder, inRoad, rng, roads, opts)
 		return
 	end
 
-	-- Steam stacks in the middle of a few avenues.
+	-- Steam stacks in the middle of a few avenues: a New York sight, so only
+	-- with opts.steam. The random draws happen either way, so everything placed
+	-- after this from the same stream stays where it was.
 	local stacks = 0
 	Roads.eachSegment(function(road, a, _, dir, normal, length)
 		if road.kind == "avenue" and stacks < 8 and rng:NextNumber() < 0.08 then
 			local p = a + dir * (length / 2) + normal * (road.width / 4)
 			if not Util.isJunction(p.X, p.Y) then
-				steamStack(inRoad, p)
+				if opts.steam then
+					steamStack(inRoad, p)
+				end
 				stacks = stacks + 1
 			end
 		end
@@ -255,6 +275,7 @@ local function placeFurniture(folder, inRoad, rng, roads, opts)
 end
 
 -- opts.tropical: palms instead of street trees, no steam stacks.
+-- opts.steam: New York steam stacks in a few avenues (off unless asked for).
 -- opts.signals: also place traffic signals at downtown's avenue crossings.
 -- opts.skip(point) -> true: no clutter there (streetlights still go in).
 function Props.placeStreetFurniture(folder, rng, roads, opts)

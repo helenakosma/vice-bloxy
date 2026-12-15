@@ -179,12 +179,11 @@ function TorontoStyles.bankTower(folder, cf, w, d, ctx)
 	end
 	-- Lit floors at night (a band every few floors) and a crown.
 	for f = 2, floors, 2 do
-		local band = Util.deco(folder, V3(w + 0.1, floorH * 0.5, d + 0.1), cf * CFrame.new(0, lobbyH + f * floorH - floorH * 0.5, 0), bank.body, bank.material)
-		band.Transparency = 1
-		Util.nightWindow(band, 0.5)
-		if band:HasTag("NightWindow") then
-			band.Transparency = 0
+		-- Only the bands that light up are made (an unlit one was an invisible part).
+		if math.random() < 0.5 then
+			local band = Util.deco(folder, V3(w + 0.1, floorH * 0.5, d + 0.1), cf * CFrame.new(0, lobbyH + f * floorH - floorH * 0.5, 0), bank.body, bank.material)
 			band.Reflectance = bank.reflect
+			Util.nightWindow(band, 1)
 		end
 	end
 	Util.deco(folder, V3(w * 0.7, 8, d * 0.7), cf * CFrame.new(0, h + 4, 0), bank.frame, M.Metal)

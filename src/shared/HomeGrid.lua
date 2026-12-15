@@ -10,13 +10,17 @@
 -- (r = 0 faces the door). An item covers cells[1] x cells[2] cells, swapped
 -- when it's turned sideways.
 --
--- Built-in fittings (bed, shower, kitchenette, desk, plant) and a clear path
--- from the door are blocked. "flat" items (rugs) can go under other things
--- but not on top of each other.
+-- Built-in fittings (bed, shower, kitchenette, desk, wardrobe) and a clear
+-- path from the door are blocked. "flat" items (rugs) can go under other
+-- things but not on top of each other.
+--
+-- Also here, pure and tested: decorating request checks (checkStyle,
+-- posters) and residence suite assignment (suiteFor).
 local HomeGrid = {}
 
--- Interiors, in studs from the floor's centre (Services/Housing builds them;
--- keep these rectangles in step with buildStudio there).
+-- Interiors, in studs from the floor's centre (Services/HomeRoom builds them;
+-- keep these rectangles in step with HomeRoom.build). Saved furniture is
+-- checked against these, so changing them can strand placed pieces.
 HomeGrid.Interiors = {
 	studio = {
 		cols = 14,
@@ -27,7 +31,7 @@ HomeGrid.Interiors = {
 			{ 8.6, -11, 14, -5.7 }, -- shower
 			{ 11.3, -1, 14, 11 }, -- kitchenette and fridge
 			{ -14, 2.2, -9.4, 7.8 }, -- desk and chair
-			{ -14, 8.3, -11.7, 11 }, -- plant
+			{ -14, 8.3, -11.7, 11 }, -- wardrobe (was a plant)
 			{ -3, 6, 3, 11 }, -- the way in from the door
 		},
 	},
@@ -134,6 +138,113 @@ function HomeGrid.check(room, catalog, placed, entry, skip)
 		end
 	end
 	return true
+end
+
+---------------------------------------------------------------------------
+-- Decorating (Services/Housing "housing.style")
+---------------------------------------------------------------------------
+-- choices = { wall, floor, bedding, lights, accent = { [id] = def },
+--             posters = { [id] = def }, slots = number of poster spots }
+-- (Catalog/Homes.StyleChoices; passed in so this stays pure).
+-- args: any of wall/floor/bedding/lights/accent (ids), and/or slot (1..slots)
+-- with poster (an id, or "" to take it down). Returns the changes, or nil and
+-- a reason for the player. Nothing from the client is trusted.
+HomeGrid.STYLE_FIELDS = { "wall", "floor", "bedding", "lights", "accent" }
+local STYLE_ERRORS = {
+	wall = "Unknown colour",
+	floor = "Unknown floor",
+	bedding = "Unknown bedding",
+	lights = "Unknown lighting",
+	accent = "Unknown trim colour",
+}
+local MAX_ID = 32
+
+local function known(map, v)
+	return type(v) == "string" and #v <= MAX_ID and type(map) == "table" and map[v] ~= nil
+end
+
+function HomeGrid.checkStyle(args, choices)
+	if type(args) ~= "table" then
+		return nil, "Bad request"
+	end
+	local out, any = {}, false
+	for _, field in ipairs(HomeGrid.STYLE_FIELDS) do
+		local v = args[field]
+		if v ~= nil then
+			if not known(choices[field], v) then
+				return nil, STYLE_ERRORS[field]
+			end
+			out[field] = v
+			any = true
+		end
+	end
+	if args.slot ~= nil or args.poster ~= nil then
+		if not isInt(args.slot, 1, choices.slots or 0) then
+			return nil, "That's not a poster spot"
+		end
+		if not (args.poster == "" or known(choices.posters, args.poster)) then
+			return nil, "Unknown poster"
+		end
+		out.slot, out.poster = args.slot, args.poster
+		any = true
+	end
+	if not any then
+		return nil, "Nothing to change"
+	end
+	return out
+end
+
+-- Saved posters, cleaned: exactly `slots` strings, each a known id or "".
+-- (Saved as a full list, never with holes, so it stores as a plain array.)
+function HomeGrid.posters(saved, byId, slots)
+	local out = {}
+	for i = 1, slots do
+		local v = type(saved) == "table" and saved[i] or nil
+		out[i] = (type(v) == "string" and byId[v] ~= nil) and v or ""
+	end
+	return out
+end
+
+---------------------------------------------------------------------------
+-- Residence suites
+---------------------------------------------------------------------------
+-- A stable number for a string (djb2, kept to 32 bits; exact in doubles).
+function HomeGrid.hash(s)
+	local h = 5381
+	for i = 1, #s do
+		h = (h * 33 + string.byte(s, i)) % 4294967296
+	end
+	return h
+end
+
+-- Sorts suite names in place: numbers by value (then as text), numbers
+-- before other names, the rest as text.
+function HomeGrid.sortSuites(list)
+	table.sort(list, function(a, b)
+		local na, nb = tonumber(a), tonumber(b)
+		na = (na and na == na) and na or nil
+		nb = (nb and nb == nb) and nb or nil
+		if na and nb then
+			if na ~= nb then
+				return na < nb
+			end
+			return a < b
+		end
+		if na or nb then
+			return na ~= nil
+		end
+		return a < b
+	end)
+	return list
+end
+
+-- A character's suite: hash of its key, modulo the suites (sorted). The same
+-- key and the same doors always give the same suite. nil if there are none.
+function HomeGrid.suiteFor(key, sorted)
+	if type(key) ~= "string" or type(sorted) ~= "table" or #sorted == 0 then
+		return nil
+	end
+	return sorted[HomeGrid.hash(key) % #sorted + 1]
 end
 
 -- How many of each item are placed.

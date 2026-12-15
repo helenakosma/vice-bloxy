@@ -100,7 +100,7 @@ local function intro(id, giver, title, blurb, steps)
 	}
 end
 
-local MOVE_IN_RES = { type = "check", check = "movedIn", location = "home.tmu_residence", text = "Drop your bags at your room: Church St Residence, just east of Yonge" }
+local MOVE_IN_RES = { type = "check", check = "movedIn", location = "home.tmu_residence", text = "Drop your bags at your room: the DCC Residence on Church St, just north of Dundas" }
 local MOVE_IN_STUDIO = { type = "check", check = "movedIn", location = "home.market_square", text = "Get to your studio on Front St East, across from St Lawrence Market, and go inside" }
 local APPLY = { type = "check", check = "appliedJob", text = "Apply for a job in the phone's Jobs app" }
 
