@@ -118,6 +118,16 @@ Locations.list = {
 		area = "Garden District",
 		source = { rect = "TMU_KERR", facing = { -1, 0 }, inset = -6 },
 	},
+	-- The downtown starter studio's door, on Front St East's north sidewalk
+	-- (Front is 64 wide with 10-stud sidewalks, so 4 studs out from the lot is
+	-- mid-sidewalk), facing St Lawrence Market.
+	["home.market_square"] = {
+		name = "Market Square Studios",
+		kind = "home",
+		area = "St Lawrence",
+		source = { rect = "MARKET_SQUARE", facing = { 0, 1 }, inset = -4 },
+	},
+	-- No longer a starter home (2026-12-15): kept so existing leases still work.
 	["home.finch_studio"] = {
 		name = "Finch Studios",
 		kind = "home",

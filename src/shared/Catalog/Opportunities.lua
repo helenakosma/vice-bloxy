@@ -101,7 +101,7 @@ local function intro(id, giver, title, blurb, steps)
 end
 
 local MOVE_IN_RES = { type = "check", check = "movedIn", location = "home.tmu_residence", text = "Drop your bags at your room: Church St Residence, just east of Yonge" }
-local MOVE_IN_FINCH = { type = "check", check = "movedIn", location = "home.finch_studio", text = "Get to your studio by Finch station (Line 1 north) and go inside" }
+local MOVE_IN_STUDIO = { type = "check", check = "movedIn", location = "home.market_square", text = "Get to your studio on Front St East, across from St Lawrence Market, and go inside" }
 local APPLY = { type = "check", check = "appliedJob", text = "Apply for a job in the phone's Jobs app" }
 
 intro("intro.student", { id = "sam", name = "Sam (residence don)" }, "First week at TMU",
@@ -112,24 +112,24 @@ intro("intro.student", { id = "sam", name = "Sam (residence don)" }, "First week
 	})
 intro("intro.graduate", { id = "alex", name = "Alex (career centre)" }, "Grad to the grind",
 	"Alex from your old career centre says the Eaton Centre is hiring. Get settled and send an application.", {
-		MOVE_IN_FINCH,
-		{ type = "visit", location = "eaton.threads", text = "Take Line 1 down to Dundas and see Metro Threads in the Eaton Centre" },
+		MOVE_IN_STUDIO,
+		{ type = "visit", location = "eaton.threads", text = "Head up Yonge to the Eaton Centre and see Metro Threads" },
 		APPLY,
 	})
 intro("intro.entrepreneur", { id = "dana", name = "Dana (small-business mentor)" }, "Read the market",
 	"Dana's advice: before you sell anything, watch what people buy. Walk the busiest spots downtown.", {
 		{ type = "route", locations = { "yonge.dundas", "eaton.foodhall", "eaton.eatery" }, text = "See where people spend: Yonge & Dundas, the food hall, the Urban Eatery" },
-		MOVE_IN_FINCH,
+		MOVE_IN_STUDIO,
 	})
 intro("intro.creative", { id = "maya", name = "Maya" }, "Sketch the city",
 	"Maya wants to see the city through your eyes. Walk from Yonge & Dundas down to the lake.", {
 		{ type = "route", locations = { "yonge.dundas", "union.station", "waterfront.queens_quay" }, text = "Walk south: Yonge & Dundas, Union Station, the waterfront" },
-		MOVE_IN_FINCH,
+		MOVE_IN_STUDIO,
 	})
 intro("intro.fresh", { id = "jordan", name = "Jordan" }, "A clean slate",
 	"Jordan moved here last year and knows the drill: a transit card, a place to sleep, a job.", {
 		{ type = "check", check = "transitCard", location = "station.dundas", text = "Buy a Transit Card at a station's ticket machine" },
-		MOVE_IN_FINCH,
+		MOVE_IN_STUDIO,
 		APPLY,
 	})
 

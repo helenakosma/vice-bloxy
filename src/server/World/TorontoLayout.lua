@@ -146,6 +146,12 @@ T.DUNDAS_NW = { minX = -88, maxX = 57, minZ = -2052, maxZ = -1957 } -- screens f
 T.TMU_SLC = { minX = 144, maxX = 262, minZ = -2200, maxZ = -2108 }
 T.TMU_KERR = { minX = 330, maxX = 436, minZ = -2200, maxZ = -2108 }
 T.TMU_SOUTH = { minX = 330, maxX = 436, minZ = -2052, maxZ = -1957 }
+-- Market Square, the condo block on the north side of Front St East between
+-- Church and Jarvis, across from St Lawrence Market: the lot between Front,
+-- Wellington, Church and Jarvis (inside their road and sidewalk bands). Only a
+-- place for the downtown starter studio's door (Catalog/Locations); nothing is
+-- built from it.
+T.MARKET_SQUARE = { minX = 327, maxX = 440, minZ = -1141, maxZ = -1082 }
 -- University of Toronto, between Bathurst and University Ave, College to Bloor:
 -- King's College Circle, University College and Convocation Hall to the south,
 -- Hart House and Robarts Library to the north.

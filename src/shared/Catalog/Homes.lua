@@ -28,6 +28,18 @@ Homes.list = {
 		style = { wall = "cream", floor = "carpet" },
 		about = "A furnished room in a student residence: bed, desk, kitchenette and your own shower.",
 	},
+	["home.market_square"] = {
+		name = "Studio apartment, Front St East",
+		kind = "starter",
+		area = "St Lawrence",
+		entrance = "home.market_square",
+		interior = "studio",
+		rent = 0,
+		style = { wall = "white", floor = "oak" },
+		about = "A small furnished studio across from St Lawrence Market: bed, desk, kitchenette and a shower.",
+	},
+	-- Given to new characters until 2026-12-15, when the starter studio moved
+	-- downtown so new players start near everyone else. Kept for existing leases.
 	["home.finch_studio"] = {
 		name = "Studio apartment, Yonge & Finch",
 		kind = "starter",
