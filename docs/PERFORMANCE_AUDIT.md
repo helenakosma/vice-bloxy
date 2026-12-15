@@ -128,6 +128,9 @@ transit vehicles is written up for Codex in the shared session notes.
    and transparency (vault panes, balustrades, shop windows) and part count
    per view.
 4. **The Toronto build is still over its 90,000 budget** (about 101,000–105,000).
+   Measured 2026-12-15: 104,481 with no real buildings, 106,953 with the
+   Financial District and St Lawrence (about 2,470 more). Highways are over
+   theirs too (8,526 of 6,000). See [Toronto blocks](TORONTO_BLOCKS.md).
 5. **Multiplayer:** nothing measured with more than one player. Next, a
    Studio "Server & Clients" test with 2–4 clients.
 6. **Mobile and console:** not measured. Use Studio's device emulator for a

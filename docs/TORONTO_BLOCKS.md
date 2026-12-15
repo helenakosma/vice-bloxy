@@ -1,18 +1,24 @@
 # Real buildings in downtown blocks
 
-Pilot area: the **Financial District**, Front St to Queen St, University Ave to
-Yonge St (10 blocks). This replaces the random buildings there with the real
-ones from OpenStreetMap, fitted to the in-game blocks.
+The random buildings in these areas are replaced by the real ones from
+OpenStreetMap, fitted to the in-game blocks:
 
-**Status: implemented, not yet tested in Studio.** See
+| Area | Blocks | Data | Preview |
+|---|---|---|---|
+| **Financial District** (pilot): Front–Queen, University–Yonge | 10 | [`FinancialDistrict.lua`](../src/server/World/RealBlocks/Data/FinancialDistrict.lua) | [overhead and skyline](geo/blocks-financialdistrict.svg) |
+| **St Lawrence**: Front–Queen, Yonge–Jarvis | 10 | [`StLawrence.lua`](../src/server/World/RealBlocks/Data/StLawrence.lua) | [overhead and skyline](geo/blocks-stlawrence.svg) |
+
+**Status: implemented, not yet tested in Studio** (neither area). See
 [Development status](DEVELOPMENT_STATUS.md).
 
 | Piece | Where |
 |---|---|
-| Offline tool: fetch OSM, fit buildings to blocks, write data and a preview | [`tools/geo/toronto_blocks.py`](../tools/geo/toronto_blocks.py) |
-| Generated data (do not edit by hand) | [`World/RealBlocks/Data/FinancialDistrict.lua`](../src/server/World/RealBlocks/Data/FinancialDistrict.lua) |
-| Builder (parts, treatments, plazas) | [`World/RealBlocks/init.lua`](../src/server/World/RealBlocks/init.lua), called from `Districts/Toronto.build` before the random frontage buildings |
-| Preview: overhead and skyline | [`docs/geo/blocks-financialdistrict.svg`](geo/blocks-financialdistrict.svg) |
+| Offline tool: fetch OSM, fit buildings to blocks, write data and a preview | [`tools/geo/toronto_blocks.py`](../tools/geo/toronto_blocks.py) (`AREAS`) |
+| Generated data (do not edit by hand) | `World/RealBlocks/Data/<Area>.lua` |
+| Builder (parts, treatments, plazas, lawns) | [`World/RealBlocks/init.lua`](../src/server/World/RealBlocks/init.lua), called from `Districts/Toronto.build` before the random frontage buildings |
+
+Rerun: `python3 -I tools/geo/toronto_blocks.py --fetch CACHE [AREA]` once, then
+`python3 -I tools/geo/toronto_blocks.py CACHE [AREA]` (no area: all of them).
 
 ## Why buildings can't be copied at true size
 
@@ -25,6 +31,8 @@ left over are thin strips:
 |---|---|---|---|
 | University–Bay | 113 × 41–62 | 343 × 67–133 | 0.33 / 0.32–0.64 |
 | Bay–Yonge | 345 × 41–62 | 178 × 67–133 | 1.94 / 0.32–0.64 |
+| Yonge–Church | 139 × 41–62 | 274 × 67–133 | 0.51 / 0.33–1.37 |
+| Church–Jarvis | 113 × 41–62 | 188 × 58–133 | 0.60 / 0.33–1.02 |
 
 Bay–Yonge is twice as wide as real because the Eaton Centre (1 stud per plan
 foot) sets the distance between Bay and Yonge. University–Bay is a third of
@@ -37,13 +45,26 @@ be deeper than its block, so every tower is slimmer than the real one.
    and south along Yonge (v).
 2. Each real block, lot line to lot line, maps linearly onto the in-game block.
    So every building keeps its block, its frontage and its order along the
-   street.
+   street. Where the real grid isn't square (**columns mode**, St Lawrence), each
+   east–west street's centre line is fitted per block column, so a slanting
+   real street maps onto the straight in-game one. An in-game street with no
+   real counterpart in a column becomes a **virtual line** placed between its
+   neighbours as in game. Real buildings across it are split between the two
+   blocks. A real block may not get shallower than 12 m (`MIN_DEPTH`), so a
+   wedge's point still fits its buildings.
 3. Towers (40 m and up, or with raised parts) may be at most 2.4 times more
    stretched one way than the other (`ASPECT`). In the stretched Bay–Yonge
    blocks they are narrowed about their centre. That leaves plaza around them.
 4. OSM 3D parts give the setbacks and podiums. Where only the tower was
    modelled, the rest of the outline becomes a podium as high as the lowest
-   ground part (8–40 m).
+   ground part (8–40 m). Pointed roofs (`roof:shape` pyramidal, spire or cone,
+   with `roof:height`) become a body up to the eaves plus a **spire** box that
+   the builder tapers.
+   A building made of many small parts (a church) would lose most of them
+   below the 3-stud minimum. So when small parts cover over 30 % of its
+   outline, the whole outline becomes its body at the parts' mean height. Only
+   the pieces standing above that (tower, belfry, spire, pinnacles) are added,
+   each at least 3.5 studs wide.
 5. Low-rise buildings are sampled onto a 3-stud grid per block and merged into
    boxes of equal storeys and material. A 6 m shopfront would otherwise be a
    2-stud sliver.
@@ -62,7 +83,9 @@ be deeper than its block, so every tower is slimmer than the real one.
 | `steel` | Stainless steel with dark window bands | Commerce Court West |
 | `deco` | Limestone with setbacks and cornices | Commerce Court North |
 | `granite` | Red granite | Scotia Plaza |
-| `chateau` | Stone with stepped copper roofs | Royal York hotel |
+| `chateau` | Stone with stepped copper roofs | Royal York hotel, St Lawrence Hall |
+| `victorian` | Red brick, cornice, copper roof | Gooderham (flatiron) Building, Confederation Life Building |
+| `gothic` | Buff brick, few tall windows, copper roof and green spire | St James Cathedral, Metropolitan United; any OSM church |
 | `glass`, `stone`, `concrete`, `brick` | Generic, by OSM material or age | Everything else |
 
 ## At runtime
@@ -73,11 +96,25 @@ be deeper than its block, so every tower is slimmer than the real one.
 - Lots taken earlier win. These are the subway entrances placed by World/Transit
   during layout. A real building over one is cut back to its larger free side
   (if at least 35 % is left), otherwise dropped. Its raised parts go with it.
+  A building claims only the grid cells whose centres lie inside its boxes (the
+  same test used to clear them). Claiming every cell a box edge touched cut or
+  dropped neighbours and took the sidewalk's outer row (fixed 2026-12-15).
+- A raised box with nothing under it (its supporting pieces were too small to
+  keep) is extended down to the highest box below it, or to the ground
+  (`settle` in the tool). This fixed the Royal York's floating top and the TD
+  Canada Trust Tower's crown.
 - Open cells inside a block become paved plaza at sidewalk height (PARK). The
   random frontage and filler buildings skip the whole area.
+- Real parks and gardens (OSM `leisure` park or garden) inside a block become
+  lawns with a few trees: about one per 260 square studs, at most 6 per lawn,
+  seeded by position. In St Lawrence those are St James Park, Berczy Park and
+  the Toronto Sculpture Garden. The Financial District has none switched on
+  (`parks` in `AREAS`).
 - Every building is its own Model (streaming low detail far away). Shopfronts
-  (fictional names, `Stores.facade`) go on low masonry buildings facing Yonge,
-  King, Queen and Bay. Lit lobbies go everywhere else.
+  (fictional names, `Stores.facade`) go on low masonry buildings facing the
+  area's retail streets: Yonge, King, Queen and Bay in the Financial District,
+  and Yonge, King, Queen, Front and Church in St Lawrence. Lit lobbies go
+  everywhere else.
 - The builder draws from its own random stream (seed 1986 + 101). The random
   buildings elsewhere still change, though: the frontage pass now skips these
   lots, so the district's stream reaches later roads in a different state.
@@ -87,12 +124,30 @@ Output line: `[RealBlocks] N real buildings, P parts`.
 
 ## Numbers
 
-From the generated data: 142 buildings (66 towers, 76 merged low-rise boxes)
-and 285 boxes. An offline count of the builder's parts estimates about 2,600
-parts plus plazas. **Not measured.** Compare against the random buildings
-it replaces: run "Measuring" in [World geography](WORLD_GEOGRAPHY.md) with the
-area on and off. To switch it off, empty `AREAS` in `RealBlocks/init.lua`.
-Record the results in the [Performance audit](PERFORMANCE_AUDIT.md).
+From the generated data:
+
+| Area | Buildings | Towers / low-rise boxes | Boxes | Lawns |
+|---|---|---|---|---|
+| Financial District | 142 | 66 / 76 | 305 | 0 |
+| St Lawrence | 171 | 44 / 127 | 368 | 16 |
+
+Measured in a Studio playtest on 2026-12-15, both areas together (server
+output, one run each):
+
+| | Real blocks off (`AREAS` empty) | Both areas on |
+|---|---:|---:|
+| `[RealBlocks]` | 0 buildings, 0 parts | 309 of 313 buildings, 5,508 parts |
+| Random buildings / downtown fillers | 3,019 / 1,398 | 2,869 / 1,411 |
+| Toronto district parts | 104,481 | 106,953 |
+| Toronto build time | 4.5 s | 4.5 s |
+| Whole world | 152,032 | 154,504 |
+
+So the two areas cost about **2,470 parts** more than the random buildings they
+replace, with no change in build time. The Toronto district was already over
+its 90,000 budget without them. Client frame rate is not measured yet.
+
+Before the claim fix the same run built 283 buildings (5,121 parts). The 4
+still missing are the genuine overlaps listed under "Data checks".
 
 ## Studio checks still to do
 
@@ -100,22 +155,53 @@ Record the results in the [Performance audit](PERFORMANCE_AUDIT.md).
 2. From Union, King & Bay and Queen & Bay: the skyline order matches the
    preview (white tower tallest, red granite next, the TD towers in black).
 3. King and Queen stations' entrances are reachable, with no building over
-   them.
+   them. **Checked 2026-12-15:** King's entrance (Adelaide side, west of Yonge)
+   and Queen's two pass the path check, and King's stairs house is clear.
 4. Walk Yonge between Front and Queen: shopfronts face the street, with no
    gaps or overlapping boxes.
 5. Plazas meet the sidewalks without a step. Nothing stands in a road.
 6. Client frame rate looking at the skyline from the waterfront, before and
    after.
 
+St Lawrence in Studio:
+
+1. Output: `[RealBlocks] ...` with no `StLawrence skipped` warning.
+2. From Front & Church: the Gooderham flatiron (red brick, copper roof) at the
+   east end of the Wellington–Front block, Berczy Park lawn west of it.
+3. King & Church: the cathedral's tower and green spire at King St, St James
+   Park lawn east of it, the Sculpture Garden lawn across King.
+4. The tallest tower is at Yonge & Wellington (88 Scott, 237 studs), under the
+   Financial District's tallest.
+5. Queen and King station entrances on Yonge's east side are still reachable.
+6. Lawns meet the sidewalks without a step. Trees don't stand in a building.
+
+## Data checks
+
+A validator (written during the 2026-12-15 test, kept outside the repo) checks
+both data files: boxes inside their block, clear of roads and sidewalks,
+raised boxes and spires supported, no degenerate boxes, heights under 330, and
+street entries matching `TorontoLayout`. All pass. Left over:
+
+- Ground boxes of different buildings that overlap: 21 pairs in the Financial
+  District, 4 in St Lawrence, nearly all slivers about 1 stud wide. Two are
+  real: an unnamed 204-stud tower (OSM way 219070851) shares the Sheraton
+  podium's footprint, and way 142432172 overlaps Toronto-Adelaide by about 104
+  square studs. At runtime the later one is trimmed or dropped.
+- Lawns under buildings (St Lawrence Hall, the cathedral, Gooderham) are
+  harmless: lawns only go on free cells.
+
 ## Adding the next area
 
-Add an `AREA` entry in the tool: bounding box, the in-game streets with their
-kinds, and real half right-of-way widths. Add signature names. Run it, check
-the SVG, add the data module to `AREAS` in `RealBlocks/init.lua`, then measure.
-Suggested order: St Lawrence (Yonge–Jarvis, Front–Queen), then Queen–Dundas
-(coordinate with the Eaton Centre work).
+Add an entry to `AREAS` in the tool: a cache key, bounding box, a regex for the
+OSM street names, the in-game streets with their kinds, real half
+right-of-way widths, and optionally `columns`, `parks` and `retail`. Add
+signature names. Fetch, run it and check the SVG. Then add the data module to
+`AREAS` in `RealBlocks/init.lua` and measure. Suggested next: Queen–Dundas east
+of Yonge (Church–Jarvis, coordinate with the Eaton Centre work), or Front St to
+the Esplanade (the St Lawrence Market South, Meridian Hall, the Hockey Hall of
+Fame). The latter needs the waterfront layout south of Front settled first.
 
-## Decisions this pilot raises
+## Decisions this raises
 
 - **Block depth.** Towers are slim because downtown roads are wide. Narrower
   downtown streets (closer to real: King and Queen are two lanes with
@@ -125,6 +211,13 @@ Suggested order: St Lawrence (Yonge–Jarvis, Front–Queen), then Queen–Dunda
   Bay St. In game it's centred about 100 studs further west, and York St
   doesn't exist. Adding York St and moving Union moves a landmark, so it needs
   approval.
+- **Wellington St east of Church.** In reality Wellington ends at Church, where
+  it meets Front St (the flatiron's point). In game it runs straight on to
+  x = 1060, cutting the real King–Front block between Church and Jarvis in two
+  (St Lawrence Hall's block). Ending the in-game Wellington at Church would be
+  truer, but it changes the road layout, so it needs approval.
+- **Front St East's angle.** Real Front St slants about 90 m south between Yonge
+  and Jarvis; in game it's straight. Columns mode absorbs this, so nothing moves.
 - **Random towers elsewhere** can still reach about 640 studs (glass style ×
   height factor 2.4 at King). That's taller than these real towers and than
   the CN Tower's pod. Capping the random heights to the same curve would

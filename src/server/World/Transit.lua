@@ -199,8 +199,39 @@ local function claimApron(c, sz)
 	end
 end
 
+-- The lobby behind an entrance's stairs house (dz 10.5..41.5) is underground, so
+-- it may run on under a sidewalk or road when the block is too shallow for the
+-- whole 68-stud lot (downtown blocks are 41-62 deep). Only reserved land (Eaton
+-- Centre, highway decks) and other entrances' lots are refused. Returns true if
+-- that part is clear.
+local HOUSE_D = 36.5 -- dz -26..10.5: canopy, landing and the stairs house
+local underClaims = {} -- full 68-stud rectangles of entrances placed so far
+local function lotRect(c, sz)
+	local a, b = c.Y - 26 * sz, c.Y + 42 * sz
+	return { c.X - 23, c.X + 23, math.min(a, b), math.max(a, b) }
+end
+local function lobbyClear(c, sz)
+	local r = lotRect(c, sz)
+	for _, o in ipairs(underClaims) do
+		if r[1] < o[2] and r[2] > o[1] and r[3] < o[4] and r[4] > o[3] then
+			return false
+		end
+	end
+	for dx = -22, 22, 4 do
+		for d = 12, 40, 4 do
+			if Util.get(c.X + dx, c.Y + sz * d) == Util.RESERVED then
+				return false
+			end
+		end
+	end
+	return true
+end
+
 -- Up to two entrances per station (one each side of the line where possible),
--- close to the ticket hall at the station's north end. A passage either comes in
+-- close to the ticket hall at the station's north end. A side with no lot deep
+-- enough for the whole entrance takes one whose stairs house fits, with the
+-- lobby running on underground (lobbyClear); only then, so stations with room
+-- keep their spots. A passage either comes in
 -- through the hall's side wall (before the fare line) or, for an entrance further
 -- north, along the line into the hall's north wall.
 local function findEntrances(station)
@@ -221,27 +252,42 @@ local function findEntrances(station)
 		end
 		return nil, 0
 	end
-	for x = target.X - 360, target.X + 360, 4 do
-		if math.abs(x - LINE_X) >= HALL_HALF + 28 then
-			for z = target.Y - 300, target.Y + 320, 4 do
-				for _, sz in ipairs({ 1, -1 }) do
-					local route, penalty = routeFor(x, z + LOBBY_MID * sz)
-					if route then
-						local c = Vector2.new(x, z)
-						local side = x < LINE_X and -1 or 1
-						local dist = (c - target).Magnitude + penalty
-						local current = best[side]
-						if not current or dist < current.dist then
-							local reach = frontsSidewalk(c, sz)
-							local centre = c + Vector2.new(0, ENTRANCE_MID * sz)
-							if reach and Util.rectFree(centre, fwd, right, ENTRANCE_W, ENTRANCE_D) then
-								best[side] = { c = c, sz = sz, dist = dist, reach = reach, route = route }
+	local function search(shallow)
+		for x = target.X - 360, target.X + 360, 4 do
+			if math.abs(x - LINE_X) >= HALL_HALF + 28 then
+				local side = x < LINE_X and -1 or 1
+				if not (shallow and best[side]) then
+					for z = target.Y - 300, target.Y + 320, 4 do
+						for _, sz in ipairs({ 1, -1 }) do
+							local route, penalty = routeFor(x, z + LOBBY_MID * sz)
+							if route then
+								local c = Vector2.new(x, z)
+								local dist = (c - target).Magnitude + penalty
+								local current = best[side]
+								if not current or (current.shallow == shallow and dist < current.dist) then
+									local reach = frontsSidewalk(c, sz)
+									local ok
+									if not reach then
+										ok = false
+									elseif shallow then
+										ok = Util.rectFree(c + Vector2.new(0, -7.75 * sz), fwd, right, ENTRANCE_W, HOUSE_D) and lobbyClear(c, sz)
+									else
+										ok = Util.rectFree(c + Vector2.new(0, ENTRANCE_MID * sz), fwd, right, ENTRANCE_W, ENTRANCE_D) and lobbyClear(c, sz)
+									end
+									if ok then
+										best[side] = { c = c, sz = sz, dist = dist, reach = reach, route = route, shallow = shallow }
+									end
+								end
 							end
 						end
 					end
 				end
 			end
 		end
+	end
+	search(false)
+	if not (best[-1] and best[1]) then
+		search(true)
 	end
 	local found = {}
 	local northTaken = false -- only one passage can come in along the line from the north
@@ -251,11 +297,32 @@ local function findEntrances(station)
 		local enough = station.tier == "minor" and #found >= 1
 		if b and b.dist < 480 and not (north and northTaken) and not enough then
 			local centre = b.c + Vector2.new(0, ENTRANCE_MID * b.sz)
+			local house = b.c + Vector2.new(0, -7.75 * b.sz)
 			-- The other side's pick may overlap this one: check again before claiming.
-			if Util.rectFree(centre, fwd, right, ENTRANCE_W, ENTRANCE_D) then
+			local free
+			if b.shallow then
+				free = Util.rectFree(house, fwd, right, ENTRANCE_W, HOUSE_D) and lobbyClear(b.c, b.sz)
+			else
+				free = Util.rectFree(centre, fwd, right, ENTRANCE_W, ENTRANCE_D) and lobbyClear(b.c, b.sz)
+			end
+			if free then
 				northTaken = northTaken or north
-				Util.rectMark(centre, fwd, right, ENTRANCE_W, ENTRANCE_D, Util.BUILT)
+				if b.shallow then
+					-- The stairs house's lot; over the lobby, only open ground is
+					-- kept clear (sidewalks and roads stay as they are).
+					Util.rectMark(house, fwd, right, ENTRANCE_W, HOUSE_D, Util.BUILT)
+					for dx = -22, 22, 2 do
+						for d = 11, 41, 2 do
+							if Util.get(b.c.X + dx, b.c.Y + b.sz * d) == Util.FREE then
+								Util.set(b.c.X + dx, b.c.Y + b.sz * d, Util.BUILT)
+							end
+						end
+					end
+				else
+					Util.rectMark(centre, fwd, right, ENTRANCE_W, ENTRANCE_D, Util.BUILT)
+				end
 				claimApron(b.c, b.sz)
+				table.insert(underClaims, lotRect(b.c, b.sz))
 				table.insert(found, b)
 			end
 		end
@@ -393,7 +460,7 @@ function Transit.layout(shared)
 					hole(V3(spineX - 11, CONCOURSE - 1, math.min(passZ, hallZ) - 11), V3(spineX + 11, PASSAGE_TOP + 1, math.max(passZ, hallZ) + 11))
 				end
 				table.insert(list, { spot = spot, sz = sz, reach = e.reach, passZ = passZ, toward = toward, inside = inside, route = route, xa = xa, xb = xb, sd = sd, spineX = spineX, hallZ = hallZ })
-				print(string.format("[Transit] %s station entrance at x=%.0f, z=%.0f (%s)", station.name, spot.X, spot.Y, route))
+				print(string.format("[Transit] %s station entrance at x=%.0f, z=%.0f (%s%s)", station.name, spot.X, spot.Y, route, e.shallow and ", lobby under the street" or ""))
 			end
 			if #list == 0 then
 				warn("[Transit] no space for a street entrance at " .. station.name)

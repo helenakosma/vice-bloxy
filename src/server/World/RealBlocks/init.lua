@@ -16,7 +16,9 @@
 --   * Lots already taken before this runs (subway entrances from World/Transit)
 --     win: a box over one is cut back to the larger free side, or dropped.
 --   * Whatever stays open inside a block becomes paved plaza (PARK), not random
---     filler: the real Financial District has its plazas and courtyards.
+--     filler: the real Financial District has its plazas and courtyards. Open
+--     cells inside an area's real parks become lawns with a few trees.
+--   * Boxes marked "^" are pointed roofs (spires), drawn tapering.
 --   * Every building is its own Model (streaming swaps in low detail far away).
 --   * Nothing in game shows a real building's name; `ref` is for reference only.
 local World = script.Parent
@@ -25,6 +27,7 @@ local Roads = require(World.Roads)
 local Stores = require(World.Stores)
 local TorontoLayout = require(World.TorontoLayout)
 local Buildings = require(World.Buildings)
+local Props = require(World.Props)
 
 local RealBlocks = {}
 
@@ -34,10 +37,13 @@ local C = Color3.fromRGB
 
 local AREAS = {
 	require(script.Data.FinancialDistrict),
+	require(script.Data.StLawrence),
 }
 
 local GROUND_H = 13 -- ground-floor height (shopfronts, lobbies), as Buildings' walk-ups
+-- Streets where low masonry buildings get shopfronts (an area's data may list its own).
 local RETAIL = { ["Yonge St"] = true, ["King St"] = true, ["Queen St"] = true, ["Bay St"] = true }
+local COPPER = C(92, 140, 118)
 
 ---------------------------------------------------------------------------
 -- Treatments. body: the box itself; bands: one per storey (or per few storeys on
@@ -88,7 +94,17 @@ local STYLES = {
 		body = { C(122, 64, 48), C(140, 78, 58), C(105, 58, 44), C(150, 95, 70) }, material = M.Brick,
 		band = C(40, 44, 50), bandMaterial = M.Glass, ratio = 0.45, cap = 10, windows = true, cornice = true, texture = "brick_red",
 	},
+	victorian = { -- 1890s red brick with a copper roof (the flatiron)
+		body = { C(146, 66, 48) }, material = M.Brick,
+		band = C(40, 44, 50), bandMaterial = M.Glass, ratio = 0.5, cap = 8, windows = true, cornice = true, roof = "copper", texture = "brick_red",
+	},
+	gothic = { -- buff brick church, few tall windows, green copper roof and spire
+		body = { C(206, 188, 146) }, material = M.Brick,
+		band = C(52, 58, 70), bandMaterial = M.Glass, ratio = 0.3, cap = 3, windows = true, roof = "copper", spire = COPPER,
+	},
 }
+STYLES.chateau.spire = COPPER
+STYLES.victorian.spire = COPPER
 
 -- A stable number from a building id, so colours don't change between servers.
 local function hash(s)
@@ -188,9 +204,12 @@ local function clear(b)
 	return { best[1], best[2], best[3], best[4], b[5], b[6], b[7] }
 end
 
+-- Marks the cells whose centres lie inside the box: the same test clear() uses,
+-- so a box doesn't spill into its neighbour's cells or onto the sidewalk.
 local function mark(b, value)
-	local c = Vector2.new((b[1] + b[3]) / 2, (b[2] + b[4]) / 2)
-	Util.rectMark(c, Vector2.new(0, -1), Vector2.new(1, 0), b[3] - b[1], b[4] - b[2], value)
+	eachCell(b[1], b[3], b[2], b[4], function(x, z)
+		Util.set(x, z, value)
+	end)
 end
 
 ---------------------------------------------------------------------------
@@ -278,7 +297,7 @@ local function roofOf(model, b, st, rng)
 		Util.deco(model, V3(w * 0.5, 6, d * 0.5), CFrame.new(cx, top + 3, cz), C(120, 120, 118), M.Metal)
 	elseif st.roof == "copper" and w > 8 and d > 8 then
 		-- Steep copper roof (a stepped hip) and a small lantern.
-		local copper = C(92, 140, 118)
+		local copper = COPPER
 		Util.deco(model, V3(w - 1, 5, d - 1), CFrame.new(cx, top + 2.5, cz), copper, M.CorrodedMetal)
 		Util.deco(model, V3(w * 0.6, 5, d * 0.6), CFrame.new(cx, top + 7.5, cz), copper, M.CorrodedMetal)
 		Util.deco(model, V3(math.min(6, w * 0.3), 7, math.min(6, d * 0.3)), CFrame.new(cx, top + 13.5, cz), copper, M.CorrodedMetal)
@@ -287,13 +306,13 @@ end
 
 -- Street level: shopfronts on the retail streets for low masonry buildings,
 -- otherwise a lit lobby across the face.
-local function streetLevel(model, b, st, building, block, rng)
+local function streetLevel(model, b, st, building, block, retail, rng)
 	for letter in string.gmatch(b[7] or "", "%a") do
 		local out, centre, length = face(b, letter)
 		local street = block[string.lower(letter)]
 		if length >= 12 then
-			local low = building.levels <= 8 and (st == STYLES.brick or st == STYLES.stone or st == STYLES.concrete)
-			if low and RETAIL[street] then
+			local low = building.levels <= 8 and (st == STYLES.brick or st == STYLES.stone or st == STYLES.concrete or st == STYLES.victorian)
+			if low and retail[street] then
 				local along = Vector2.new(-out.Y, out.X)
 				local n = math.clamp(math.floor(length / 26), 1, 3)
 				local seg = length / n
@@ -318,14 +337,34 @@ local function streetLevel(model, b, st, building, block, rng)
 	end
 end
 
-local function build(model, building, block, rng)
+-- A pointed roof ("^" box): three shrinking stages and a needle.
+local function spire(model, b, colour)
+	local w, d, h = b[3] - b[1], b[4] - b[2], b[6] - b[5]
+	local cx, cz = (b[1] + b[3]) / 2, (b[2] + b[4]) / 2
+	local y = b[5]
+	for _, stage in ipairs({ { 1, 0.3 }, { 0.62, 0.32 }, { 0.32, 0.28 } }) do
+		local sh = h * stage[2]
+		Util.deco(model, V3(w * stage[1], sh, d * stage[1]), CFrame.new(cx, y + sh / 2, cz), colour, M.CorrodedMetal)
+		y += sh
+	end
+	local n = math.max(0.4, math.min(w, d) * 0.08)
+	Util.deco(model, V3(n, h * 0.1, n), CFrame.new(cx, y + h * 0.05, cz), colour, M.Metal)
+end
+
+local function build(model, building, block, retail, rng)
 	local st = STYLES[building.style] or STYLES.concrete
 	local body = st.body[hash(building.id) % #st.body + 1]
 	local top = 0
 	for _, b in ipairs(building.boxes) do
-		top = math.max(top, b[6])
+		if b[7] ~= "^" then
+			top = math.max(top, b[6])
+		end
 	end
 	for _, b in ipairs(building.boxes) do
+		if b[7] == "^" then
+			spire(model, b, st.spire or Util.shade(body, 0.85))
+			continue
+		end
 		local w, d, h = b[3] - b[1], b[4] - b[2], b[6] - b[5]
 		local cx, cz = (b[1] + b[3]) / 2, (b[2] + b[4]) / 2
 		local core = Util.solid(model, V3(w, h, d), CFrame.new(cx, b[5] + h / 2, cz), body, st.material)
@@ -344,7 +383,7 @@ local function build(model, building, block, rng)
 		end
 		roofOf(model, b, st, rng)
 		if b[5] < 1 then
-			streetLevel(model, b, st, building, block, rng)
+			streetLevel(model, b, st, building, block, retail, rng)
 			table.insert(Buildings.footprints, { cx, cz, w, d, 0 })
 		end
 	end
@@ -353,16 +392,9 @@ end
 ---------------------------------------------------------------------------
 -- Plazas: the cells of a block still open once the buildings are placed.
 ---------------------------------------------------------------------------
-local function pave(folder, block)
-	local rows = {}
-	eachCell(block.minX, block.maxX, block.minZ, block.maxZ, function(x, z)
-		if Util.get(x, z) == Util.FREE then
-			Util.set(x, z, Util.PARK)
-			rows[z] = rows[z] or {}
-			table.insert(rows[z], x)
-		end
-	end)
-	-- Runs along each row, then stack equal runs of consecutive rows.
+-- Rows of cell centres (z -> { x, ... }) -> rectangles { x0, x1, z0, z1 }: runs
+-- along each row, stacked where consecutive rows have the same run.
+local function rectsOf(rows)
 	local zs = {}
 	for z in pairs(rows) do
 		table.insert(zs, z)
@@ -396,12 +428,53 @@ local function pave(folder, block)
 		end
 		open = nextOpen
 	end
-	local stone = C(176, 172, 164)
-	for _, r in ipairs(rects) do
-		local x0, x1 = math.max(r[1], block.minX), math.min(r[2], block.maxX)
-		local z0, z1 = math.max(r[3], block.minZ), math.min(r[4], block.maxZ)
-		if x1 - x0 > 0.5 and z1 - z0 > 0.5 then
-			Util.solid(folder, V3(x1 - x0, Util.WALK_TOP, z1 - z0), CFrame.new((x0 + x1) / 2, Util.WALK_TOP / 2, (z0 + z1) / 2), stone, M.Pavement)
+	return rects
+end
+
+local function inParks(parks, x, z)
+	for _, p in ipairs(parks) do
+		if x >= p[1] and x <= p[3] and z >= p[2] and z <= p[4] then
+			return true
+		end
+	end
+	return false
+end
+
+-- Plazas and lawns: the cells of a block still open once the buildings are
+-- placed. Cells inside the area's park rectangles become grass with trees.
+local function pave(folder, block, parks)
+	local paved, green = {}, {}
+	eachCell(block.minX, block.maxX, block.minZ, block.maxZ, function(x, z)
+		if Util.get(x, z) == Util.FREE then
+			Util.set(x, z, Util.PARK)
+			local rows = inParks(parks, x, z) and green or paved
+			rows[z] = rows[z] or {}
+			table.insert(rows[z], x)
+		end
+	end)
+	local function slabs(rows, colour, material)
+		local out = {}
+		for _, r in ipairs(rectsOf(rows)) do
+			local x0, x1 = math.max(r[1], block.minX), math.min(r[2], block.maxX)
+			local z0, z1 = math.max(r[3], block.minZ), math.min(r[4], block.maxZ)
+			if x1 - x0 > 0.5 and z1 - z0 > 0.5 then
+				Util.solid(folder, V3(x1 - x0, Util.WALK_TOP, z1 - z0), CFrame.new((x0 + x1) / 2, Util.WALK_TOP / 2, (z0 + z1) / 2), colour, material)
+				table.insert(out, { x0, z0, x1, z1 })
+			end
+		end
+		return out
+	end
+	slabs(paved, C(176, 172, 164), M.Pavement)
+	-- Trees on the lawns: about one per 260 square studs, at most 6 a lawn,
+	-- from a stream seeded by the lawn's position (the same on every server).
+	for _, r in ipairs(slabs(green, C(98, 128, 70), M.Grass)) do
+		local w, d = r[3] - r[1], r[4] - r[2]
+		if w >= 10 and d >= 10 then
+			local trng = Random.new(math.floor(r[1] * 7 + r[2] * 13))
+			for _ = 1, math.min(6, math.floor(w * d / 260)) do
+				local p = Vector2.new(trng:NextNumber(r[1] + 4, r[3] - 4), trng:NextNumber(r[2] + 4, r[4] - 4))
+				Props.tree(folder, p, trng, trng:NextNumber(1, 1.3))
+			end
 		end
 	end
 end
@@ -465,14 +538,14 @@ function RealBlocks.build(folder, rng)
 				local building = plan.building
 				local model = Util.buildingModel(areaFolder, "Real")
 				model:SetAttribute("RealId", building.id)
-				build(model, { id = building.id, style = building.style, levels = building.levels, boxes = plan.boxes }, area.blocks[building.block], rng)
+				build(model, { id = building.id, style = building.style, levels = building.levels, boxes = plan.boxes }, area.blocks[building.block], area.retail or RETAIL, rng)
 				count += 1
 			end
 			local plaza = Instance.new("Folder")
 			plaza.Name = "Plazas"
 			plaza.Parent = areaFolder
 			for _, block in ipairs(area.blocks) do
-				pave(plaza, block)
+				pave(plaza, block, area.parks or {})
 			end
 		end
 	end
