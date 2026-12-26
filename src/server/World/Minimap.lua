@@ -32,7 +32,7 @@ function Minimap.publish(extraStations)
 			table.insert(data.land, { r(box.min.X), r(box.min.Z), r(box.max.X), r(box.max.Z) })
 		end
 	end
-	for _, b in ipairs({ T.MOUNT_PLEASANT_CEMETERY, T.MEL_LASTMAN, T.UOFT_SOUTH, T.UOFT_NORTH, Roads.PARK }) do
+	for _, b in ipairs({ T.MOUNT_PLEASANT_CEMETERY, T.MEL_LASTMAN, T.UOFT, Roads.PARK }) do
 		table.insert(data.parks, rect(b))
 	end
 
@@ -66,8 +66,8 @@ function Minimap.publish(extraStations)
 	place("EATON CENTRE", T.EATON, "mall")
 	place("SANKOFA SQ", T.SANKOFA, "square")
 	place("CITY HALL", T.CITY_HALL, "civic")
-	place("TMU", T.TMU_SLC, "school")
-	place("U OF T", T.UOFT_SOUTH, "school")
+	place("TMU", T.TMU_KERR, "school")
+	place("U OF T", T.UOFT, "school")
 	local function point(name, v, size, kind)
 		place(name, { minX = v.X - size, maxX = v.X + size, minZ = v.Y - size, maxZ = v.Y + size }, kind)
 	end

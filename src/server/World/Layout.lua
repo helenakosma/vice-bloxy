@@ -66,7 +66,7 @@ end
 ---------------------------------------------------------------------------
 local S = 0.35 -- street level
 Layout.STREET = S
-Layout.EXPRESSWAY_X = -900 -- west of Bathurst St (TorontoLayout.BATHURST_X)
+Layout.EXPRESSWAY_X = TorontoLayout.shiftX(-900) -- west of Bathurst St (TorontoLayout.BATHURST_X)
 Layout.EXPRESSWAY_WIDTH = 100
 Layout.HARBOR_WIDTH = 72
 Layout.RAMP_WIDTH = 38
@@ -208,7 +208,7 @@ Layout.SIGNS = {
 	Expressway = {
 		{ at = Vector2.new(EX, H401 + 700), text = "ALLEN RD  ·  DOWNTOWN" },
 		{ at = Vector2.new(EX, TorontoLayout.shiftZ(-3054)), text = LEGACY and "BLOOR ST  ·  1 KM" or "BLOOR ST  ·  FRONT ST" },
-		{ at = Vector2.new(EX, -1300), text = LEGACY and "DOWNTOWN  ·  HARBOR FWY" or "FRONT ST  ·  UNION" },
+		{ at = Vector2.new(EX, LEGACY and -1300 or TorontoLayout.trueZ(-1300)), text = LEGACY and "DOWNTOWN  ·  HARBOR FWY" or "FRONT ST  ·  UNION" },
 		{ at = Vector2.new(EX, -200), text = "DOWNTOWN  EXIT" },
 		{ at = Vector2.new(EX, 760), text = Layout.VICE_BEACH_ACTIVE and "INDUSTRIAL  ·  VICE BEACH" or "INDUSTRIAL  ·  PORT LANDS" },
 		Layout.VICE_BEACH_ACTIVE and { at = Vector2.new(-100, 1100), text = "VICE BEACH  ·  BRIDGE" } or nil,
@@ -220,7 +220,7 @@ Layout.SIGNS = {
 	},
 	Highway401 = {
 		{ at = Vector2.new(-200, H401), text = "401  EXPRESS  ·  YONGE ST" },
-		{ at = Vector2.new(500, H401), text = "401  ·  BAYVIEW AVE" },
+		{ at = Vector2.new(TorontoLayout.shiftX(500), H401), text = "401  ·  BAYVIEW AVE" },
 	},
 	SuspensionBridge = Layout.VICE_BEACH_ACTIVE and {
 		{ at = Vector2.new(1100, 1100), text = "WELCOME TO VICE BEACH" },
