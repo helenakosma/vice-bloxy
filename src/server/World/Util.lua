@@ -17,7 +17,7 @@ Util.RIVER_X = 594 -- the east river starts here (downtown's east edge)
 
 -- Whole-world grid covering every district. Cells start as water; districts
 -- claim their land with Util.markRect(..., Util.FREE).
-Util.GRID = { minX = -1900, maxX = 2400, minZ = -9800, maxZ = 1400 } -- minZ: Toronto grows north (TorontoLayout.GROW)
+Util.GRID = { minX = -4500, maxX = 2800, minZ = -17100, maxZ = 1400 } -- Toronto grows north and west (TorontoLayout.GROW, UOFT_GROW, WEST_GROW)
 
 Util.FREE = 0
 Util.ROAD = 1

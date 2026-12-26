@@ -98,6 +98,13 @@ local STYLES = {
 		body = { C(146, 66, 48) }, material = M.Brick,
 		band = C(40, 44, 50), bandMaterial = M.Glass, ratio = 0.5, cap = 8, windows = true, cornice = true, roof = "copper", texture = "brick_red",
 	},
+	buff = { -- 1960s buff brick with stone trim (TMU's Kerr Hall and its neighbours)
+		body = { C(204, 182, 138), C(194, 172, 130) }, material = M.Brick,
+		band = C(46, 52, 58), bandMaterial = M.Glass, ratio = 0.42, cap = 10, windows = true, cornice = true, texture = "limestone",
+	},
+	brutalist = { -- board-formed and precast concrete, deep vertical slots (TMU's Library, Podium, Jorgenson)
+		body = { C(172, 168, 158), C(160, 156, 146) }, material = M.Concrete, strips = C(44, 48, 54), roof = "plant", texture = "concrete_stained",
+	},
 	gothic = { -- buff brick church, few tall windows, green copper roof and spire
 		body = { C(206, 188, 146) }, material = M.Brick,
 		band = C(52, 58, 70), bandMaterial = M.Glass, ratio = 0.3, cap = 3, windows = true, roof = "copper", spire = COPPER,

@@ -21,6 +21,7 @@ local DowntownLandmarks = require(World.DowntownLandmarks)
 local EatonCentre = require(World.EatonCentre)
 local RealBlocks = require(World.RealBlocks)
 local Campus = require(World.Campus)
+local UofT = require(World.UofT)
 
 local T = TorontoLayout
 
@@ -60,7 +61,8 @@ function Toronto.layout(ctx)
 	local b = Toronto.bounds
 	local rng = ctx.rng
 	-- Land in tiles (a part can't be longer than 2048 studs).
-	local tilesX, tilesZ = 2, 5
+	local tilesX = math.ceil((b.maxX - b.minX) / 2000)
+	local tilesZ = math.ceil((b.maxZ - b.minZ) / 2000)
 	local tw, td = (b.maxX - b.minX) / tilesX, (b.maxZ - b.minZ) / tilesZ
 	for i = 0, tilesX - 1 do
 		for j = 0, tilesZ - 1 do
@@ -118,7 +120,7 @@ function Toronto.layout(ctx)
 			for k = 1, n - 1 do
 				local z = z0 + (z1 - z0) * k / n
 				if math.abs(z - T.HWY401_Z) > 70 then
-					local segments = { { -630, 830 } }
+					local segments = { { T.BATHURST_X + 160, T.shiftX(830) } }
 					for _, rect in ipairs(avoid) do
 						if overlapsX(rect, z, 30) then
 							local nextSegs = {}
@@ -164,10 +166,11 @@ function Toronto.layout(ctx)
 	claimFree(T.EATON, Util.BUILT)
 	EatonCentre.layout(T.EATON) -- dig out the concourse before the ground is built
 	claimFree(T.SANKOFA, Util.PARK)
-	for _, rect in ipairs({ T.DUNDAS_NE, T.DUNDAS_NW, T.UOFT_SOUTH, T.UOFT_NORTH }) do
+	for _, rect in ipairs({ T.DUNDAS_NE, T.DUNDAS_NW }) do
 		claimFree(rect, Util.BUILT)
 	end
 	Campus.claim(claimFree)
+	UofT.claim()
 	claimFree(T.MEL_LASTMAN, Util.PARK)
 	claimFree(T.MOUNT_PLEASANT_CEMETERY, Util.PARK)
 end
@@ -446,7 +449,12 @@ function Toronto.build(ctx)
 	if not okCampus then
 		warn("[Campus] failed to build: " .. tostring(errCampus))
 	end
-	DowntownLandmarks.uoft(ctx.makeFolder(folder, "UofT"), T.UOFT_SOUTH, T.UOFT_NORTH, rng)
+	-- The University of Toronto at true scale, College to Bloor, Spadina to
+	-- University Ave (World/UofT, docs/UOFT_CAMPUS.md). Its own random stream.
+	local okUofT, errUofT = pcall(UofT.build, ctx.makeFolder(folder, "UofT"), Random.new(1986 + 404))
+	if not okUofT then
+		warn("[UofT] failed to build: " .. tostring(errUofT))
+	end
 	park(ctx.makeFolder(folder, "MelLastmanSquare"), T.MEL_LASTMAN, rng, 10, false)
 	park(ctx.makeFolder(folder, "MountPleasantCemetery"), T.MOUNT_PLEASANT_CEMETERY, rng, 70, false)
 
@@ -468,7 +476,7 @@ function Toronto.build(ctx)
 		ads = true,
 	})
 	-- Fill the inside of downtown blocks so the core reads as solid city.
-	local filled = Buildings.fillGaps(buildings, rng, { minX = T.BATHURST_X - 10, maxX = 1060, minZ = T.shiftZ(-3200), maxZ = -900 })
+	local filled = Buildings.fillGaps(buildings, rng, { minX = T.BATHURST_X - 10, maxX = T.shiftX(1060), minZ = T.shiftZ(-3200), maxZ = -900 })
 
 	-- Street furniture on Yonge, the downtown streets and the main cross streets.
 	local furnished = {}
@@ -498,14 +506,31 @@ function Toronto.build(ctx)
 		end
 	end
 	local yd = Vector2.new(T.YONGE_X, dundasZ)
-	local near = Props.kerbSpots(rng, roads, { kinds = { street = true, avenue = true, arterial = true, yonge = true }, cap = 400, chance = 0.9, gap = { 16, 28 }, avoid = taken })
+	-- Drivable cars: a cluster where players arrive, then one in every CAR_CELL
+	-- square of the city that has a kerb, so there is always one a short walk away.
+	-- Idle cars sleep (Cars.sleep), so they cost parts but no physics.
+	local CLOSE_RADIUS, CLOSE_CARS = 420, 24
+	local CAR_CELL, MAX_CARS = 280, 260
+	local near = Props.kerbSpots(rng, roads, { kinds = { street = true, avenue = true, arterial = true, yonge = true }, cap = 2400, chance = 0.9, gap = { 16, 28 }, avoid = taken })
 	table.sort(near, function(a, b)
 		return (a.p - yd).Magnitude < (b.p - yd).Magnitude
 	end)
-	local driveable = 0
-	for i, spot in ipairs(near) do
-		local close = (spot.p - yd).Magnitude < 420
-		if (close and driveable < 10) or (not close and i % 9 == 0 and driveable < 44) then
+	local driveable, close = 0, 0
+	local cellsUsed = {}
+	for _, spot in ipairs(near) do
+		if driveable >= MAX_CARS then
+			break
+		end
+		local key = math.floor(spot.p.X / CAR_CELL) .. ":" .. math.floor(spot.p.Y / CAR_CELL)
+		local take = false
+		if (spot.p - yd).Magnitude < CLOSE_RADIUS and close < CLOSE_CARS then
+			close += 1
+			take = true
+		elseif not cellsUsed[key] then
+			take = true
+		end
+		if take then
+			cellsUsed[key] = true
 			table.insert(carSpawns, { cframe = Util.groundCF(spot.p, spot.facing, 0.3), taxi = rng:NextNumber() < 0.25 })
 			driveable += 1
 		end
