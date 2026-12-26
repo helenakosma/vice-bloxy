@@ -140,6 +140,15 @@ transit vehicles is written up for Codex in the shared session notes.
    fill in the new land (Front to Queen, east of Yonge). The client is slow to respond in
    Studio; frame rate and memory not measured. Highways are over
    theirs too (8,526 of 6,000). See [Toronto blocks](TORONTO_BLOCKS.md).
+   Measured 2026-12-25 after the strict 1:1 rebuild, lake to Bloor in one projection
+   ([True scale](TRUE_SCALE.md)), one Studio Play run (true3.rbxl): Toronto 344,211 →
+   543,483 parts, build 22.8 → 37.9 s; whole world 386,165 → 563,417 parts, 29.1 → 45.9 s.
+   RealBlocks 872 buildings / 23,023 parts (was 557 / 16,286), UofT 8,086, TMU 5,209,
+   Eaton Centre 40,665, Transit 14,934, Highways 0 (the 401 and expressway are off with
+   the north of Bloor). The growth is generic city: 22,259 frontage buildings and 50,537
+   fillers over the whole 11,600 × 11,200 stud map (Bathurst to Parliament). Client frame
+   rate and memory not measured. Next lever: real OSM buildings in more areas instead of
+   random fill, and lighter fill far from Yonge.
 5. **Multiplayer:** nothing measured with more than one player. Next, a
    Studio "Server & Clients" test with 2–4 clients.
 6. **Mobile and console:** not measured. Use Studio's device emulator for a
