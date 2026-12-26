@@ -1,5 +1,121 @@
 # TMU campus (Dundas to Gerrard, Yonge to Church)
 
+> **Rebuilt at true scale on 2026-12-25 (option 2, approved by the user).** The
+> section below, "True scale (2026-12-25)", is current. The older sections after it
+> describe the 2026-12-15 half-scale block, and are kept for the residence route
+> and history. Their coordinates are out of date.
+
+## True scale (2026-12-25)
+
+TMU at 1 stud per foot, the Eaton Centre's scale. It runs from Yonge St to Jarvis St
+and from Dundas St to Wood St. Downtown south of Queen St and east of Yonge St moved
+to their real distances as well, so the campus sits in a true-scale street grid.
+Built once in Studio (2026-12-25), without errors; not walked through yet.
+
+**Sources:** OpenStreetMap buildings, streets, footpaths, parks and grass (©
+OpenStreetMap contributors, ODbL 1.0). Bbox 43.6535,-79.3845,43.6635,-79.3700:
+ways with `out geom tags` and building relations with `out geom`, as in
+[UofT campus](UOFT_CAMPUS.md). The south distances come from named highways in
+43.6380,-79.3920,43.6545,-79.3680. The look comes from the user's photographs
+(the Kerr Hall quad from the air, the SLC from Yonge) and general knowledge of
+the buildings. None of it is surveyed.
+
+Regenerate:
+- `python3 -I tools/geo/tmu_campus.py <extract.json>` rewrites `World/Campus/Data.lua`
+  and [campus-tmu.svg](geo/campus-tmu.svg).
+- `python3 -I tools/geo/toronto_blocks.py <cache>` regenerates the Financial District
+  and St Lawrence blocks at the new street positions.
+- `python3 -I tools/geo/uoft_campus.py <extract.json>` regenerates UofT (College is
+  now at z −8260).
+
+### The frame (`TorontoLayout.TRUE_Z`, `TRUE_X`, `trueZ`, `trueX`)
+
+Real distances are measured along Yonge, from the centre line of Dundas St at Yonge.
+Between the knots the frame is linear. Past the last knot, everything moves with it.
+
+| Street | Real | Before (z / x) | After |
+|---|---:|---:|---:|
+| Queens Quay | 0 (stays) | −836 | −836 |
+| Front St | 569 m N of Queens Quay | −1040 | −2702 |
+| Wellington St | 686 m | −1165 | −3085 |
+| King St and station | 838 m | −1293 | −3585 |
+| Adelaide St | 984 m | −1400 | −4063 |
+| Richmond St | 1130 m | −1508 | −4543 |
+| Queen St and station | 1214 m | −1616 | −4819 |
+| Shuter St | 184 m N of Queen | −1760 | −5435 |
+| Dundas St and station | Queen + 1515 studs (the Eaton Centre's length; real 453 m = 1486) | −3131 | −6334 |
+| Gerrard St | 320 m N of Dundas | −3420 | −7384 |
+| College / Carlton St and station | 587 m | −3587 | −8260 |
+| Bloor St / Bloor-Yonge | | −6914 | −11587 |
+| Finch station | | −11724 | −16397 |
+| Map bounds `minZ` (`Regions` mainland too) | | −12160 | −16833 |
+| Union station (platform) | 67 m S of Front | −1000 | −2483 |
+| Union Station building / CN Tower / Rogers Centre | 92 / 188 / 263 m S of Front | −935 / −935 / −938 | −2401 / −2086 / −1839 |
+| Church St | 300 m E of Yonge | x 303 | x 1084 |
+| Jarvis St | 519 m | x 464 | x 1803 |
+| Sherbourne, Parliament, east edge, Bayview | +1339 | x 650 / 900 / 1150 / 850 | x 1989 / 2239 / 2489 / 2189 |
+| Sugar Beach | east of Jarvis | x 476..566 | x 1815..1905 |
+
+What stays put: Queens Quay, the lake and everything south of it, and everything west
+of Yonge in x (Bay St, University Ave, UofT). The Eaton Centre and its stations
+move north as whole pieces, unchanged inside. City Hall keeps its size at Queen &
+Bay. Market Square, the St Lawrence starter studio's lot, now fills Church to Jarvis,
+Front to Wellington. Sankofa Square runs from Yonge to Victoria St, and from Dundas to
+Dundas Square.
+
+New streets come from OpenStreetMap:
+- North–south: Victoria St (Queen to Dundas), Bond St and Dalhousie St (Queen to
+  Gould), Mutual St (Queen to Wood), Sheard St.
+- East–west: Gould St (Bond to Mutual), McGill St and Granby St (Sheard to Mutual),
+  Wood St (Yonge to Mutual).
+- Pedestrian: Gould St from Yonge to Bond (`T.GOULD`, 52 wide), and Victoria St north
+  of Dundas with Nelson Mandela Walk to Gerrard (`T.VICTORIA_WALK`, 40 wide).
+
+In the campus frame (`tools/geo/tmu_campus.py`), Dundas, Gould, Gerrard, Carlton and
+Wood are pinned lines, so each lands on its straight game street. Real Dundas bends
+73 m south between Yonge and Church. As a result, the Dundas–Gould block is squeezed
+toward Church (about 0.65 at Church), and Gould to Gerrard is true at Kerr Hall.
+
+### Built (World/Campus)
+
+- **Hand-built:**
+  - the Student Learning Centre (diagrid scaled to its true footprint);
+  - Kerr Hall: buff brick wings 84 studs deep round the quad, gates from Gould and
+    Gerrard, the steel lattice mast on the east wing as in the photographs, Lake
+    Devo in the quad;
+  - the DCC tower and residence (same interior, larger footprint);
+  - the Mattamy Athletic Centre / Maple Leaf Gardens (piers, the arched roof, the
+    corner marquee);
+  - Image Arts and the Image Centre (white glass box with LED bands).
+- **From footprints:** every other building, through `World/RealBlocks` with the new
+  `brutalist` (Library, Podium, Jorgenson, Eric Palin) and `buff` treatments. TMU blue
+  name signs go on the university's buildings.
+- **Grounds:** lawns, trees and paths come from OpenStreetMap, through the shared
+  `World/CampusKit` (also used by World/UofT now).
+
+### Not done or uncertain
+
+- Studio Play run, 2026-12-25 (one player): built without errors or frame
+  warnings. `[Campus] TMU`: Gould St, SLC, Kerr Hall, DCC, MAC, Image Arts and 229
+  buildings, 38 paving slabs, 28 trees, 70 paths, 5,407 parts. Toronto 205,129 →
+  344,211 parts (13.7 → 22.8 s); whole world 242,937 → 386,165 (18.5 → 29.1 s). Most of
+  the growth is ordinary city fill in the new land, not the campus.
+- Not walked through or looked at in game yet. Only 28 trees were placed (most lawn
+  cells were taken); the grounds may look bare.
+- The Ted Rogers School, the Atrium on Bay and College Park are between Yonge and
+  Bay, which stays at its old scale. They are ordinary city buildings.
+- West of Yonge, south of Queen, x stays squeezed (University to Bay is about a third
+  of real), while z is now true. The Financial District's low-rise buildings are
+  therefore stretched north–south. Towers are narrowed by the generator.
+- The CN Tower, Rogers Centre and Union Station keep their old sizes at their new
+  positions. The Rogers Centre is much smaller than real.
+- The rail corridor and the Gardiner between Front and Queens Quay are not built.
+  That strip is now about 1,870 studs of ordinary city.
+- East of Jarvis keeps its old spacing (moved east whole).
+- The old Kerr Hall cupola came from the reference sheet. It is replaced by the mast
+  seen in the photographs. The mast's exact position on the roof is a guess.
+
+
 The Toronto Metropolitan University block north of Yonge & Dundas, rebuilt
 2026-12-15. Code: `src/server/World/Campus/` (builder `init.lua`, generated
 `Data.lua`), lifts in `Services/Housing`. Preview: [campus-tmu.svg](geo/campus-tmu.svg).

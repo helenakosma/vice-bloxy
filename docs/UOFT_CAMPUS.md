@@ -56,6 +56,11 @@ rewrites `World/UofT/Data.lua` and the SVG.
   against Bloor across the campus).
 - Buildings are sampled on the game's 4-stud grid and merged into boxes.
 
+> 2026-12-25, later the same day: the downtown true-scale stretch
+> ([TMU campus](TMU_CAMPUS.md)) moved College and everything north of it a further
+> 4,673 studs north. College is now at z −8260 and Bloor at −11587; Data.lua was
+> regenerated. The tables below are the UofT step on its own.
+
 ## The map change
 
 Real College to Bloor is 1014 m at St George St (3327 studs at this scale); the
