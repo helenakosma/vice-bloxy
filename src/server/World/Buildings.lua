@@ -495,15 +495,19 @@ function Buildings.background(folder, rng)
 	-- (land right up to the corridor's edges, low-detail buildings on it).
 	local T = require(script.Parent.TorontoLayout)
 	local tb = T.BOUNDS
-	local chunk = (tb.maxZ - tb.minZ) / 5
-	for k = 0, 4 do
+	local n = math.ceil((tb.maxZ - tb.minZ) / 1900)
+	local chunk = (tb.maxZ - tb.minZ) / n
+	for k = 0, n - 1 do
 		local z0, z1 = tb.minZ + k * chunk + 40, tb.minZ + (k + 1) * chunk - 40
 		local tall = z1 > T.DOWNTOWN_FROM_Z and 260 or 150
 		ring(G.minX + 40, tb.minX - 40, z0, z1, 26, 30, tall) -- west of Toronto
 		ring(tb.maxX + 40, G.maxX - 40, z0, z1, 30, 30, tall) -- east of Toronto
 	end
-	for _, span in ipairs({ { G.minX + 40, -500 }, { -500, 900 }, { 900, G.maxX - 40 } }) do
-		ring(span[1], span[2], tb.minZ - 520, tb.minZ - 40, 24, 30, 160) -- north of Steeles
+	local m = math.ceil((G.maxX - G.minX - 80) / 1900)
+	local span = (G.maxX - G.minX - 80) / m
+	for k = 0, m - 1 do
+		local x0 = G.minX + 40 + k * span
+		ring(x0, x0 + span, tb.minZ - 520, tb.minZ - 40, 12, 30, 160) -- north of Steeles
 	end
 	ring(-1600, 300, G.maxZ + 450, G.maxZ + 800, 60, 30, 140) -- far south
 end

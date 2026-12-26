@@ -129,7 +129,16 @@ transit vehicles is written up for Codex in the shared session notes.
    per view.
 4. **The Toronto build is still over its 90,000 budget** (about 101,000–105,000).
    Measured 2026-12-15: 104,481 with no real buildings, 106,953 with the
-   Financial District and St Lawrence (about 2,470 more). Highways are over
+   Financial District and St Lawrence (about 2,470 more).
+   Measured 2026-12-25 after the true-scale UofT stretch ([UofT campus](UOFT_CAMPUS.md)):
+   Toronto 106,863 → 205,129 parts, build 8.1 → 13.7 s; whole world 141,618 → 242,937
+   parts, 11.5 → 18.5 s. Client frame rate and memory not yet re-measured.
+   Measured 2026-12-25 after the downtown true-scale frame and TMU at true scale
+   ([TMU campus](TMU_CAMPUS.md)), one Studio Play run: Toronto 205,129 → 344,211 parts,
+   build 13.7 → 22.8 s; whole world 242,937 → 386,165 parts, 18.5 → 29.1 s. TMU campus 5,407,
+   UofT 7,774, RealBlocks 557 buildings / 16,286 parts. Most of the growth is ordinary city
+   fill in the new land (Front to Queen, east of Yonge). The client is slow to respond in
+   Studio; frame rate and memory not measured. Highways are over
    theirs too (8,526 of 6,000). See [Toronto blocks](TORONTO_BLOCKS.md).
 5. **Multiplayer:** nothing measured with more than one player. Next, a
    Studio "Server & Clients" test with 2–4 clients.
