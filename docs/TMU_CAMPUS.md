@@ -1,5 +1,7 @@
 # TMU campus (Dundas to Gerrard, Yonge to Church)
 
+> **2026-12-25: strict 1:1.** The data is now generated in the one map projection (`tools/geo/frame.py`) against the real streets (`World/Streets`); any per-block fitting or stretching described below is superseded. See [True scale](TRUE_SCALE.md).
+
 > **Rebuilt at true scale on 2026-12-25 (option 2, approved by the user).** The
 > section below, "True scale (2026-12-25)", is current. The older sections after it
 > describe the 2026-12-15 half-scale block, and are kept for the residence route

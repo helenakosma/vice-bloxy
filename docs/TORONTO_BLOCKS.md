@@ -1,5 +1,7 @@
 # Real buildings in downtown blocks
 
+> **2026-12-25: strict 1:1.** The data is now generated in the one map projection (`tools/geo/frame.py`) against the real streets (`World/Streets`); any per-block fitting or stretching described below is superseded. See [True scale](TRUE_SCALE.md).
+
 The random buildings in these areas are replaced by the real ones from
 OpenStreetMap, fitted to the in-game blocks:
 

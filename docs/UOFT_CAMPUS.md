@@ -1,5 +1,7 @@
 # University of Toronto (St George campus) at true scale
 
+> **2026-12-25: strict 1:1.** The data is now generated in the one map projection (`tools/geo/frame.py`) against the real streets (`World/Streets`); any per-block fitting or stretching described below is superseded. See [True scale](TRUE_SCALE.md).
+
 College St to Bloor St, Spadina Ave to University Ave (Queen's Park), built
 2026-12-25 at 1 stud per foot, the Eaton Centre's scale. Approved by the user
 2026-12-25 ("make it 1:1 even if its costly"). Code: `src/server/World/UofT/`
