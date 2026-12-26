@@ -52,8 +52,8 @@ AREAS = {
         'u_span': (-300, 450), 'v_span': (-900, 200),
         # name in OSM, in-game centre, road kind, real half right-of-way (m)
         'x_streets': [('University Avenue', -520, 'arterial', 30), ('Bay Street', -325, 'avenue', 10), ('Yonge Street', 100, 'yonge', 10)],
-        'z_streets': [('Queen Street', -1616, 'arterial', 10), ('Richmond Street', -1508, 'street', 10), ('Adelaide Street', -1400, 'street', 10),
-                      ('King Street', -1293, 'arterial', 10), ('Wellington Street', -1165, 'street', 10), ('Front Street', -1040, 'arterial', 13)],
+        'z_streets': [('Queen Street', -4819, 'arterial', 10), ('Richmond Street', -4543, 'street', 10), ('Adelaide Street', -4063, 'street', 10),
+                      ('King Street', -3585, 'arterial', 10), ('Wellington Street', -3085, 'street', 10), ('Front Street', -2702, 'arterial', 13)],
     },
     'StLawrence': {
         'key': 'stl',
@@ -67,9 +67,9 @@ AREAS = {
         'columns': True,
         'parks': True,  # leisure=park/garden inside blocks become lawns (St James Park, Berczy Park)
         'retail': ['Yonge St', 'King St', 'Queen St', 'Front St', 'Church St'],
-        'x_streets': [('Yonge Street', 100, 'yonge', 10), ('Church Street', 303, 'street', 10), ('Jarvis Street', 464, 'street', 13)],
-        'z_streets': [('Queen Street', -1616, 'arterial', 10), ('Richmond Street', -1508, 'street', 10), ('Adelaide Street', -1400, 'street', 10),
-                      ('King Street', -1293, 'arterial', 10), ('Wellington Street', -1165, 'street', 10), ('Front Street', -1040, 'arterial', 13)],
+        'x_streets': [('Yonge Street', 100, 'yonge', 10), ('Church Street', 1084, 'street', 10), ('Jarvis Street', 1803, 'street', 13)],
+        'z_streets': [('Queen Street', -4819, 'arterial', 10), ('Richmond Street', -4543, 'street', 10), ('Adelaide Street', -4063, 'street', 10),
+                      ('King Street', -3585, 'arterial', 10), ('Wellington Street', -3085, 'street', 10), ('Front Street', -2702, 'arterial', 13)],
     },
 }
 SHORT = {'University Avenue': 'University Ave', 'Bay Street': 'Bay St', 'Yonge Street': 'Yonge St', 'Queen Street': 'Queen St',

@@ -1,83 +1,107 @@
 #!/usr/bin/env python3
-"""The TMU campus block (Dundas to Gerrard, Yonge to Church) from OpenStreetMap.
+"""Toronto Metropolitan University at true scale (1 stud per foot) from OpenStreetMap.
 
 Reads an Overpass JSON extract ((c) OpenStreetMap contributors, ODbL 1.0) of
-buildings, highways and leisure areas around Yonge & Gould, and fits the real
-buildings into the game's two campus blocks either side of Gould St. Writes:
-  src/server/World/Campus/Data.lua   rects the server builds (World/Campus)
+buildings, highways and leisure areas round Yonge & Gould, and writes:
+  src/server/World/Campus/Data.lua   what the server builds (World/Campus)
   docs/geo/campus-tmu.svg            overhead preview
 
 Usage:
   python3 -I tools/geo/tmu_campus.py OSM_JSON
 
-The extract: the Overpass query in docs/TMU_CAMPUS.md (bbox
-43.6555,-79.3860,43.6625,-79.3750, "out geom tags").
+The extract: the Overpass queries in docs/TMU_CAMPUS.md (bbox
+43.6535,-79.3845,43.6635,-79.3700; relations re-fetched with "out geom").
 
-How a building gets into the game:
-  1. Frame: X metres east of Yonge's centre line, Y metres north along Yonge from
-     Dundas, both measured from OSM (Yonge is fitted as a straight line).
-  2. Real lot lines: Yonge's east lot line, Church's west lot line, and the lot
-     lines of Dundas, Gould and Gerrard. Gould and Gerrard slant against Dundas
-     (Dundas to Gould is 145 m at Yonge and 195 m at Church), so each is a line
-     Y = a + b X.
-  3. The south block (Dundas to Gould) and the north block (Gould to Gerrard) map
-     linearly, lot line to lot line, onto the game's blocks (CAMPUS below, which
-     must match World/TorontoLayout). Everything keeps its block, frontage and
-     order. In game Gould is straight.
-  4. Each building is sampled on a 2-stud grid and merged into rectangles; parks
-     (leisure) fill cells with no building.
-  5. Heights: the same curve as tools/geo/toronto_blocks.py (HEIGHT_CURVE).
+The frame (docs/TMU_CAMPUS.md):
+  * u: metres east of Yonge's centre line, v: metres north of Dundas St at
+    Yonge, along Yonge (fitted as a straight line).
+  * x = YONGE_X + u * K. Church St (u 300) and Jarvis St (u 519) land on the
+    game's Church and Jarvis (TorontoLayout.TRUE_X).
+  * z: Dundas St, Gerrard St and Carlton St are measured along their length
+    (Dundas bends south east of Church); between them z runs linearly for each
+    u, so each lands on the game's straight street. North of Carlton z = Carlton
+    - (v - Carlton(u)) * K; south of Dundas the Queen-Dundas block keeps the
+    Eaton Centre's length (1515 studs for 453 m).
+  * Buildings are sampled on the game's 4-stud grid and merged into boxes.
 """
 import json, math, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
-from toronto_blocks import height_studs, point_in_rings, merge_rects, stitch, num, STOREY_M  # noqa: E402
+from toronto_blocks import height_studs, point_in_rings, stitch, num, STOREY_M  # noqa: E402
+from uoft_campus import largest_rects, simplify, lua_str  # noqa: E402
 
-LAT0, LON0 = 43.64453, -79.38038
+LAT0, LON0 = 43.6585, -79.3800
 KX = 111320 * math.cos(math.radians(LAT0))
 KZ = 110574
+CELL = 4.0
+K = 3.2808  # studs per metre
 
-# The game's campus blocks (post-stretch coordinates; World/TorontoLayout):
-# Yonge lot line x 140, Church lot line x 279; Dundas lot line z -3173, Gould
-# St (a 24-stud pedestrian street, TorontoLayout.GOULD) z -3263..-3287, Gerrard
-# lot line z -3396.
-CAMPUS = dict(x0=140.0, x1=279.0, south=(-3173.0, -3263.0), north=(-3287.0, -3396.0))
-CELL = 2.0
-MIN_SIDE = 6.0   # studs: thinner building boxes are dropped
-SLENDER = 5.0    # a generic building is at most this many times its narrow side tall
-
-# Real half rights-of-way (m), from the street centre to the lot line.
-HALF = {'Yonge': 10.0, 'Church': 10.0, 'Dundas': 13.0, 'Gould': 7.0, 'Gerrard': 10.0}
+# The game frame (World/TorontoLayout, true scale). World/Campus checks these.
+YONGE_X = 100.0
+QUEEN_Z = -4819.0
+DUNDAS_Z = -6334.0
+GERRARD_Z = -7384.0
+CARLTON_Z = -8260.0
+QUEEN_TO_DUNDAS = 453.0  # m along Yonge
+HALF = {'arterial': 42, 'street': 24, 'residential': 22, 'yonge': 40}  # Roads.KINDS width / 2 + walk
+JARVIS_X = YONGE_X + 519.2 * K
+CHURCH_X = YONGE_X + 300.0 * K
 
 # Buildings the game builds by hand (World/Campus), by OSM name.
 SIGNATURE = {
     'Sheldon & Tracy Levy Student Learning Centre': 'slc',
     'Kerr Hall South': 'kerr', 'Kerr Hall East': 'kerr', 'Kerr Hall West': 'kerr', 'Kerr Hall North': 'kerr',
     'Daphne Cockwell Health Sciences Complex': 'dcc',
-    'The Tenor': 'tenor',  # 10 Dundas East: the screens building (World/DowntownLandmarks)
+    'The Tenor': 'tenor',  # 10 Dundas East, the screens building (World/DowntownLandmarks)
+    'Maple Leaf Gardens': 'mac',  # the Mattamy Athletic Centre
+    'School of Image Arts': 'ima', 'The Image Centre': 'ima',
 }
-WIDEN = {'slc': ('east', 8.0), 'dcc': ('west', 12.0)}
-CHURCH = ('First Evangelical Lutheran Church', "St. George's Greek Orthodox Church")
-BRICK = ('Oakham House', "O'Keefe House", 'Heaslip House', 'Heidelberg Centre', 'Projects office')
+# Treatments by name (World/RealBlocks styles). TMU's precast-concrete core is
+# "brutalist"; Kerr Hall's buff brick is "buff".
+STYLES = {
+    'Library Building': 'brutalist', 'Podium': 'brutalist', 'Jorgenson Hall': 'brutalist',
+    'Eric Palin Hall': 'brutalist', 'Sally Horsfall Eaton Centre': 'brutalist',
+    'George Vari Engineering': 'steel', 'Rogers Communications Centre': 'glass',
+    'Centre for Urban Innovation': 'victorian', 'Civil Engineering Building': 'victorian',
+    'Oakham House': 'gothic', 'Victoria Building': 'deco', 'The Merchandise Building': 'brick',
+    'Pitman Hall': 'brick', 'International Living': 'buff', 'Heidelberg Centre': 'brick',
+    'Ted Rogers': 'glass',
+}
+# Building signs (TMU blue, World/Campus), by OSM name prefix.
+SIGNS = {
+    'Library Building': 'TMU LIBRARY', 'Podium': 'PODIUM', 'Jorgenson Hall': 'JORGENSON HALL',
+    'George Vari Engineering': 'GEORGE VARI ENGINEERING', 'Rogers Communications Centre': 'ROGERS COMMUNICATIONS CENTRE',
+    'Pitman Hall': 'PITMAN HALL', 'International Living': 'INTERNATIONAL LIVING LEARNING CENTRE',
+    'Eric Palin Hall': 'ERIC PALIN HALL', 'Centre for Urban Innovation': 'CENTRE FOR URBAN INNOVATION',
+    'Victoria Building': 'VICTORIA BUILDING', 'Oakham House': 'OAKHAM HOUSE', 'Heidelberg Centre': 'HEIDELBERG CENTRE',
+    'Civil Engineering Building': 'MONETARY TIMES BUILDING', 'Sally Horsfall Eaton Centre': 'SALLY HORSFALL EATON CENTRE',
+}
+LAWN = {'park', 'garden', 'common', 'recreation_ground', 'grass', 'village_green'}
+TURF = {'pitch', 'stadium', 'track'}
+
+
+def by_prefix(table, name):
+    for k, v in table.items():
+        if name.startswith(k):
+            return v
+    return None
 
 
 def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     els = json.load(open(sys.argv[1]))['elements']
-    m = lambda la, lo: ((lo - LON0) * KX, -(la - LAT0) * KZ)
+    m = lambda la, lo: ((lo - LON0) * KX, (la - LAT0) * KZ)
 
-    streets = {}
+    named = {}
     for e in els:
         t = e.get('tags', {})
-        if 'highway' in t and t.get('name') and 'geometry' in e and t['highway'] not in ('footway', 'service', 'cycleway', 'steps'):
-            n = t['name'].replace(' Street East', '').replace(' Street West', '').replace(' Street', '')
-            streets.setdefault(n, []).extend(m(p['lat'], p['lon']) for p in e['geometry'])
+        if 'highway' in t and t.get('name') and 'geometry' in e and t['highway'] not in ('footway', 'service', 'cycleway', 'steps', 'path', 'corridor'):
+            named.setdefault(t['name'], []).append((t['highway'], [m(p['lat'], p['lon']) for p in e['geometry']]))
 
-    # Frame: Yonge's direction (north) and the perpendicular (east).
-    P = streets['Yonge']
+    P = [p for _, g in named['Yonge Street'] for p in g]
     cx = sum(p[0] for p in P) / len(P)
     cy = sum(p[1] for p in P) / len(P)
     sxx = sum((p[0] - cx) ** 2 for p in P)
@@ -85,92 +109,165 @@ def main():
     sxy = sum((p[0] - cx) * (p[1] - cy) for p in P)
     th = 0.5 * math.atan2(2 * sxy, sxx - syy)
     nx, ny = math.cos(th), math.sin(th)
-    if ny > 0:
+    if ny < 0:
         nx, ny = -nx, -ny
-    ex, ey = -ny, nx
+    ex, ey = ny, -nx
     if ex < 0:
         ex, ey = -ex, -ey
 
-    def raw(p):
+    def frame0(p):
         return ((p[0] - cx) * ex + (p[1] - cy) * ey, (p[0] - cx) * nx + (p[1] - cy) * ny)
 
-    def fit_y(name, lo=-20, hi=320):  # Y = a + b X for an east-west street
-        ps = [raw(p) for p in streets[name]]
-        ps = [p for p in ps if lo <= p[0] <= hi]
-        n = len(ps)
-        mx = sum(p[0] for p in ps) / n
-        my = sum(p[1] for p in ps) / n
-        b = sum((p[0] - mx) * (p[1] - my) for p in ps) / sum((p[0] - mx) ** 2 for p in ps)
-        return my - b * mx, b
-
-    def fit_x(name, lo=-60, hi=420):  # X = c + d Y for a north-south street
-        ps = [raw(p) for p in streets[name]]
-        ps = [p for p in ps if lo <= p[1] <= hi]
-        n = len(ps)
-        mx = sum(p[0] for p in ps) / n
-        my = sum(p[1] for p in ps) / n
-        d = sum((p[1] - my) * (p[0] - mx) for p in ps) / sum((p[1] - my) ** 2 for p in ps)
-        return mx - d * my, d
-
-    yx = fit_x('Yonge')
-    dun = fit_y('Dundas')
-    # Move the origin to Yonge & Dundas.
-    oy = dun[0] + dun[1] * yx[0]
-    ox = yx[0]
+    yonge_u = sum(frame0(p)[0] for p in P) / len(P)
+    dund0 = [frame0(p) for _, g in named['Dundas Street East'] for p in g]
+    oy = sum(p[1] for p in dund0 if abs(p[0] - yonge_u) < 40) / max(1, len([1 for p in dund0 if abs(p[0] - yonge_u) < 40]))
 
     def frame(p):
-        x, y = raw(p)
-        return x - ox, y - oy
-    lines = {}
-    for n in ('Dundas', 'Gould', 'Gerrard'):
-        a, b = fit_y(n)
-        lines[n] = (a + b * ox - oy, b)
-    c, d = fit_x('Church')
-    church = (c - ox + d * oy, d)
-    Y = lambda n, X: lines[n][0] + lines[n][1] * X
-    churchX = lambda yy: church[0] + church[1] * yy
+        u, v = frame0(p)
+        return u - yonge_u, v - oy
 
-    yonge_lot = HALF['Yonge']
-    church_lot = lambda yy: churchX(yy) - HALF['Church']
-    edges = {
-        'south': (lambda X: Y('Dundas', X) + HALF['Dundas'], lambda X: Y('Gould', X) - HALF['Gould']),
-        'north': (lambda X: Y('Gould', X) + HALF['Gould'], lambda X: Y('Gerrard', X) - HALF['Gerrard']),
-    }
+    def pts(name, kinds=None):
+        return [frame(p) for k, g in named.get(name, []) if kinds is None or k in kinds for p in g]
 
-    def to_game(X, Yv):
-        blk = 'south' if Yv < Y('Gould', X) else 'north'
-        lo, hi = edges[blk]
-        fy = (Yv - lo(X)) / (hi(X) - lo(X))
-        fx = (X - yonge_lot) / (church_lot(Yv) - yonge_lot)
-        z0, z1 = CAMPUS[blk]
-        return CAMPUS['x0'] + fx * (CAMPUS['x1'] - CAMPUS['x0']), z0 + fy * (z1 - z0), blk, fx, fy
+    # Profiles of the streets the frame is pinned to: mean v per 40 m of u.
+    def profile(points):
+        bins = {}
+        for u, v in points:
+            bins.setdefault(int(u // 40), []).append(v)
+        keys = sorted(bins)
+        xs = [(k + 0.5) * 40 for k in keys]
+        ys = [sum(bins[k]) / len(bins[k]) for k in keys]
 
-    def to_real(gx, gz):  # inverse of to_game, by fixed-point iteration
-        blk = 'south' if gz > (CAMPUS['south'][1] + CAMPUS['north'][0]) / 2 else 'north'
-        z0, z1 = CAMPUS[blk]
-        fy = (gz - z0) / (z1 - z0)
-        fx = (gx - CAMPUS['x0']) / (CAMPUS['x1'] - CAMPUS['x0'])
-        X, Yv = 100.0, 100.0
-        lo, hi = edges[blk]
-        for _ in range(6):
-            Yv = lo(X) + fy * (hi(X) - lo(X))
-            X = yonge_lot + fx * (church_lot(Yv) - yonge_lot)
-        return X, Yv
+        def at(u):
+            if u <= xs[0]:
+                return ys[0]
+            if u >= xs[-1]:
+                return ys[-1]
+            for i in range(len(xs) - 1):
+                if xs[i] <= u <= xs[i + 1]:
+                    t = (u - xs[i]) / (xs[i + 1] - xs[i])
+                    return ys[i] + t * (ys[i + 1] - ys[i])
+        return at
 
-    print('street lines (Y = a + bX, metres from Yonge & Dundas):')
-    for n, (a, b) in lines.items():
-        print(f'  {n:8s} a={a:7.1f} b={b:+.3f}  at Yonge {a:6.1f}  at Church {a + b * 300:6.1f}')
-    print(f'  Church  X = {church[0]:.1f} + {church[1]:+.3f} Y')
+    dun = profile(pts('Dundas Street East'))
+    gou = profile(pts('Gould Street'))
+    ger = profile(pts('Gerrard Street East'))
+    car = profile(pts('Carlton Street'))
+    woo = profile(pts('Wood Street'))
+    # Gould St and Wood St are pinned too, so they stay straight in game. Gould
+    # sits where Gould to Gerrard is true at Kerr Hall (u 200); the Dundas-Gould
+    # block takes the difference (Dundas bends south, so it is squeezed toward
+    # Church). Wood sits where Carlton to Wood is true at Maple Leaf Gardens (u 240).
+    GOULD_Z = round(GERRARD_Z + (ger(200) - gou(200)) * K)
+    WOOD_Z = round(CARLTON_Z - (woo(240) - car(240)) * K)
+    LINES = [(dun, DUNDAS_Z), (gou, GOULD_Z), (ger, GERRARD_Z), (car, CARLTON_Z), (woo, WOOD_Z)]
+    print('v at Yonge / Church / Jarvis: Dundas %.0f %.0f %.0f, Gerrard %.0f %.0f %.0f, Carlton %.0f %.0f %.0f' % (
+        dun(0), dun(300), dun(519), ger(0), ger(300), ger(519), car(0), car(300), car(519)))
+    S_SOUTH = (QUEEN_Z - DUNDAS_Z) / QUEEN_TO_DUNDAS
 
-    # Buildings and parks as rings in the frame.
-    items = []
+    def X(u):
+        return YONGE_X + u * K
+
+    def Z(u, v):
+        vs = [f(u) for f, _ in LINES]
+        if v < vs[0]:
+            return DUNDAS_Z + (vs[0] - v) * S_SOUTH
+        for i in range(len(LINES) - 1):
+            if v < vs[i + 1]:
+                za, zb = LINES[i][1], LINES[i + 1][1]
+                return za + (v - vs[i]) / (vs[i + 1] - vs[i]) * (zb - za)
+        return LINES[-1][1] - (v - vs[-1]) * K
+
+    def to_game(p):
+        return X(p[0]), Z(p[0], p[1])
+
+    def to_real(x, z):
+        u = (x - YONGE_X) / K
+        vs = [f(u) for f, _ in LINES]
+        if z > DUNDAS_Z:
+            return u, vs[0] - (z - DUNDAS_Z) / S_SOUTH
+        for i in range(len(LINES) - 1):
+            za, zb = LINES[i][1], LINES[i + 1][1]
+            if z >= zb:
+                return u, vs[i] + (z - za) / (zb - za) * (vs[i + 1] - vs[i])
+        return u, vs[-1] + (LINES[-1][1] - z) / K
+
+    def mean_u(name, kinds=None):
+        ps = pts(name, kinds)
+        return sum(p[0] for p in ps) / len(ps)
+
+    def street_z(name, u0, u1, kinds=None):
+        ps = [p for p in pts(name, kinds) if u0 <= p[0] <= u1]
+        return round(sum(Z(u, v) for u, v in ps) / len(ps))
+
+    victoria = round(X(mean_u('Victoria Street', ('tertiary',))))
+    bond = round(X(mean_u('Bond Street')))
+    dalhousie = round(X(mean_u('Dalhousie Street')))
+    mutual = round(X(mean_u('Mutual Street')))
+    sheard = round(X(mean_u('Sheard Street')))
+    gould, wood = GOULD_Z, WOOD_Z
+    mcgill = street_z('McGill Street', 40, 430)
+    granby = street_z('Granby Street', 40, 430)
+    print(f'Victoria x {victoria}, Bond {bond}, Dalhousie {dalhousie}, Mutual {mutual}, Sheard {sheard}; '
+          f'Gould z {gould}, McGill {mcgill}, Granby {granby}, Wood {wood}')
+    ns = [  # name, kind, x, z south, z north
+        ('Victoria St', 'street', victoria, QUEEN_Z, DUNDAS_Z),
+        ('Bond St', 'residential', bond, QUEEN_Z, gould),
+        ('Dalhousie St', 'residential', dalhousie, QUEEN_Z, gould),
+        ('Mutual St', 'residential', mutual, QUEEN_Z, wood),
+        ('Sheard St', 'residential', sheard, mcgill, granby),
+    ]
+    ew = [  # name, kind, z, x west, x east
+        ('Gould St', 'residential', gould, bond, mutual),
+        ('McGill St', 'residential', mcgill, sheard, mutual),
+        ('Granby St', 'residential', granby, sheard, mutual),
+        ('Wood St', 'residential', wood, YONGE_X, mutual),
+    ]
+    # Pedestrian ways: Gould St from Yonge's east sidewalk to Bond St (OSM tags it
+    # pedestrian from the Library to Bond), and Victoria St north of Dundas
+    # (pedestrian to Gould, then Nelson Mandela Walk to Gerrard).
+    GOULD_W, VIC_W = 52, 40
+    gould_rect = (YONGE_X + HALF['yonge'], gould - GOULD_W / 2, bond - HALF['residential'], gould + GOULD_W / 2)
+    vic_rect = (victoria - VIC_W / 2, GERRARD_Z + HALF['street'], victoria + VIC_W / 2, DUNDAS_Z - HALF['arterial'])
+    area = (YONGE_X + HALF['yonge'], wood + HALF['residential'], JARVIS_X - HALF['street'], DUNDAS_Z - HALF['arterial'])
+
+    # Road bands in game (centre line +- half width incl. sidewalk): no building there.
+    bands = [
+        (YONGE_X - 50, wood - 50, YONGE_X + HALF['yonge'], QUEEN_Z),
+        (CHURCH_X - HALF['street'], wood - 50, CHURCH_X + HALF['street'], QUEEN_Z),
+        (JARVIS_X - HALF['street'], wood - 50, JARVIS_X + HALF['street'], QUEEN_Z),
+        (YONGE_X, DUNDAS_Z - HALF['arterial'], JARVIS_X + 50, DUNDAS_Z + HALF['arterial']),
+        (YONGE_X, GERRARD_Z - HALF['street'], JARVIS_X + 50, GERRARD_Z + HALF['street']),
+        (YONGE_X, CARLTON_Z - HALF['arterial'], JARVIS_X + 50, CARLTON_Z + HALF['arterial']),
+    ]
+    for name, kind, x, za, zb in ns:
+        bands.append((x - HALF[kind], min(za, zb) - HALF['street'], x + HALF[kind], max(za, zb)))
+    for name, kind, z, xa, xb in ew:
+        bands.append((min(xa, xb), z - HALF[kind], max(xa, xb), z + HALF[kind]))
+    walks = [gould_rect, vic_rect]
+
+    def on_road(x, z):
+        for b in bands + walks:
+            if b[0] < x < b[2] and b[1] < z < b[3]:
+                return True
+        return False
+
+    # Features as rings in the real frame.
+    items, paths = [], []
     for e in els:
         t = e.get('tags', {})
+        hw = t.get('highway')
+        if hw in ('pedestrian', 'footway', 'path') and e['type'] == 'way' and 'geometry' in e:
+            if t.get('footway') in ('sidewalk', 'crossing') or t.get('indoor') == 'yes' or t.get('tunnel') or (num(t.get('layer')) or 0) < 0 or t.get('level'):
+                continue
+            paths.append(([to_game(frame(m(p['lat'], p['lon']))) for p in e['geometry']], 10 if hw == 'pedestrian' else 6))
+            continue
         if 'building:part' in t and 'building' not in t:
             continue
-        isb = 'building' in t
-        isp = t.get('leisure') in ('park', 'garden') or t.get('landuse') == 'grass'
-        if not (isb or isp):
+        isb = 'building' in t and t['building'] not in ('roof', 'construction')
+        lawn = t.get('leisure') in LAWN or t.get('landuse') in LAWN
+        turf = t.get('leisure') in TURF
+        if not (isb or lawn or turf):
             continue
         rings = []
         if e['type'] == 'way' and 'geometry' in e:
@@ -178,224 +275,210 @@ def main():
         elif e['type'] == 'relation':
             outer = [[m(p['lat'], p['lon']) for p in mm.get('geometry', [])] for mm in e.get('members', []) if mm.get('role') == 'outer']
             rings = [[frame(p) for p in r] for r in stitch(outer)]
-        if not rings:
+        if not rings or not rings[0]:
             continue
         name = t.get('name', '')
-        h = num(t.get('height'))
-        lv = num(t.get('building:levels'))
-        metres = h or (lv * STOREY_M if lv else 10.0)
-        kind = 'park' if not isb else SIGNATURE.get(name, 'church' if name in CHURCH else ('brick' if name in BRICK else 'generic'))
-        xs = [p[0] for r in rings for p in r]
-        ys = [p[1] for r in rings for p in r]
-        items.append(dict(id=e['type'][0] + str(e['id']), name=name, kind=kind, rings=rings, m=metres,
-                          levels=lv, box=(min(xs), min(ys), max(xs), max(ys))))
+        us = [p[0] for r in rings for p in r]
+        vs = [p[1] for r in rings for p in r]
+        if isb:
+            h = num(t.get('height'))
+            lv = num(t.get('building:levels'))
+            metres = h if h and h >= 2 else (lv * STOREY_M if lv else 10.0)
+            kind = SIGNATURE.get(name, 'building')
+            style = by_prefix(STYLES, name) or style_of(t, lv)
+        else:
+            metres, lv, style = 0, None, None
+            kind = 'turf' if turf else 'lawn'
+        items.append(dict(id=e['type'][0] + str(e['id']), name=name, kind=kind, style=style, rings=rings, m=metres,
+                          levels=lv, box=(min(us), min(vs), max(us), max(vs))))
 
-    # Sample the game's blocks on the grid.
-    cells = {}  # item index -> set of (i, j)
-    for blk in ('south', 'north'):
-        z0, z1 = CAMPUS[blk]
-        j0 = int(math.floor(min(z0, z1) / CELL))
-        j1 = int(math.ceil(max(z0, z1) / CELL))
-        for j in range(j0, j1):
-            gz = (j + 0.5) * CELL
-            if not (min(z0, z1) < gz < max(z0, z1)):
+    B = 50.0
+    buckets = {}
+    for k, it in enumerate(items):
+        b = it['box']
+        for i in range(int(b[0] // B), int(b[2] // B) + 1):
+            for j in range(int(b[1] // B), int(b[3] // B) + 1):
+                buckets.setdefault((i, j), []).append(k)
+
+    cells = {}
+    i0, i1 = int(math.ceil(area[0] / CELL)), int(math.floor(area[2] / CELL))
+    j0, j1 = int(math.ceil(area[1] / CELL)), int(math.floor(area[3] / CELL))
+    for j in range(j0, j1):
+        gz = (j + 0.5) * CELL
+        for i in range(i0, i1):
+            gx = (i + 0.5) * CELL
+            if on_road(gx, gz):
                 continue
-            for i in range(int(CAMPUS['x0'] // CELL), int(math.ceil(CAMPUS['x1'] / CELL))):
-                gx = (i + 0.5) * CELL
-                if not (CAMPUS['x0'] < gx < CAMPUS['x1']):
+            u, v = to_real(gx, gz)
+            best, rank = None, None
+            for k in buckets.get((int(u // B), int(v // B)), ()):
+                it = items[k]
+                b = it['box']
+                if not (b[0] <= u <= b[2] and b[1] <= v <= b[3]):
                     continue
-                X, Yv = to_real(gx, gz)
-                best, bestArea = None, None
-                for k, it in enumerate(items):
-                    b = it['box']
-                    if not (b[0] <= X <= b[2] and b[1] <= Yv <= b[3]):
-                        continue
-                    if not point_in_rings((X, Yv), it['rings']):
-                        continue
-                    area = (b[2] - b[0]) * (b[3] - b[1])
-                    rank = (it['kind'] == 'park', area)
-                    if best is None or rank < bestArea:
-                        best, bestArea = k, rank
-                if best is not None:
-                    cells.setdefault(best, set()).add((i, j))
+                if not point_in_rings((u, v), it['rings']):
+                    continue
+                r = ({'lawn': 2, 'turf': 1}.get(it['kind'], 0), (b[2] - b[0]) * (b[3] - b[1]))
+                if best is None or r < rank:
+                    best, rank = k, r
+            if best is not None:
+                cells.setdefault(best, set()).add((i, j))
 
-    out = []
+    buildings, lawns, turf = [], [], []
     for k, cs in cells.items():
         it = items[k]
-        rects = []
-        for (i0, j0, i1, j1) in largest_rects(cs, 2 if it['kind'] == 'park' else 4):
-            r = (i0 * CELL, j0 * CELL, (i1 + 1) * CELL, (j1 + 1) * CELL)
-            # Strips thinner than MIN_SIDE (a slanted edge's steps) go.
-            if it['kind'] == 'park' or min(r[2] - r[0], r[3] - r[1]) >= MIN_SIDE:
-                rects.append(r)
+        flat = it['kind'] in ('lawn', 'turf')
+        rects = [(a * CELL, b * CELL, (c + 1) * CELL, (d + 1) * CELL) for (a, b, c, d) in largest_rects(cs, 4 if flat else 3)]
+        rects = [r for r in rects if min(r[2] - r[0], r[3] - r[1]) >= (8 if flat else 6)]
         if not rects:
             continue
-        h = height_studs(it['m'])
-        if it['kind'] in ('generic', 'brick', 'church'):
-            # A tall building squeezed thin would be a needle: at most SLENDER
-            # times its widest box's narrow side.
-            side = max(min(r[2] - r[0], r[3] - r[1]) for r in rects)
-            h = min(h, SLENDER * side)
-        out.append(dict(it, rects=rects, h=round(h, 1), cells=len(cs)))
-    out.sort(key=lambda o: (o['kind'] == 'park', -o['cells']))
+        if it['kind'] == 'lawn':
+            lawns.extend(rects)
+        elif it['kind'] == 'turf':
+            turf.extend(rects)
+        else:
+            buildings.append(dict(it, rects=rects, h=round(height_studs(it['m']), 1), cells=len(cs),
+                                  sign=by_prefix(SIGNS, it['name'])))
+    buildings.sort(key=lambda o: -o['cells'])
 
-    # Signature footprints (game bounding boxes) for World/TorontoLayout.
-    sig = {}
-    for o in out:
-        if o['kind'] in ('slc', 'kerr', 'dcc', 'tenor'):
-            b = sig.setdefault(o['kind'], [1e9, 1e9, -1e9, -1e9])
-            for r in o['rects']:
-                b[0], b[1], b[2], b[3] = min(b[0], r[0]), min(b[1], r[1]), max(b[2], r[2]), max(b[3], r[3])
-    # East-west is squeezed to half scale here (Yonge to Church is 139 studs for
-    # 276 m), so the two hand-built signature buildings take some width from
-    # their neighbours (WIDEN, studs), and the 10 Dundas East block runs to the
-    # Dundas and Yonge lot lines. Generic cells under a widened footprint go.
-    for k, (side, extra) in WIDEN.items():
-        if k in sig:
-            b = sig[k]
-            if side == 'east':
-                b[2] += extra
-            else:
-                b[0] -= extra
-    if 'tenor' in sig:
-        sig['tenor'][3] = CAMPUS['south'][0]
-    # Edges within 4 studs of a lot line go onto it (the street fronts).
-    for b in sig.values():
-        for k, line in ((0, CAMPUS['x0']), (2, CAMPUS['x1']), (1, CAMPUS['north'][1]), (3, CAMPUS['south'][0]),
-                        (3, CAMPUS['north'][0]), (1, CAMPUS['south'][1])):
-            if abs(b[k] - line) <= 4:
-                b[k] = line
-    for o in out:
-        if o['kind'] in ('generic', 'brick', 'church'):
-            keep = []
-            for r in o['rects']:
-                for k in ('slc', 'dcc', 'tenor', 'kerr'):
-                    b = sig.get(k)
-                    if b and r[0] < b[2] and r[2] > b[0] and r[1] < b[3] and r[3] > b[1]:
-                        r = cut(r, b)
-                        if r is None:
-                            break
-                if r is not None:
-                    keep.append(r)
-            o['rects'] = keep
-    out = [o for o in out if o['rects']]
-    print('signature footprints (minX, minZ, maxX, maxZ):')
-    for k, b in sig.items():
-        print(f'  {k:6s} {b}')
+    # The hand-built ones: one bounding rect per kind.
+    signature = {}
+    for o in buildings:
+        if o['kind'] == 'building':
+            continue
+        b = signature.get(o['kind'], [math.inf, math.inf, -math.inf, -math.inf])
+        for r in o['rects']:
+            b = [min(b[0], r[0]), min(b[1], r[1]), max(b[2], r[2]), max(b[3], r[3])]
+        signature[o['kind']] = b
 
-    write_lua(os.path.join(ROOT, 'src/server/World/Campus/Data.lua'), out, sig)
-    draw(os.path.join(ROOT, 'docs/geo/campus-tmu.svg'), out)
-    print(f'{len([o for o in out if o["kind"] != "park"])} buildings, {len([o for o in out if o["kind"] == "park"])} parks')
-    for o in out:
-        print(f'  {o["kind"]:8s} {o["h"]:6.1f} {len(o["rects"]):3d} rects  {o["name"] or o["id"]}')
+    # Footpaths: clipped to the area, off roads, not across buildings.
+    built = set()
+    for o in buildings:
+        for r in o['rects']:
+            for a in range(int(r[0] // CELL), int(r[2] // CELL)):
+                for b in range(int(r[1] // CELL), int(r[3] // CELL)):
+                    built.add((a, b))
+    segs = []
+    for pl, w in paths:
+        pl = simplify(pl, 2.0)
+        for (ax, az), (bx, bz) in zip(pl, pl[1:]):
+            mx, mz = (ax + bx) / 2, (az + bz) / 2
+            if not (area[0] < mx < area[2] and area[1] < mz < area[3]):
+                continue
+            if math.hypot(bx - ax, bz - az) < 6 or on_road(mx, mz) or (int(mx // CELL), int(mz // CELL)) in built:
+                continue
+            segs.append((round(ax, 1), round(az, 1), round(bx, 1), round(bz, 1), w))
+
+    frame_check = dict(yongeX=YONGE_X, dundasZ=DUNDAS_Z, gouldZ=GOULD_Z, gerrardZ=GERRARD_Z, carltonZ=CARLTON_Z, churchX=round(CHURCH_X), jarvisX=round(JARVIS_X))
+    write_lua(os.path.join(ROOT, 'src/server/World/Campus/Data.lua'), frame_check, area, gould_rect, vic_rect, ns, ew, signature, buildings, lawns, turf, segs)
+    draw(os.path.join(ROOT, 'docs/geo/campus-tmu.svg'), area, bands, walks, buildings, lawns, turf, segs)
+    boxes = sum(len(o['rects']) for o in buildings)
+    print(f'{len(buildings)} buildings ({boxes} boxes), {len(lawns)} lawn rects, {len(turf)} turf rects, {len(segs)} path segments')
+    print('signature:', ', '.join(f'{k}={[round(x) for x in v]}' for k, v in signature.items()))
+    for o in buildings[:30]:
+        print('  %-48s %-10s %-10s %5.1f m -> %5.1f studs' % (o['name'][:48] or o['id'], o['kind'], o['style'], o['m'], o['h']))
 
 
-def largest_rects(cells, min_cells):
-    """Cover cells with rectangles, largest first (so a slanted edge becomes a
-    few steps instead of hundreds of one-cell strips); leftovers smaller than
-    min_cells are dropped. Returns (i0, j0, i1, j1) inclusive."""
-    left = set(cells)
-    out = []
-    while left:
-        i_lo = min(c[0] for c in left)
-        i_hi = max(c[0] for c in left)
-        j_lo = min(c[1] for c in left)
-        j_hi = max(c[1] for c in left)
-        heights = [0] * (i_hi - i_lo + 1)
-        best = (0, None)
-        for j in range(j_lo, j_hi + 1):
-            for k in range(len(heights)):
-                heights[k] = heights[k] + 1 if (i_lo + k, j) in left else 0
-            stack = []  # largest rectangle in a histogram
-            for k in range(len(heights) + 1):
-                h = heights[k] if k < len(heights) else 0
-                start = k
-                while stack and stack[-1][1] >= h:
-                    s0, sh = stack.pop()
-                    area = sh * (k - s0)
-                    if area > best[0]:
-                        best = (area, (i_lo + s0, j - sh + 1, i_lo + k - 1, j))
-                    start = s0
-                stack.append((start, h))
-        area, r = best
-        if r is None or area < min_cells:
-            break
-        out.append(r)
-        for jj in range(r[1], r[3] + 1):
-            for ii in range(r[0], r[2] + 1):
-                left.discard((ii, jj))
-    return out
+def style_of(t, lv):
+    mat = (t.get('building:material') or t.get('building:facade:material') or '').lower()
+    if mat in ('stone', 'sandstone', 'limestone'):
+        return 'stone'
+    if mat == 'brick':
+        return 'brick'
+    if mat == 'glass':
+        return 'glass'
+    if mat == 'concrete':
+        return 'concrete'
+    b = t.get('building', '')
+    if b == 'church' or t.get('amenity') == 'place_of_worship':
+        return 'gothic'
+    if b in ('house', 'semidetached_house', 'terrace', 'detached'):
+        return 'victorian'
+    if b in ('apartments', 'hotel', 'office', 'commercial', 'residential') and (lv or 0) >= 12:
+        return 'glass'
+    if b == 'university':
+        return 'brutalist' if (lv or 0) >= 6 else 'buff'
+    return 'brick' if (lv or 0) < 6 else 'concrete'
 
 
-def cut(r, b):
-    """r minus box b: the larger remaining side of r, or None."""
-    opts = []
-    if b[0] > r[0]:
-        opts.append((r[0], r[1], min(r[2], b[0]), r[3]))
-    if b[2] < r[2]:
-        opts.append((max(r[0], b[2]), r[1], r[2], r[3]))
-    if b[1] > r[1]:
-        opts.append((r[0], r[1], r[2], min(r[3], b[1])))
-    if b[3] < r[3]:
-        opts.append((r[0], max(r[1], b[3]), r[2], r[3]))
-    opts = [o for o in opts if o[2] - o[0] >= 2 * CELL and o[3] - o[1] >= 2 * CELL]
-    if not opts:
-        return None
-    return max(opts, key=lambda o: (o[2] - o[0]) * (o[3] - o[1]))
-
-
-def lua_str(s):
-    return '"' + s.replace('\\', '\\\\').replace('"', '\\"') + '"'
-
-
-def write_lua(path, out, sig):
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+def write_lua(path, frame_check, area, gould, vic, ns, ew, signature, buildings, lawns, turf, segs):
+    r1 = lambda v: ('%d' % v) if abs(v - round(v)) < 1e-6 else ('%.1f' % v)
+    rect = lambda r: '{ ' + ', '.join(r1(v) for v in r) + ' }'
     L = ['-- GENERATED by tools/geo/tmu_campus.py from OpenStreetMap data',
          '-- ((c) OpenStreetMap contributors, ODbL 1.0). Do not edit by hand: rerun the tool.',
-         '-- The TMU campus blocks either side of Gould St (docs/TMU_CAMPUS.md).',
-         '--   buildings[i] = { id, name, kind, h = top in studs, levels, rects = { {x0, z0, x1, z1}, ... } }',
-         '--   kind: "slc", "kerr", "dcc", "tenor" are built by hand (World/Campus,',
-         '--   World/DowntownLandmarks); "generic", "brick", "church" from these rects;',
-         '--   "park" is lawn.',
+         '-- Toronto Metropolitan University at true scale, Yonge to Jarvis, Dundas to',
+         '-- Wood St (docs/TMU_CAMPUS.md). Rects are { x0, z0, x1, z1 } in game studs.',
+         '--   frame: the TorontoLayout values this was fitted to (World/Campus checks them)',
+         '--   area: the campus lots; gould, victoria: the pedestrian ways',
+         '--   ns = { name, kind, x, z south, z north }, ew = { name, kind, z, x west, x east }',
+         '--   signature: bounding rects of the hand-built buildings (World/Campus)',
+         '--   buildings[i] = { id, name, kind, style, h = top in studs, levels, sign, rects }',
+         '--   paths[i] = { x0, z0, x1, z1, width }',
          'return {',
-         f'\tcampus = {{ x0 = {CAMPUS["x0"]}, x1 = {CAMPUS["x1"]}, south = {{ {CAMPUS["south"][0]}, {CAMPUS["south"][1]} }}, north = {{ {CAMPUS["north"][0]}, {CAMPUS["north"][1]} }} }},',
-         '\tsignature = {']
-    for k, b in sorted(sig.items()):
-        L.append(f'\t\t{k} = {{ {b[0]:g}, {b[1]:g}, {b[2]:g}, {b[3]:g} }},')
+         '\tframe = { ' + ', '.join('%s = %s' % (k, r1(v)) for k, v in frame_check.items()) + ' },',
+         '\tarea = ' + rect(area) + ',',
+         '\tgould = ' + rect(gould) + ',',
+         '\tvictoria = ' + rect(vic) + ',',
+         '\tns = {']
+    for s in ns:
+        L.append('\t\t{ %s, "%s", %s, %s, %s },' % (lua_str(s[0]), s[1], r1(s[2]), r1(s[3]), r1(s[4])))
+    L.append('\t},')
+    L.append('\tew = {')
+    for s in ew:
+        L.append('\t\t{ %s, "%s", %s, %s, %s },' % (lua_str(s[0]), s[1], r1(s[2]), r1(s[3]), r1(s[4])))
+    L.append('\t},')
+    L.append('\tsignature = {')
+    for k in sorted(signature):
+        L.append('\t\t%s = %s,' % (k, rect(signature[k])))
     L.append('\t},')
     L.append('\tbuildings = {')
-    for o in out:
-        rects = ', '.join('{ %g, %g, %g, %g }' % r for r in o['rects'])
-        lv = 'nil' if o['levels'] is None else ('%g' % o['levels'])
-        L.append(f'\t\t{{ id = "{o["id"]}", name = {lua_str(o["name"])}, kind = "{o["kind"]}", h = {o["h"]:g}, levels = {lv}, rects = {{ {rects} }} }},')
+    for o in buildings:
+        L.append('\t\t{ id = "%s", name = %s, kind = "%s", style = "%s", h = %s, levels = %s, sign = %s, rects = { %s } },' % (
+            o['id'], lua_str(o['name']), o['kind'], o['style'], r1(o['h']), r1(o['levels']) if o['levels'] else 'nil',
+            lua_str(o['sign']) if o['sign'] else 'nil', ', '.join(rect(r) for r in o['rects'])))
+    L.append('\t},')
+    for key, rs in (('lawns', lawns), ('turf', turf)):
+        L.append('\t%s = {' % key)
+        for i in range(0, len(rs), 6):
+            L.append('\t\t' + ' '.join(rect(r) + ',' for r in rs[i:i + 6]))
+        L.append('\t},')
+    L.append('\tpaths = {')
+    for i in range(0, len(segs), 6):
+        L.append('\t\t' + ' '.join(rect(s) + ',' for s in segs[i:i + 6]))
     L.append('\t},')
     L.append('}')
     open(path, 'w').write('\n'.join(L) + '\n')
 
 
-COLOURS = {'slc': '#4a8fd8', 'kerr': '#a8694a', 'dcc': '#8fa8bf', 'tenor': '#7a5aa8', 'generic': '#b8b4ac',
-           'brick': '#b07050', 'church': '#c8b48a', 'park': '#8fbf6a'}
+COLOURS = {'brutalist': '#a9a59b', 'buff': '#cdb68a', 'brick': '#a5583f', 'victorian': '#94422f', 'glass': '#6f8fa3',
+           'steel': '#b9bec4', 'concrete': '#a6a49d', 'gothic': '#cdbd92', 'deco': '#c6ba9f', 'stone': '#c4b8a0'}
 
 
-def draw(path, out):
-    x0, x1 = 130, 290
-    z0, z1 = -3405, -3165
-    s = 3.0
-    W, H = (x1 - x0) * s + 40, (z1 - z0) * s + 70
-    X = lambda x: 20 + (x - x0) * s
-    Z = lambda z: 50 + (z - z0) * s
-    o = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W:.0f}" height="{H:.0f}" font-family="Helvetica,Arial" font-size="11">',
-         f'<rect width="{W:.0f}" height="{H:.0f}" fill="#f4f2ee"/>',
-         '<text x="20" y="22" font-size="15" font-weight="bold">TMU campus: Dundas (bottom) to Gerrard (top), Yonge (left) to Church (right)</text>',
-         '<text x="20" y="38" fill="#555">Game studs. OSM buildings fitted per block; Gould St is the band across the middle. Data (c) OpenStreetMap contributors, ODbL.</text>']
-    o.append(f'<rect x="{X(140):.1f}" y="{Z(-3287):.1f}" width="{139 * s:.1f}" height="{24 * s:.1f}" fill="#d8d0c0"/>')
-    for ob in sorted(out, key=lambda q: q['kind'] != 'park'):
-        for r in ob['rects']:
-            o.append(f'<rect x="{X(r[0]):.1f}" y="{Z(r[1]):.1f}" width="{(r[2] - r[0]) * s:.1f}" height="{(r[3] - r[1]) * s:.1f}" fill="{COLOURS.get(ob["kind"], "#999")}" stroke="#555" stroke-width="0.3"/>')
-    for ob in out:
-        if ob['name'] and ob['kind'] != 'park' and ob['cells'] > 40:
-            r = max(ob['rects'], key=lambda q: (q[2] - q[0]) * (q[3] - q[1]))
-            o.append(f'<text x="{X((r[0] + r[2]) / 2):.1f}" y="{Z((r[1] + r[3]) / 2):.1f}" text-anchor="middle" font-size="9">{ob["name"][:26].replace("&", "&amp;")}</text>')
+def draw(path, area, bands, walks, buildings, lawns, turf, segs):
+    x0, z0, x1, z1 = area[0] - 60, area[1] - 60, area[2] + 60, area[3] + 1600
+    S = 900.0 / (x1 - x0)
+    sx = lambda x: (x - x0) * S + 10
+    sz = lambda z: (z - z0) * S + 40
+    o = ['<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" font-family="sans-serif">' % (920, sz(z1) + 20),
+         '<rect width="100%" height="100%" fill="#f4f2ee"/>',
+         '<text x="10" y="24" font-size="13">TMU at true scale (studs; north up). Generated by tools/geo/tmu_campus.py from OpenStreetMap.</text>']
+    for b in bands:
+        o.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="#d9d6d0"/>' % (sx(max(b[0], x0)), sz(max(b[1], z0)), (min(b[2], x1) - max(b[0], x0)) * S, (min(b[3], z1) - max(b[1], z0)) * S))
+    for b in walks:
+        o.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="#e8dcc0"/>' % (sx(b[0]), sz(b[1]), (b[2] - b[0]) * S, (b[3] - b[1]) * S))
+    for rs, col in ((lawns, '#9cc283'), (turf, '#5fa152')):
+        for r in rs:
+            o.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s"/>' % (sx(r[0]), sz(r[1]), (r[2] - r[0]) * S, (r[3] - r[1]) * S, col))
+    for b in buildings:
+        col = '#1f4e9c' if b['kind'] != 'building' else COLOURS.get(b['style'], '#999')
+        for r in b['rects']:
+            o.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s" stroke="#333" stroke-width="0.3"/>' % (sx(r[0]), sz(r[1]), (r[2] - r[0]) * S, (r[3] - r[1]) * S, col))
+    for s in segs:
+        o.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#c8b98f" stroke-width="%.1f"/>' % (sx(s[0]), sz(s[1]), sx(s[2]), sz(s[3]), max(0.6, s[4] * S)))
+    for b in buildings:
+        if b['kind'] != 'building' or b['sign']:
+            r = max(b['rects'], key=lambda r: (r[2] - r[0]) * (r[3] - r[1]))
+            o.append('<text x="%.1f" y="%.1f" font-size="8" text-anchor="middle">%s</text>' % (sx((r[0] + r[2]) / 2), sz((r[1] + r[3]) / 2), (b['sign'] or b['kind']).replace('&', '&amp;')))
     o.append('</svg>')
     open(path, 'w').write('\n'.join(o))
 

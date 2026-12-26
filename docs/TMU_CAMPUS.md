@@ -163,14 +163,23 @@ built only while someone is near (`EatonCentre/Lazy`).
   - World totals, same place, before this work → after: Toronto 106,929 →
     106,851; Transit 34,298 → 27,486; Highways 8,526 → 2,536; total 154,480 →
     141,603 parts (−12,877). Startup 7.2 s → 6.7 s, one run each.
-  - **Dundas station's east entrance now opens onto Gould St**, at x 212 on
-    the south side. Transit places entrances before the districts build. The
-    stretch made the campus's south block the nearest open land, so the
-    entrance's lot takes the middle of that block, and 6 of the 22 generic
-    buildings are not built in game. The offline run, which has no Transit,
-    still builds all 22. Before the stretch this entrance was east of Church,
-    south of Dundas (x 352, z −3061).
+  - Dundas station's east entrance had moved onto Gould St (x 212, south
+    side), because Transit places entrances before the districts build and the
+    stretch made the campus's south block the nearest open land.
+- Dundas station's east entrance moved to Dundas St (2026-12-24, approved):
+  - `Campus.claim` holds all open campus land until `Campus.build`, except
+    `T.DUNDAS_EAST_ENTRANCE` (x 184..236, z −3251..−3173: just east of 10
+    Dundas East, at Victoria St). Transit's search then puts the entrance at
+    x 212, z −3209, facing Dundas, with its mouth on the Dundas sidewalk
+    (z −3189). The land behind it stays held, so it can no longer face Gould.
+  - Checked offline with the real Toronto, Transit layout and Campus code: the
+    entrance lands there. The campus builds 16 of its 22 generic buildings
+    (500 parts), because the entrance lot covers 6 footprints between Victoria
+    and the DCC. No open cells are left on either block.
+  - A Studio run with only the hold (no open lot) left Dundas without an east
+    entrance at all. That is why the lot is kept open.
 - **Not yet tested in Studio:**
+  - the Dundas St entrance (offline only);
   - a non-resident refused at the lift ("Residents only");
   - a full ride on Line 1 (only checked that the Dundas tunnel and track
     stream in both ways and a train arrives);
