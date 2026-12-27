@@ -61,26 +61,17 @@ local function pane(folder, size, cf, colour, night)
 	return g
 end
 
--- A straight wall: points along it from a (u = 0) towards b, `out` the outward
--- normal. at(u, y, d) is a CFrame d studs out from the wall, facing out.
-local function wall(a, b)
+-- A straight wall from a (u = 0) towards b, `out` its outward normal.
+-- w:at(u, y, d) is a CFrame d studs out from the wall at height y, facing out.
+local function wallOut(a, b, out)
 	local t = (b - a).Unit
-	local out = V3(t.Z, 0, -t.X) -- right of the direction of travel...
 	return {
 		len = (b - a).Magnitude,
-		t = t,
-		at = function(self, u, y, d, outward)
-			local n = outward or self.out
-			local p = a + t * u + n * (d or 0)
-			return CFrame.lookAt(V3(p.X, y, p.Z), V3(p.X, y, p.Z) + n)
+		at = function(_, u, y, d)
+			local p = a + t * u + out * (d or 0)
+			return CFrame.lookAt(V3(p.X, y, p.Z), V3(p.X, y, p.Z) + out)
 		end,
-		out = out,
 	}
-end
-local function wallOut(a, b, out)
-	local w = wall(a, b)
-	w.out = out
-	return w
 end
 
 -- Points on a quarter circle: centre c, radius r, from direction d0 to d1
@@ -463,7 +454,9 @@ function YongeDundas.northEast(folder, boxes, rng)
 		end
 		if box[6] > 60 and box[4] > upperS and box[1] < 290 then
 			add({ box[1], box[2], box[3], box[4], box[5], NE.drumTop, box[7] })
-			add({ box[1], box[2], box[3], upperS, NE.drumTop, box[6], box[7] })
+			if upperS - box[2] > 1 then
+				add({ box[1], box[2], box[3], upperS, NE.drumTop, box[6], box[7] })
+			end
 		else
 			add(box)
 		end

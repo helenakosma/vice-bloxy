@@ -19,6 +19,7 @@ local TorontoLandmarks = require(World.TorontoLandmarks)
 local TorontoLayout = require(World.TorontoLayout)
 local Mall = require(World.Mall)
 local DowntownLandmarks = require(World.DowntownLandmarks)
+local YongeDundas = require(World.YongeDundas)
 local EatonCentre = require(World.EatonCentre)
 local RealBlocks = require(World.RealBlocks)
 local Campus = require(World.Campus)
@@ -467,9 +468,25 @@ function Toronto.build(ctx)
 	if not okEaton then
 		warn("[EatonCentre] failed to build: " .. tostring(errEaton))
 	end
-	DowntownLandmarks.sankofaSquare(ctx.makeFolder(folder, "SankofaSquare"), T.SANKOFA, rng)
-	DowntownLandmarks.screenBuilding(ctx.makeFolder(folder, "TenDundasEast"), T.DUNDAS_NE, 74, { "south", "west" }, "10 DUNDAS EAST", rng, { name = "PATTY JUNCTION", side = "sw" })
-	DowntownLandmarks.screenBuilding(ctx.makeFolder(folder, "YongeDundasNW"), T.DUNDAS_NW, 58, { "south", "east" }, nil, rng)
+	-- Its north edge is Dundas St's south sidewalk, which bends south-east to Victoria St.
+	local dundasHalf = Roads.KINDS.major.width / 2 + Roads.KINDS.major.walk
+	DowntownLandmarks.sankofaSquare(ctx.makeFolder(folder, "SankofaSquare"), T.SANKOFA, rng, function(x)
+		local z = T.streetZ("Dundas St", x)
+		return z and z + dundasHalf or T.SANKOFA.minZ
+	end)
+	-- The north corners at their real footprints and heights (TorontoLayout.DUNDAS_*_BOXES),
+	-- dressed on the corner box; without the data, the old single blocks.
+	-- Both are built from Street View (World/YongeDundas).
+	if T.DUNDAS_NE_BOXES then
+		YongeDundas.northEast(ctx.makeFolder(folder, "TenDundasEast"), T.DUNDAS_NE_BOXES, rng)
+	else
+		DowntownLandmarks.screenBuilding(ctx.makeFolder(folder, "TenDundasEast"), T.DUNDAS_NE, 74, { "south", "west" }, "10 DUNDAS EAST", rng, { name = "PATTY JUNCTION", side = "sw" })
+	end
+	if T.DUNDAS_NW_BOXES then
+		YongeDundas.northWest(ctx.makeFolder(folder, "YongeDundasNW"), rng)
+	else
+		DowntownLandmarks.screenBuilding(ctx.makeFolder(folder, "YongeDundasNW"), T.DUNDAS_NW, 58, { "south", "east" }, nil, rng)
+	end
 	-- The TMU campus block, Dundas to Gerrard (World/Campus, docs/TMU_CAMPUS.md).
 	-- Its own random stream, so it draws nothing from the district's.
 	local okCampus, errCampus = pcall(Campus.build, ctx.makeFolder(folder, "TMU"), Random.new(1986 + 303))

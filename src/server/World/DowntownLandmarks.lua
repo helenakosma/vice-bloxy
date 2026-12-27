@@ -17,6 +17,7 @@ local Util = require(script.Parent.Util)
 local Billboards = require(script.Parent.Billboards)
 local Props = require(script.Parent.Props)
 local Kit = require(script.Parent.StationKit)
+local RealBlocks = require(script.Parent.RealBlocks)
 
 local Landmarks = {}
 
@@ -68,22 +69,53 @@ end
 ---------------------------------------------------------------------------
 -- Sankofa Square
 ---------------------------------------------------------------------------
-function Landmarks.sankofaSquare(folder, rect, rng)
+-- edge (optional): x -> the z of the square's north edge there (Dundas St's
+-- south sidewalk, which bends south-east across the rect's north-east corner).
+function Landmarks.sankofaSquare(folder, rect, rng, edge)
 	local x0, x1, z0, z1 = rect.minX, rect.maxX, rect.minZ, rect.maxZ
 	local W, L = x1 - x0, z1 - z0
 	local cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
-	-- Granite paving with a darker grid.
-	solid(folder, V3(W, 1, L), V3(cx, KERB - 0.5, cz), C(186, 182, 176), M.Granite)
-	for x = x0 + 10, x1 - 10, 10 do
-		deco(folder, V3(0.5, 0.05, L), V3(x, KERB + 0.03, cz), C(120, 116, 112), M.Granite).CastShadow = false
+	local function north(xa, xb)
+		-- The square's north edge over [xa, xb]: the furthest south it gets.
+		if not edge then
+			return z0
+		end
+		return math.clamp(math.max(edge(xa), edge(xb), z0), z0, z1 - 20)
+	end
+	-- Granite paving with a darker grid, in strips that step down with Dundas.
+	local STRIP = 12
+	local xs = x0
+	while xs < x1 - 0.01 do
+		local xe = math.min(x1, xs + STRIP)
+		local zn = north(xs, xe)
+		solid(folder, V3(xe - xs, 1, z1 - zn), V3((xs + xe) / 2, KERB - 0.5, (zn + z1) / 2), C(186, 182, 176), M.Granite)
+		if xe < x1 - 5 then
+			deco(folder, V3(0.5, 0.05, z1 - zn), V3(xe, KERB + 0.03, (zn + z1) / 2), C(120, 116, 112), M.Granite).CastShadow = false
+		end
+		xs = xe
 	end
 	for z = z0 + 10, z1 - 10, 10 do
-		deco(folder, V3(W, 0.05, 0.5), V3(cx, KERB + 0.03, z), C(120, 116, 112), M.Granite).CastShadow = false
+		-- Grid lines run west from Yonge as far as the paving reaches at that z.
+		local xe = x1
+		if edge then
+			xe = x0
+			while xe + STRIP <= x1 and north(xe, xe + STRIP) <= z do
+				xe += STRIP
+			end
+		end
+		if xe - x0 > 4 then
+			deco(folder, V3(xe - x0, 0.05, 0.5), V3((x0 + xe) / 2, KERB + 0.03, z), C(120, 116, 112), M.Granite).CastShadow = false
+		end
 	end
+	-- The stage stands at the east end, south of the bend.
+	local sz0 = north(x1 - 28, x1)
 	-- Fountain jets in the middle (water shooting up from the paving).
 	local jx0, jx1 = x0 + 26, x1 - 40
 	for jx = jx0, jx1, 9 do
-		for jz = z0 + 18, z1 - 22, 11 do
+		for jz = rect.minZ + 18, z1 - 22, 11 do
+			if jz < north(jx - 2, jx + 2) + 6 then
+				continue
+			end
 			local jet = deco(folder, V3(1.2, 0.1, 1.2), V3(jx, KERB + 0.06, jz), C(120, 200, 230), M.Neon)
 			jet.CastShadow = false
 			local water = Instance.new("ParticleEmitter")
@@ -103,6 +135,8 @@ function Landmarks.sankofaSquare(folder, rect, rng)
 	-- Stage at the east end: platform, truss, roof, screen behind, speakers.
 	local sx0 = x1 - 28
 	local stageCX = (sx0 + x1) / 2
+	do
+	local z0, L, cz = sz0, z1 - sz0, (sz0 + z1) / 2
 	solid(folder, V3(26, 2.4, L - 16), V3(stageCX, KERB + 1.2, cz), C(40, 40, 44), M.Wood)
 	for _, z in ipairs({ z0 + 9, z1 - 9 }) do
 		solid(folder, V3(1.4, 22, 1.4), V3(sx0 + 2, KERB + 11, z), C(60, 62, 66), M.DiamondPlate)
@@ -120,6 +154,7 @@ function Landmarks.sankofaSquare(folder, rect, rng)
 		light.Brightness = 2
 		light.Parent = spot
 	end
+	end
 	-- Steel and glass canopies along the Yonge edge.
 	for _, z in ipairs({ z0 + 18, z1 - 18 }) do
 		for _, x in ipairs({ x0 + 4, x0 + 22 }) do
@@ -136,13 +171,13 @@ function Landmarks.sankofaSquare(folder, rect, rng)
 		local p = V3(x0 + 40, KERB, z)
 		Kit.bench(folder, CFrame.lookAt(p, p + V3(0, 0, z < cz and 1 or -1)))
 	end
-	for _, p in ipairs({ Vector2.new(x0 + 8, z0 + 8), Vector2.new(x0 + 8, z1 - 30), Vector2.new(x1 - 34, z0 + 6) }) do
+	for _, p in ipairs({ Vector2.new(x0 + 8, z0 + 8), Vector2.new(x0 + 8, z1 - 30), Vector2.new(x1 - 34, north(x1 - 38, x1 - 30) + 6) }) do
 		solid(folder, V3(6, 2, 6), V3(p.X, KERB + 1, p.Y), C(150, 144, 136), M.Granite)
 		Props.tree(folder, p, rng, 1)
 	end
 	sign(folder, CFrame.lookAt(V3(x0 + 13, KERB + 2.2, z0 + 1.5), V3(x0 + 13, KERB + 2.2, z0 - 4)), V3(22, 3, 0.6), "SANKOFA SQUARE", C(250, 200, 40), C(20, 20, 24))
 	-- Light poles.
-	for _, p in ipairs({ V3(x0 + 2, 0, z0 + 2), V3(x0 + 2, 0, z1 - 2), V3(sx0 - 4, 0, z0 + 2), V3(sx0 - 4, 0, z1 - 2) }) do
+	for _, p in ipairs({ V3(x0 + 2, 0, z0 + 2), V3(x0 + 2, 0, z1 - 2), V3(sx0 - 4, 0, north(sx0 - 6, sx0 - 2) + 2), V3(sx0 - 4, 0, z1 - 2) }) do
 		solid(folder, V3(0.8, 20, 0.8), V3(p.X, KERB + 10, p.Z), C(60, 62, 66), M.Metal)
 		local head = deco(folder, V3(2, 0.8, 2), V3(p.X, KERB + 20.4, p.Z), C(255, 246, 228), M.Neon)
 		local light = Instance.new("SpotLight")
@@ -159,15 +194,40 @@ end
 ---------------------------------------------------------------------------
 -- A commercial block whose `faces` ("north", "south", "east", "west") are covered
 -- in giant screens above lit shopfronts.
-function Landmarks.screenBuilding(folder, rect, height, faces, name, rng, corner)
+--
+-- opts (optional): the real building instead of one block. masses: its boxes
+-- ({ x0, z0, x1, z1, y0, y1, faces }, built by World/RealBlocks in `style`,
+-- `colour`, `levels`); rect is then the part of it the shops and screens dress
+-- (the corner), with heights = { south = n, ... }: how high each dressed face goes.
+local function lower(boxes)
+	-- The dressing brings its own shopfronts: the boxes' street faces (upper case)
+	-- keep their windows but not RealBlocks' shopfronts.
+	local out = {}
+	for i, b in ipairs(boxes) do
+		out[i] = { b[1], b[2], b[3], b[4], b[5], b[6], b[7] == "^" and "^" or string.lower(b[7] or "") }
+	end
+	return out
+end
+
+function Landmarks.screenBuilding(folder, rect, height, faces, name, rng, corner, opts)
 	local x0, x1, z0, z1 = rect.minX, rect.maxX, rect.minZ, rect.maxZ
 	local cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
 	local W, L = x1 - x0 - 2, z1 - z0 - 2
-	solid(folder, V3(W, height, L), V3(cx, height / 2, cz), C(40, 42, 48), M.Concrete)
-	deco(folder, V3(W + 1, 1.2, L + 1), V3(cx, height + 0.6, cz), C(24, 24, 28), M.Metal)
+	if opts and opts.masses then
+		local model = Util.buildingModel(folder, "Real")
+		RealBlocks.buildBuilding(model, { id = opts.id or "landmark", style = opts.style or "glass", levels = opts.levels or 6, boxes = lower(opts.masses), colour = opts.colour }, {}, {}, rng, true)
+		W, L = x1 - x0, z1 - z0
+	else
+		solid(folder, V3(W, height, L), V3(cx, height / 2, cz), C(40, 42, 48), M.Concrete)
+		deco(folder, V3(W + 1, 1.2, L + 1), V3(cx, height + 0.6, cz), C(24, 24, 28), M.Metal)
+	end
+	local heightOf = function(f)
+		return (opts and opts.heights and opts.heights[f]) or height
+	end
 	local names = { "CITY CINEMAS", "BURGER BAR", "SNEAKER VAULT", "NOVA X", "PIZZA PALACE", "ARCADE 6IX", "TACO TUNNEL", "SOUND LAB" }
 	for _, f in ipairs(faces) do
 		local dir, along, len
+		local height = heightOf(f)
 		if f == "south" then
 			dir, along, len = V3(0, 0, 1), V3(1, 0, 0), W
 		elseif f == "north" then
@@ -178,7 +238,7 @@ function Landmarks.screenBuilding(folder, rect, height, faces, name, rng, corner
 			dir, along, len = V3(-1, 0, 0), V3(0, 0, 1), L
 		end
 		local half = (dir.X ~= 0) and W / 2 or L / 2
-		local base = V3(cx, 0, cz) + dir * (half + 0.2)
+		local base = V3(cx, 0, cz) + dir * (half + (opts and opts.masses and 0.6 or 0.2))
 		local function at(u, y)
 			local p = base + along * u + V3(0, y, 0)
 			return CFrame.lookAt(p, p + dir)
@@ -205,15 +265,20 @@ function Landmarks.screenBuilding(folder, rect, height, faces, name, rng, corner
 		ticker.CastShadow = false
 		Util.sign(ticker, Front, "LIVE AT YONGE & DUNDAS  ·  NEW SEASON SALE  ·  CONCERT TONIGHT  ·  ", C(255, 80, 60), Enum.Font.Code).LightInfluence = 0
 	end
-	if name then
+	if name and opts and opts.masses then
+		-- On the south face, under the top of the corner mass.
+		local y = heightOf("south") - 8
+		sign(folder, CFrame.lookAt(V3(cx, y, z1 + 1.2), V3(cx, y, z1 + 10)), V3(math.min(W - 10, 60), 6, 0.6), name, C(20, 20, 24), C(255, 255, 255))
+	elseif name then
 		sign(folder, CFrame.lookAt(V3(cx, height + 6, z1 - 6), V3(cx, height + 6, z1 + 4)), V3(math.min(W - 10, 60), 6, 0.6), name, C(20, 20, 24), C(255, 255, 255))
 	end
 	-- A corner restaurant: a two-storey glass box wrapping the corner that faces
 	-- the intersection (corner = { name, side = "sw" | "se" }).
 	if corner then
 		local sx = corner.side == "se" and 1 or -1
-		local ex = sx > 0 and x1 - 1 or x0 + 1 -- the building's outer edge (x)
-		local ez = z1 - 1 -- south face
+		local inset = (opts and opts.masses) and 0 or 1 -- the real boxes stand on the lot line
+		local ex = sx > 0 and x1 - inset or x0 + inset -- the building's outer edge (x)
+		local ez = z1 - inset -- south face
 		local w, d, h = 34, 30, 24
 		local bx, bz = ex - sx * w / 2, ez - d / 2
 		-- Warm-lit glazing (plastic reads better than Glass at night) with black
@@ -243,6 +308,56 @@ function Landmarks.screenBuilding(folder, rect, height, faces, name, rng, corner
 		sign(folder, CFrame.lookAt(V3(fx, KERB + h - 4, bz), V3(fx + sx * 10, KERB + h - 4, bz)), V3(d - 6, 4, 0.4), corner.name, red, C(255, 248, 232))
 		-- Awning over the corner door.
 		deco(folder, V3(10, 0.5, 4), V3(ex - sx * 6, KERB + 10.5, ez + 2.6), red, M.Fabric)
+	end
+	CollectionService:AddTag(folder, "BillboardCanyon")
+end
+
+-- The north-west corner of Yonge & Dundas: a four-storey stone block with shops
+-- below, a curved red screen round its top corner and a steel frame of
+-- billboards on the roof above the corner. rect: the corner box; boxes: the
+-- whole building (TorontoLayout.DUNDAS_NW_BOXES), the corner on its south-east.
+function Landmarks.dundasCorner(folder, rect, boxes, rng)
+	local model = Util.buildingModel(folder, "Real")
+	RealBlocks.buildBuilding(model, { id = "dundasNW", style = "stone", levels = 4, boxes = boxes, colour = { 214, 200, 170 } },
+		{ s = "Dundas St", e = "Yonge St", w = "Bay St", n = "Edward St" }, { ["Dundas St"] = true, ["Yonge St"] = true }, rng, true)
+	local ex, ez = rect.maxX, rect.maxZ -- the corner
+	local top = 0
+	for _, b in ipairs(boxes) do
+		if b[1] < ex and b[3] > ex - 1 and b[2] < ez and b[4] > ez - 1 then
+			top = math.max(top, b[6])
+		end
+	end
+	top = top > 0 and top or 50
+	-- The corner screen: a panel on each face and one across the corner (cut at 45
+	-- degrees), the top storey's height, red frames.
+	local sh = math.min(16, top * 0.3)
+	local sy = top - 2 - sh / 2
+	local red = C(176, 30, 34)
+	local cut = 10
+	local southCF = CFrame.lookAt(V3(ex - cut - 14, sy, ez + 0.9), V3(ex - cut - 14, sy, ez + 10))
+	local eastCF = CFrame.lookAt(V3(ex + 0.9, sy, ez - cut - 14), V3(ex + 10, sy, ez - cut - 14))
+	for _, cf in ipairs({ southCF, eastCF }) do
+		deco(folder, V3(30, sh + 1.6, 0.6), cf * CFrame.new(0, 0, 0.5), red, M.Metal)
+		screen(folder, cf * CFrame.new(0, 0, -0.3), 28, sh, rng)
+	end
+	local diag = CFrame.lookAt(V3(ex - cut / 2 + 2.2, sy, ez - cut / 2 + 2.2), V3(ex + 10, sy, ez + 10))
+	deco(folder, V3(cut * 1.42 + 2, sh + 1.6, 0.6), diag * CFrame.new(0, 0, 0.5), red, M.Metal)
+	screen(folder, diag * CFrame.new(0, 0, -0.3), cut * 1.42, sh, rng)
+	-- Billboard frame on the roof: four posts and two boards, facing the square
+	-- (south) and Yonge (east).
+	local fw, fh = 34, 18
+	local fy = top + 6 + fh / 2
+	local steel = C(70, 72, 76)
+	for _, p in ipairs({ { ex - 4, ez - 4 }, { ex - 4 - fw, ez - 4 }, { ex - 4, ez - 4 - fw }, { ex - 4 - fw, ez - 4 - fw } }) do
+		solid(folder, V3(1.2, fh + 6, 1.2), V3(p[1], top + (fh + 6) / 2, p[2]), steel, M.Metal)
+	end
+	deco(folder, V3(fw + 2, 1, 1), V3(ex - 4 - fw / 2, top + 5.5, ez - 4), steel, M.Metal)
+	deco(folder, V3(1, 1, fw + 2), V3(ex - 4, top + 5.5, ez - 4 - fw / 2), steel, M.Metal)
+	for _, cf in ipairs({
+		CFrame.lookAt(V3(ex - 4 - fw / 2, fy, ez - 3), V3(ex - 4 - fw / 2, fy, ez + 10)),
+		CFrame.lookAt(V3(ex - 3, fy, ez - 4 - fw / 2), V3(ex + 10, fy, ez - 4 - fw / 2)),
+	}) do
+		screen(folder, cf, fw - 2, fh, rng)
 	end
 	CollectionService:AddTag(folder, "BillboardCanyon")
 end
