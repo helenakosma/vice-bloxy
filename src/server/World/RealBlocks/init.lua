@@ -48,72 +48,85 @@ local RETAIL = { ["Yonge St"] = true, ["King St"] = true, ["Queen St"] = true, [
 local COPPER = C(92, 140, 118)
 
 ---------------------------------------------------------------------------
--- Treatments. body: the box itself; bands: one per storey (or per few storeys on
--- tall boxes, at most `cap`) wrapped round the box: windows on masonry, spandrels
--- on curtain walls. ratio: band height as a share of the storey.
+-- Architecture (docs/TORONTO_BLOCKS.md, "Looks"). Each style is a facade type:
+--   punched  masonry walls with windows set in rows (brick and stone, painted
+--            brick, the heritage blocks): a window per bay on the open sides,
+--            or, on a big face, a dark band per storey behind wall piers.
+--   bands    a band per storey wrapped round the box: spandrels on curtain
+--            walls, ribbon windows on precast concrete.
+--   balcony  condo glass with the white slab edge of every floor standing out.
+--   strips   vertical dark glass between piers (the marble tower, TMU's brutalism).
+-- body: wall colours (a building's own OSM building:colour wins), picked per
+-- building by its id; trim: sills and cornices; glass: window colour.
 ---------------------------------------------------------------------------
+local GLASS_DARK = C(44, 52, 60)
 local STYLES = {
-	glass = {
-		body = { C(78, 100, 114), C(92, 108, 116), C(70, 86, 92), C(84, 98, 104) }, material = M.Glass, reflect = 0.35,
-		band = C(70, 74, 80), bandMaterial = M.Metal, ratio = 0.12, cap = 14, roof = "plant",
+	glass = { -- office curtain wall
+		facade = "bands", body = { C(72, 92, 106), C(54, 64, 72), C(88, 108, 118), C(44, 52, 60), C(104, 124, 134) }, material = M.Glass, reflect = 0.35,
+		band = C(58, 62, 68), bandMaterial = M.Metal, ratio = 0.1, cap = 24, roof = "plant",
+	},
+	condo = { -- point tower: glass with the floor slabs and balconies showing white
+		facade = "balcony", body = { C(118, 148, 158), C(96, 126, 138), C(136, 156, 162), C(84, 108, 118), C(70, 86, 96) }, material = M.Glass, reflect = 0.3,
+		band = C(232, 232, 228), bandMaterial = M.Concrete, cap = 40, roof = "plant",
 	},
 	mies = { -- black steel, bronze glass
-		body = { C(58, 50, 42) }, material = M.Glass, reflect = 0.22,
-		band = C(22, 22, 24), bandMaterial = M.Metal, ratio = 0.22, cap = 18, roof = "flat", base = C(22, 22, 24),
+		facade = "bands", body = { C(58, 50, 42) }, material = M.Glass, reflect = 0.22,
+		band = C(22, 22, 24), bandMaterial = M.Metal, ratio = 0.22, cap = 24, roof = "flat", base = C(22, 22, 24),
 	},
 	ribbed = { -- white marble piers with dark glass strips
-		body = { C(232, 230, 224) }, material = M.Marble, strips = C(40, 46, 54), roof = "flat",
+		facade = "strips", body = { C(232, 230, 224) }, material = M.Marble, strips = C(40, 46, 54), roof = "flat",
 	},
 	gold = {
-		body = { C(198, 160, 70) }, material = M.Glass, reflect = 0.55,
-		band = C(150, 118, 50), bandMaterial = M.Metal, ratio = 0.1, cap = 12, roof = "flat",
+		facade = "bands", body = { C(198, 160, 70) }, material = M.Glass, reflect = 0.55,
+		band = C(150, 118, 50), bandMaterial = M.Metal, ratio = 0.1, cap = 16, roof = "flat",
 	},
 	steel = {
-		body = { C(186, 190, 196) }, material = M.Metal,
+		facade = "bands", body = { C(186, 190, 196) }, material = M.Metal,
 		band = C(46, 54, 62), bandMaterial = M.Glass, ratio = 0.5, cap = 16, windows = true, roof = "plant",
 	},
 	granite = {
-		body = { C(124, 46, 42) }, material = M.Granite,
+		facade = "bands", body = { C(124, 46, 42) }, material = M.Granite,
 		band = C(40, 40, 46), bandMaterial = M.Glass, ratio = 0.5, cap = 16, windows = true, roof = "plant",
 	},
+	concrete = { -- post-war precast: ribbon windows
+		facade = "bands", body = { C(176, 172, 164), C(156, 154, 148), C(190, 186, 176), C(140, 138, 132) }, material = M.Concrete,
+		band = C(52, 58, 66), bandMaterial = M.Glass, ratio = 0.42, cap = 30, windows = true, roof = "plant", texture = "concrete_stained",
+	},
 	deco = {
-		body = { C(198, 186, 160) }, material = M.Limestone,
-		band = C(44, 46, 52), bandMaterial = M.Glass, ratio = 0.45, cap = 14, windows = true, cornice = true, texture = "limestone",
+		facade = "punched", body = { C(198, 186, 160) }, material = M.Limestone, trim = C(170, 160, 138), cornice = true, texture = "limestone",
 	},
 	chateau = {
-		body = { C(184, 166, 136) }, material = M.Limestone,
-		band = C(44, 46, 52), bandMaterial = M.Glass, ratio = 0.45, cap = 14, windows = true, cornice = true, roof = "copper", texture = "limestone",
+		facade = "punched", body = { C(184, 166, 136) }, material = M.Limestone, trim = C(150, 134, 108), cornice = true, roof = "copper", texture = "limestone",
 	},
-	stone = {
-		body = { C(196, 184, 160), C(176, 168, 152), C(160, 150, 135), C(205, 195, 175) }, material = M.Limestone,
-		band = C(44, 46, 52), bandMaterial = M.Glass, ratio = 0.45, cap = 14, windows = true, cornice = true, texture = "limestone",
+	stone = { -- heritage limestone and sandstone
+		facade = "punched", body = { C(200, 188, 162), C(178, 168, 150), C(162, 150, 134), C(208, 196, 174), C(186, 160, 128) }, material = M.Limestone,
+		trim = C(222, 214, 196), cornice = true, texture = "limestone",
 	},
-	concrete = {
-		body = { C(168, 166, 160), C(150, 148, 142), C(186, 182, 172) }, material = M.Concrete,
-		band = C(52, 58, 66), bandMaterial = M.Glass, ratio = 0.42, cap = 16, windows = true, roof = "plant",
+	brick = { -- Victorian and Edwardian main-street brick: red, brown and Toronto's buff
+		facade = "punched", body = { C(146, 70, 52), C(128, 60, 46), C(160, 92, 66), C(110, 62, 48), C(196, 170, 122), C(150, 98, 72), C(136, 76, 60) }, material = M.Brick,
+		trim = C(222, 214, 196), cornice = true, texture = "brick_red",
 	},
-	brick = {
-		body = { C(122, 64, 48), C(140, 78, 58), C(105, 58, 44), C(150, 95, 70) }, material = M.Brick,
-		band = C(40, 44, 50), bandMaterial = M.Glass, ratio = 0.45, cap = 10, windows = true, cornice = true, texture = "brick_red",
+	painted = { -- painted and rendered fronts
+		facade = "punched", body = { C(232, 228, 218), C(214, 204, 182), C(62, 62, 64), C(150, 150, 146), C(196, 176, 140), C(118, 136, 146), C(170, 70, 56) }, material = M.SmoothPlastic,
+		trim = C(240, 238, 232), cornice = true,
 	},
 	victorian = { -- 1890s red brick with a copper roof (the flatiron)
-		body = { C(146, 66, 48) }, material = M.Brick,
-		band = C(40, 44, 50), bandMaterial = M.Glass, ratio = 0.5, cap = 8, windows = true, cornice = true, roof = "copper", texture = "brick_red",
+		facade = "punched", body = { C(146, 66, 48) }, material = M.Brick, trim = C(214, 200, 170), cornice = true, roof = "copper", texture = "brick_red",
 	},
 	buff = { -- 1960s buff brick with stone trim (TMU's Kerr Hall and its neighbours)
-		body = { C(204, 182, 138), C(194, 172, 130) }, material = M.Brick,
-		band = C(46, 52, 58), bandMaterial = M.Glass, ratio = 0.42, cap = 10, windows = true, cornice = true, texture = "limestone",
+		facade = "punched", body = { C(204, 182, 138), C(194, 172, 130) }, material = M.Brick, trim = C(220, 214, 200), cornice = true, texture = "limestone",
 	},
 	brutalist = { -- board-formed and precast concrete, deep vertical slots (TMU's Library, Podium, Jorgenson)
-		body = { C(172, 168, 158), C(160, 156, 146) }, material = M.Concrete, strips = C(44, 48, 54), roof = "plant", texture = "concrete_stained",
+		facade = "strips", body = { C(172, 168, 158), C(160, 156, 146) }, material = M.Concrete, strips = C(44, 48, 54), roof = "plant", texture = "concrete_stained",
 	},
 	gothic = { -- buff brick church, few tall windows, green copper roof and spire
-		body = { C(206, 188, 146) }, material = M.Brick,
-		band = C(52, 58, 70), bandMaterial = M.Glass, ratio = 0.3, cap = 3, windows = true, roof = "copper", spire = COPPER,
+		facade = "punched", body = { C(206, 188, 146) }, material = M.Brick, trim = C(180, 164, 128), tall = true, roof = "copper", spire = COPPER,
 	},
 }
 STYLES.chateau.spire = COPPER
 STYLES.victorian.spire = COPPER
+-- Low masonry on a retail street gets shopfronts.
+local SHOPS = { punched = true }
 
 -- A stable number from a building id, so colours don't change between servers.
 local function hash(s)
@@ -233,10 +246,9 @@ local function storeysIn(b, building, top)
 	return math.max(1, math.floor(building.levels * (b[6] - b[5]) / math.max(top, 1) + 0.5))
 end
 
+-- Bands wrapped round the box, one per storey (at most `cap`). Balconies stand
+-- out 1.5 studs as thin white slabs; spandrels and ribbon windows sit flush.
 local function bands(model, b, st, n)
-	if not st.band then
-		return
-	end
 	local w, d = b[3] - b[1], b[4] - b[2]
 	if w < 4 or d < 4 then
 		return
@@ -248,11 +260,13 @@ local function bands(model, b, st, n)
 	end
 	local count = math.min(n, st.cap or 12)
 	local step = span / count
-	local h = math.max(0.5, step * (st.ratio or 0.45))
+	local balcony = st.facade == "balcony"
+	local h = balcony and 0.9 or math.max(0.5, step * (st.ratio or 0.45))
+	local grow = balcony and 3 or 0.3
 	local cx, cz = (b[1] + b[3]) / 2, (b[2] + b[4]) / 2
 	for i = 0, count - 1 do
-		local y = from + step * (i + 0.55)
-		local band = Util.deco(model, V3(w + 0.3, h, d + 0.3), CFrame.new(cx, y, cz), st.band, st.bandMaterial)
+		local y = balcony and from + step * (i + 1) - h / 2 or from + step * (i + 0.55)
+		local band = Util.deco(model, V3(w + grow, h, d + grow), CFrame.new(cx, y, cz), st.band, st.bandMaterial)
 		band.CastShadow = false
 		if st.windows then
 			band.Reflectance = 0.18
@@ -261,7 +275,93 @@ local function bands(model, b, st, n)
 	end
 end
 
--- Vertical dark glass strips between marble piers (the white tower's look).
+-- The open sides of a box: from the data (faces in upper and lower case) where the
+-- area has them, else every side not against another box of the same building
+-- (the campuses' many-rectangle footprints).
+local function openSides(b, boxes, exposure)
+	if exposure then
+		return b[7] or ""
+	end
+	local out = ""
+	local y = (b[5] + b[6]) / 2
+	local cx, cz = (b[1] + b[3]) / 2, (b[2] + b[4]) / 2
+	for _, s in ipairs({ { "N", cx, b[2] - 1 }, { "S", cx, b[4] + 1 }, { "W", b[1] - 1, cz }, { "E", b[3] + 1, cz } }) do
+		local shut = false
+		for _, o in ipairs(boxes) do
+			if o ~= b and o[7] ~= "^" and s[2] > o[1] and s[2] < o[3] and s[3] > o[2] and s[3] < o[4] and y >= o[5] and y <= o[6] then
+				shut = true
+				break
+			end
+		end
+		if not shut then
+			out ..= string.lower(s[1])
+		end
+	end
+	return out
+end
+
+-- Punched windows on the open sides: rows of single windows (a part each), or
+-- on a face that would take more than MAX_WINDOWS, a dark band per storey with
+-- wall piers in front (rows + bays + 1 parts), which reads the same from the street.
+local MAX_WINDOWS = 36
+local function punched(model, b, st, n, body, sides)
+	local from = b[5] < 1 and GROUND_H or b[5]
+	local rows = b[5] < 1 and math.max(1, n - 1) or n
+	local span = b[6] - from - 2
+	if span < 5 or sides == "" then
+		return
+	end
+	rows = math.min(rows, 40)
+	local sh = span / rows
+	local wh = math.clamp(sh * (st.tall and 0.75 or 0.52), 3, st.tall and 30 or 9)
+	local ww = math.clamp(sh * 0.36, 2.6, 5)
+	local bay = ww * (st.tall and 3.2 or 2.2)
+	local glass = st.glass or GLASS_DARK
+	for letter in string.gmatch(sides, "%a") do
+		local out, centre, length = face(b, string.upper(letter))
+		if length >= 8 then
+			local bays = math.max(1, math.floor((length - 3) / bay))
+			local along = Vector2.new(-out.Y, out.X)
+			local alongX = math.abs(out.X) < 0.5
+			local function sized(l, h, t)
+				return alongX and V3(l, h, t) or V3(t, h, l)
+			end
+			if bays * rows <= MAX_WINDOWS then
+				for r = 0, rows - 1 do
+					local y = from + sh * r + sh * 0.44
+					for k = 0, bays - 1 do
+						local p = centre + along * (-length / 2 + length * (k + 0.5) / bays) + out * 0.1
+						local win = Util.deco(model, sized(ww, wh, 0.3), CFrame.new(p.X, y, p.Y), glass, M.Glass)
+						win.Reflectance = 0.2
+						win.CastShadow = false
+						Util.nightWindow(win, 0.35)
+					end
+				end
+			else
+				local y0 = from + sh * 0.44 - wh / 2
+				local y1 = from + sh * (rows - 1) + sh * 0.44 + wh / 2
+				for r = 0, rows - 1 do
+					local p = centre + out * 0.1
+					local band = Util.deco(model, sized(length - 1, wh, 0.3), CFrame.new(p.X, from + sh * r + sh * 0.44, p.Y), glass, M.Glass)
+					band.Reflectance = 0.2
+					band.CastShadow = false
+					Util.nightWindow(band, 0.35)
+				end
+				local pierW = length / bays - ww
+				for k = 0, bays do
+					local p = centre + along * (-length / 2 + length * k / bays) + out * 0.25
+					Util.deco(model, sized(pierW, y1 - y0, 0.5), CFrame.new(p.X, (y0 + y1) / 2, p.Y), body, st.material).CastShadow = false
+				end
+			end
+			-- Cornice: a ledge along the top of the face.
+			if st.cornice then
+				local p = centre + out * 0.6
+				Util.deco(model, sized(length + 1.2, 1.2, 1.2), CFrame.new(p.X, b[6] - 0.6, p.Y), st.trim or Util.shade(body, 0.78), M.Concrete)
+			end
+		end
+	end
+end
+
 local function strips(model, b, st)
 	local from = b[5] < 1 and GROUND_H or b[5]
 	local h = b[6] - from - 1
@@ -284,12 +384,47 @@ local function strips(model, b, st)
 	end
 end
 
-local function roofOf(model, b, st, rng)
+local function wedge(model, size, cf, colour, material)
+	local p = Instance.new("WedgePart")
+	p.Anchored = true
+	p.Size = size
+	p.CFrame = cf
+	p.Color = colour
+	p.Material = material
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Parent = model
+	Util.tick()
+	return p
+end
+
+local SHINGLE = C(74, 72, 76)
+
+local function roofOf(model, b, st, building, body)
 	local w, d = b[3] - b[1], b[4] - b[2]
 	local cx, cz = (b[1] + b[3]) / 2, (b[2] + b[4]) / 2
 	local top = b[6]
-	if st.cornice then
-		Util.deco(model, V3(w + 1.2, 1.2, d + 1.2), CFrame.new(cx, top + 0.6, cz), Util.shade(st.body[1], 0.78), M.Concrete)
+	local shape = building.roof
+	local roofColour = building.roofColour and C(building.roofColour[1], building.roofColour[2], building.roofColour[3]) or SHINGLE
+	if shape and math.min(w, d) >= 6 and top < 120 then
+		if shape == "dome" then
+			local s = math.min(w, d) * 0.9
+			Util.deco(model, V3(s, s, s), CFrame.new(cx, top, cz), building.roofColour and roofColour or COPPER, M.CorrodedMetal, Enum.PartType.Ball)
+			return
+		end
+		-- Gable (hips drawn as gables): ridge along the long side, two wedges
+		-- whose high backs meet at the ridge.
+		local long, short = math.max(w, d), math.min(w, d)
+		local rise = math.min(short * 0.36, 16)
+		local y = top + rise / 2
+		if w >= d then
+			wedge(model, V3(long, rise, short / 2), CFrame.new(cx, y, cz - short / 4), roofColour, M.Slate)
+			wedge(model, V3(long, rise, short / 2), CFrame.new(cx, y, cz + short / 4) * CFrame.Angles(0, math.pi, 0), roofColour, M.Slate)
+		else
+			wedge(model, V3(long, rise, short / 2), CFrame.new(cx - short / 4, y, cz) * CFrame.Angles(0, math.pi / 2, 0), roofColour, M.Slate)
+			wedge(model, V3(long, rise, short / 2), CFrame.new(cx + short / 4, y, cz) * CFrame.Angles(0, -math.pi / 2, 0), roofColour, M.Slate)
+		end
+		return
 	end
 	if st.roof == "plant" and w > 10 and d > 10 then
 		Util.deco(model, V3(w * 0.5, 6, d * 0.5), CFrame.new(cx, top + 3, cz), C(120, 120, 118), M.Metal)
@@ -305,11 +440,11 @@ end
 -- Street level: shopfronts on the retail streets for low masonry buildings,
 -- otherwise a lit lobby across the face.
 local function streetLevel(model, b, st, building, block, retail, rng)
-	for letter in string.gmatch(b[7] or "", "%a") do
+	for letter in string.gmatch(b[7] or "", "%u") do
 		local out, centre, length = face(b, letter)
 		local street = block[string.lower(letter)]
 		if length >= 12 then
-			local low = building.levels <= 8 and (st == STYLES.brick or st == STYLES.stone or st == STYLES.concrete or st == STYLES.victorian)
+			local low = building.levels <= 8 and (SHOPS[st.facade] or st == STYLES.concrete)
 			if low and retail[street] then
 				local along = Vector2.new(-out.Y, out.X)
 				local n = math.clamp(math.floor(length / 26), 1, 3)
@@ -349,9 +484,9 @@ local function spire(model, b, colour)
 	Util.deco(model, V3(n, h * 0.1, n), CFrame.new(cx, y + h * 0.05, cz), colour, M.Metal)
 end
 
-local function build(model, building, block, retail, rng)
+local function build(model, building, block, retail, rng, exposure)
 	local st = STYLES[building.style] or STYLES.concrete
-	local body = st.body[hash(building.id) % #st.body + 1]
+	local body = building.colour and C(building.colour[1], building.colour[2], building.colour[3]) or st.body[hash(building.id) % #st.body + 1]
 	local top = 0
 	for _, b in ipairs(building.boxes) do
 		if b[7] ~= "^" then
@@ -369,17 +504,25 @@ local function build(model, building, block, retail, rng)
 		if st.reflect then
 			core.Reflectance = st.reflect
 		end
-		if st.texture and b[6] < 140 then
+		-- Brick and stone textures only on a building's own wall colour (a
+		-- tagged colour is paint or another brick: the red-brick image would hide it).
+		if st.texture and b[6] < 140 and not building.colour then
 			for _, id in ipairs(FACE_IDS) do
 				Util.texture(core, id, st.texture, 12, 12)
 			end
 		end
-		if st.strips then
+		local n = storeysIn(b, building, top)
+		if st.facade == "strips" then
 			strips(model, b, st)
+		elseif st.facade == "punched" then
+			punched(model, b, st, n, body, openSides(b, building.boxes, exposure))
 		else
-			bands(model, b, st, storeysIn(b, building, top))
+			bands(model, b, st, n)
 		end
-		roofOf(model, b, st, rng)
+		-- Roofs on the box that is the building's top (or its low wings).
+		if b[6] >= top - 0.5 or not building.roof then
+			roofOf(model, b, st, building, body)
+		end
 		if b[5] < 1 then
 			streetLevel(model, b, st, building, block, retail, rng)
 			table.insert(Buildings.footprints, { cx, cz, w, d, 0 })
@@ -602,7 +745,10 @@ function RealBlocks.build(folder, rng)
 				local building = plan.building
 				local model = Util.buildingModel(areaFolder, "Real")
 				model:SetAttribute("RealId", building.id)
-				build(model, { id = building.id, style = building.style, levels = building.levels, boxes = plan.boxes }, area.blocks[building.block], area.retail or RETAIL, rng)
+				build(model, {
+					id = building.id, style = building.style, levels = building.levels, boxes = plan.boxes,
+					colour = building.colour, roof = building.roof, roofColour = building.roofColour,
+				}, area.blocks[building.block], area.retail or RETAIL, rng, area.exposure)
 				count += 1
 			end
 			local plaza = Instance.new("Folder")
