@@ -279,7 +279,9 @@ end
 --     Adelaide, Richmond and Queen at their real distances north of Queens Quay.
 --     Queens Quay, the lake and everything south of it stay put.
 --   * Queen to Dundas keeps its length (the Eaton Centre, 1515 studs; real 453 m
---     is 1486), so the mall, Dundas and Queen stations move north whole.
+--     is 1486), so the mall, Dundas and Queen stations move north whole. These
+--     knots place the mall and the stations; since 2026-12-26 the streets
+--     themselves are on their real lines (World/Streets), 6 and 23 studs off.
 --   * Dundas to Gerrard (320 m) and Gerrard to College/Carlton (267 m), for TMU.
 --     College and everything north of it move north together.
 --   * East of Yonge: Church St 300 m and Jarvis St 519 m east of Yonge; everything
@@ -294,8 +296,8 @@ T.TRUE_Z = {
 	{ -1293, -3585 }, -- King St (838 m)
 	{ -1400, -4063 }, -- Adelaide St (984 m)
 	{ -1508, -4543 }, -- Richmond St (1130 m)
-	{ -1616, -4819 }, -- Queen St (1214 m)
-	{ -3131, -6334 }, -- Dundas St
+	{ -1616, -4819 }, -- Queen station and the Eaton Centre's Queen end (Queen St itself is at -4825)
+	{ -3131, -6334 }, -- Dundas station and the Eaton Centre's Dundas end (Dundas St itself is at -6311)
 	{ -3420, -7384 }, -- Gerrard St (320 m north of Dundas at Yonge)
 	{ -3587, -8260 }, -- College St / Carlton St (587 m)
 	-- Wellesley St and Bloor St at Yonge (OpenStreetMap, the one projection of
@@ -393,9 +395,6 @@ do
 	for i, v in ipairs(T.NY_TOWERS) do
 		T.NY_TOWERS[i] = Vector2.new(v.X, sz(v.Y))
 	end
-	-- The screens building west of Yonge keeps its depth on Dundas (the cut
-	-- would stretch it to Gerrard); the rest of that block fills with city.
-	T.DUNDAS_NW.minZ = T.DUNDAS_NW.maxZ - 95
 	-- True scale (docs/TRUE_SCALE.md): the streets and the places below come from
 	-- World/Streets, every named street from the lake to Bloor at its real
 	-- position (tools/geo/toronto_streets.py, one projection: tools/geo/frame.py).
@@ -458,6 +457,16 @@ do
 	T.CITY_HALL = { minX = P.CITY_HALL[1] - 53, maxX = P.CITY_HALL[1] + 53, minZ = P.CITY_HALL[2] - 96, maxZ = P.CITY_HALL[2] + 96 }
 	T.MARKET_SQUARE = rect(R.MARKET_SQUARE) -- on Front St East's north sidewalk
 	T.SANKOFA = rect(R.SANKOFA) -- Yonge to Victoria St, Dundas St to Dundas Square
+	-- Queen St and Dundas St are on their real lines (unpinned 2026-12-26). The
+	-- Eaton Centre doesn't move (its Queen wall is within a stud of the real one);
+	-- its lot stops at Dundas's south sidewalk (Roads.KINDS.major: 21 + 12). The
+	-- plan is about 1 m longer than the real gap, so its Dundas corner block
+	-- (plan u 1414.5) stands a stud onto that sidewalk, and its Queen corner
+	-- (u -8) two studs onto Queen's.
+	local dundasAtYonge = zOf("Dundas St", T.YONGE_X)
+	if dundasAtYonge then
+		T.EATON.minZ = math.max(T.EATON.minZ, dundasAtYonge + 33)
+	end
 	T.HTO_PARK_X, T.SUGAR_BEACH_X = P.HTO_PARK[1], P.SUGAR_BEACH[1]
 	-- The map ends at Bloor: Line 1 runs from Union to Bloor-Yonge.
 	if not T.NORTH_OF_BLOOR then
@@ -516,6 +525,45 @@ do
 	T.TMU_MAC = rect(sig.mac) -- Mattamy Athletic Centre (Maple Leaf Gardens), Church & Carlton
 	T.TMU_IMA = rect(sig.ima) -- Image Arts and the Image Centre, on Gould
 	T.DUNDAS_NE = rect(sig.tenor) -- "10 Dundas East", the screens on the north-east corner
+	-- The two north corners of Yonge & Dundas at their real footprints and
+	-- heights: boxes from OSM (RealBlocks/Data/Yonge `landmarks`, cut to the
+	-- blocks), dressed with their screens by World/DowntownLandmarks. The lots
+	-- are the boxes' bounds; `*_CORNER` is the box on the corner itself, where
+	-- the shopfronts and screens go (the rest steps back or follows Dundas's bend).
+	local marks = require(script.Parent.RealBlocks.Data.Yonge).landmarks or {}
+	local function bounds(boxes)
+		local r = { minX = math.huge, minZ = math.huge, maxX = -math.huge, maxZ = -math.huge }
+		for _, b in ipairs(boxes) do
+			if b[5] < 1 then
+				r.minX, r.minZ = math.min(r.minX, b[1]), math.min(r.minZ, b[2])
+				r.maxX, r.maxZ = math.max(r.maxX, b[3]), math.max(r.maxZ, b[4])
+			end
+		end
+		return r
+	end
+	local function cornerBox(boxes, x, z)
+		local best, bestD = nil, math.huge
+		for _, b in ipairs(boxes) do
+			local w, d = b[3] - b[1], b[4] - b[2]
+			local dist = math.min(math.abs(b[1] - x), math.abs(b[3] - x)) + math.min(math.abs(b[2] - z), math.abs(b[4] - z))
+			if b[5] < 1 and w >= 30 and d >= 20 and dist < bestD then
+				best, bestD = b, dist
+			end
+		end
+		return best and rect(best)
+	end
+	local dundasZ = (T.streetZ("Dundas St", 100) or -6311)
+	if marks.tenor then
+		T.DUNDAS_NE_BOXES = marks.tenor
+		T.DUNDAS_NE = bounds(marks.tenor)
+		-- Yonge's building line to where Dundas starts its bend south-east.
+		T.DUNDAS_NE_CORNER = { minX = T.DUNDAS_NE.minX, maxX = 270, minZ = T.DUNDAS_NE.minZ, maxZ = dundasZ - 33 }
+	end
+	if marks.dundasNW then
+		T.DUNDAS_NW_BOXES = marks.dundasNW
+		T.DUNDAS_NW = bounds(marks.dundasNW)
+		T.DUNDAS_NW_CORNER = cornerBox(marks.dundasNW, 60, dundasZ - 33) or T.DUNDAS_NW
+	end
 	-- Left open for Dundas station's east entrance (Transit places it before the
 	-- campus builds): on Dundas St just east of Victoria St's pedestrian way. A lot
 	-- 46 wide facing Dundas needs ground about 78 deep behind the lot line (Dundas

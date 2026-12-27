@@ -22,9 +22,12 @@ twice and University-Bay squeezed to a third, so true-size footprints can't fit)
   3. Towers (40 m and up, or with raised parts) keep sane proportions: where the
      block is stretched much more one way than the other, the tower is narrowed
      about its own centre, leaving plaza around it.
-  4. Low-rise buildings are sampled onto a 3-stud grid per block and merged into
-     boxes of equal height and material, so slivers (a 6 m shopfront becomes 2
-     studs) join their neighbours instead of becoming paper-thin parts.
+  4. Low-rise buildings are sampled onto a 3-stud grid per block; each real
+     building becomes its own boxes (its colour, storeys and roof), so a main
+     street keeps its rhythm of narrow fronts.
+  6. Looks (docs/TORONTO_BLOCKS.md "Looks"): style from a signature name, else
+     building:material, else use, age and height; colour and roof from OSM.
+     Faces: N S W E on a street, n s w e open to the air (windows only).
   5. Heights: true scale, 1 stud per foot like the footprints (height_studs;
      a 3.6 m storey is 11.8 studs). The CN Tower stand-in is 1,815 studs.
 """
@@ -51,7 +54,7 @@ AREAS = {
         'u_span': (-300, 450), 'v_span': (-900, 200),
         # name in OSM, in-game centre, road kind, real half right-of-way (m)
         'x_streets': [('University Avenue', -520, 'arterial', 30), ('Bay Street', -325, 'avenue', 10), ('Yonge Street', 100, 'yonge', 10)],
-        'z_streets': [('Queen Street', -4819, 'arterial', 10), ('Richmond Street', -4543, 'street', 10), ('Adelaide Street', -4063, 'street', 10),
+        'z_streets': [('Queen Street', -4825, 'arterial', 10), ('Richmond Street', -4543, 'street', 10), ('Adelaide Street', -4063, 'street', 10),
                       ('King Street', -3585, 'arterial', 10), ('Wellington Street', -3085, 'street', 10), ('Front Street', -2702, 'arterial', 13)],
     },
     'StLawrence': {
@@ -68,7 +71,7 @@ AREAS = {
         'parks': True,  # leisure=park/garden inside blocks become lawns (St James Park, Berczy Park)
         'retail': ['Yonge St', 'King St', 'Queen St', 'Front St', 'Church St'],
         'x_streets': [('Yonge Street', 100, 'yonge', 10), ('Church Street', 1084, 'street', 10), ('Jarvis Street', 1803, 'street', 13)],
-        'z_streets': [('Queen Street', -4819, 'arterial', 10), ('Richmond Street', -4543, 'street', 10), ('Adelaide Street', -4063, 'street', 10),
+        'z_streets': [('Queen Street', -4825, 'arterial', 10), ('Richmond Street', -4543, 'street', 10), ('Adelaide Street', -4063, 'street', 10),
                       ('King Street', -3585, 'arterial', 10), ('Wellington Street', -3085, 'street', 10), ('Front Street', -2702, 'arterial', 13)],
     },
     # Yonge St, the lake to Bloor (docs/TRUE_SCALE.md): every block that fronts
@@ -140,8 +143,54 @@ SIGNATURE = [
     ('St. Lawrence Hall', 'chateau'),              # 1851 stone hall, copper cupola
     ('Cathedral Church of St. James', 'gothic'),   # buff brick, green spire
     ('Metropolitan United Church', 'gothic'),
+    # Yonge St
+    ('Old City Hall', 'chateau'),                  # 1899 Romanesque sandstone, copper roofs
+    ('Church of the Holy Trinity', 'gothic'),
 ]
 WORSHIP = ('church', 'cathedral', 'chapel')
+HOMES = ('apartments', 'residential', 'dormitory', 'hotel')
+HOUSES = ('house', 'terrace', 'semidetached_house', 'detached')  # pitched roofs unless tagged
+PITCHED = ('gabled', 'hipped', 'half-hipped', 'gambrel', 'mansard', 'saltbox', 'side_hipped')
+# Buildings another module dresses (World/DowntownLandmarks): their boxes go to the
+# data's `landmarks` instead of `buildings`. OSM id -> (key, storeys from Street
+# View where OSM's levels disagree, or None).
+LANDMARKS = {
+    'w366547307': ('tenor', None),     # Yonge & Dundas north-east: the screens building, 10 storeys
+    'w62003967': ('dundasNW', 4),      # Yonge & Dundas north-west: stone corner, 4 storeys (OSM: 2)
+}
+COLOUR_NAMES = {
+    'white': (236, 234, 228), 'black': (44, 44, 46), 'grey': (140, 140, 138), 'gray': (140, 140, 138),
+    'darkgrey': (90, 90, 92), 'darkgray': (90, 90, 92), 'lightgrey': (196, 196, 192), 'lightgray': (196, 196, 192),
+    'silver': (190, 192, 196), 'red': (150, 64, 50), 'maroon': (118, 44, 40), 'brown': (120, 82, 60),
+    'beige': (214, 198, 166), 'tan': (200, 172, 132), 'cream': (232, 222, 196), 'yellow': (222, 196, 112),
+    'orange': (204, 122, 64), 'pink': (220, 160, 160), 'blue': (88, 120, 162), 'navy': (40, 52, 90),
+    'green': (86, 120, 92), 'olive': (120, 120, 70), 'teal': (60, 120, 120), 'gold': (198, 160, 70),
+}
+
+
+def colour(v):
+    """OSM colour (a name or #hex) -> (r, g, b), or None."""
+    if not v:
+        return None
+    v = v.strip().lower().replace(' ', '').replace('_', '')
+    if v in COLOUR_NAMES:
+        return COLOUR_NAMES[v]
+    if v.startswith('#') and len(v) in (4, 7):
+        try:
+            if len(v) == 4:
+                return tuple(int(c * 2, 16) for c in v[1:])
+            return tuple(int(v[i:i + 2], 16) for i in (1, 3, 5))
+        except ValueError:
+            return None
+    return None
+
+
+def hsh(s):
+    """A stable number from an id (the game's RealBlocks hash: the same on every run)."""
+    h = 0
+    for ch in s:
+        h = (h * 31 + ord(ch)) % 1000003
+    return h
 
 
 def height_studs(m):
@@ -318,7 +367,7 @@ def generate(cache):
         for name, a in AREAS.items():
             if name != AREA['name'] and a.get('edges') and inside_edges(x, z, a['edges']):
                 return True
-        if -270 <= x <= 57 and -6289 <= z <= -4864:
+        if -270 <= x <= 57 and -6278 <= z <= -4864:  # TorontoLayout.EATON
             return True
         tmu = CAMPUS_AREA
         return tmu[0] <= x <= tmu[2] and tmu[1] <= z <= tmu[3]
@@ -426,35 +475,62 @@ def generate(cache):
         units[p['id']] = dict(outline=p, parts=[])
 
     def style_of(unit):
+        """The facade archetype (World/RealBlocks STYLES): a signature treatment by
+        name, else OSM's building:material, else a guess from use, age and height."""
         o = unit['outline']
-        name = o['tags'].get('name', '')
+        t = o['tags']
+        name = t.get('name', '')
         for key, st in SIGNATURE:
             if key and name.startswith(key):
                 return st
-        t = o['tags']
         mat = (t.get('building:material') or t.get('building:facade:material') or '').lower()
         h = max([o['h']] + [p['h'] for p in unit['parts']])
         year = num((t.get('start_date') or '')[:4])
+        use = t.get('building', '')
+        homes = use in HOMES
         if 'glass' in mat:
-            return 'glass'
-        if mat in ('brick',):
+            return 'condo' if homes else 'glass'
+        if mat in ('metal', 'steel', 'aluminium'):
+            return 'steel'
+        if mat == 'brick':
             return 'brick'
         if mat in ('stone', 'limestone', 'sandstone', 'granite', 'marble'):
             return 'stone'
-        if mat in ('concrete', 'cement_block', 'plaster'):
+        if mat in ('concrete', 'cement_block'):
             return 'concrete'
-        if t.get('building') in WORSHIP:
+        if mat in ('plaster', 'stucco', 'wood'):
+            return 'painted'
+        if use in WORSHIP:
             return 'gothic'
         if year and year < 1940:
             return 'stone' if h > 25 else 'brick'
         if h >= 60:
-            return 'glass'
-        if h < 20:
-            return 'brick'
-        return 'concrete' if int(''.join(c for c in o['id'] if c.isdigit())) % 2 else 'stone'
+            return 'condo' if homes else 'glass'
+        if h >= 25:
+            # Mid-rise of unknown make: post-war slabs (precast) or newer glass.
+            return 'condo' if homes and hsh(o['id']) % 3 else ('concrete' if hsh(o['id']) % 2 else 'stone')
+        # Low-rise: Victorian and Edwardian main-street brick, some painted.
+        return 'painted' if hsh(o['id']) % 4 == 0 else 'brick'
+
+    def look_of(unit):
+        """Colour and roof from OSM (building:colour, roof:shape, roof:colour)."""
+        t = unit['outline']['tags']
+        look = {}
+        c = colour(t.get('building:colour') or t.get('building:facade:colour'))
+        if c:
+            look['colour'] = c
+        shape = t.get('roof:shape')
+        if shape in PITCHED or (shape is None and t.get('building') in HOUSES):
+            look['roof'] = 'gabled' if shape in (None, 'gabled', 'half-hipped', 'gambrel', 'saltbox') else 'hipped'
+        elif shape in ('dome', 'round', 'onion'):
+            look['roof'] = 'dome'
+        rc = colour(t.get('roof:colour'))
+        if rc:
+            look['roofColour'] = rc
+        return look
 
     def find_block(o):
-        if AREA.get('along') and built_elsewhere(*o['c']):
+        if AREA.get('along') and built_elsewhere(*o['c']) and o['id'] not in LANDMARKS:
             return None  # the Eaton Centre or the TMU campus builds it
         n = block_at(*o['c'])
         if n is not None:
@@ -495,7 +571,7 @@ def generate(cache):
         hd = max(p['bb'][3] - p['bb'][1], MIN_BOX + 0.5) / 2
         out.append([cx - hw, cz - hd, cx + hw, cz + hd, height_studs(y0m), height_studs(y1m)])
 
-    buildings, low = [], {}
+    buildings, low, landmarks = [], {}, {}
     stats = dict(towers=0, low=0, skipped=0)
     for uid, unit in units.items():
         o = unit['outline']
@@ -508,7 +584,9 @@ def generate(cache):
         top = max(p['h'] for p in pieces)
         raised = any(p['mh'] > 0 for p in pieces)
         style = style_of(unit)
-        if top >= TOWER_M or raised:
+        look = look_of(unit)
+        landmark = LANDMARKS.get(uid)
+        if top >= TOWER_M or raised or landmark:
             boxes, spires = [], []
             small_of = lambda p: min(p['bb'][2] - p['bb'][0], p['bb'][3] - p['bb'][1]) < 2 * MIN_BOX
 
@@ -546,12 +624,18 @@ def generate(cache):
                 podium = min(40.0, max(8.0, min(ground) if ground else 18.0))
                 add_boxes(o['rings'], o['bb'], k, 0, podium, boxes, skip=[p['rings'] for p in pieces])
             boxes = settle(simplify_boxes(boxes)) + [bx + ['^'] for bx in spires]
-            if boxes:
+            if boxes and landmark:
+                key, storeys = landmark
+                if storeys:
+                    for bx in boxes:
+                        bx[5] = height_studs(storeys * STOREY_M + 1)
+                landmarks.setdefault(key, []).extend(boxes)
+            elif boxes:
                 lv = o['levels'] or max((p['levels'] or 0) for p in unit['parts'] or [o]) or round(top / STOREY_M)
-                buildings.append(dict(id=uid, ref=o['tags'].get('name'), style=style, levels=int(lv), block=n, boxes=boxes, top_m=top))
+                buildings.append(dict(id=uid, ref=o['tags'].get('name'), style=style, levels=int(lv), block=n, boxes=boxes, top_m=top, **look))
                 stats['towers'] += 1
         else:
-            low.setdefault(k, []).append(dict(unit=unit, style=style, h=top))
+            low.setdefault(k, []).append(dict(id=uid, unit=unit, style=style, h=top, look=look))
 
     # Low-rise: a 3-stud grid over each block; each cell takes the building found
     # there (tallest if several), unless a tower box already covers it.
@@ -559,6 +643,7 @@ def generate(cache):
         first = keep[k]
         cells_of = [n for n in range(first, len(blocks)) if blocks[n]['comp'] == k]
         towers = [bx for bd in buildings if blocks[bd['block']]['comp'] == k for bx in bd['boxes'] if bx[4] < 1]
+        towers += [bx for v in landmarks.values() for bx in v if bx[4] < 1]
         x0 = min(blocks[n]['x0'] for n in cells_of)
         z0 = min(blocks[n]['z0'] for n in cells_of)
         x1 = max(blocks[n]['x1'] for n in cells_of)
@@ -577,32 +662,55 @@ def generate(cache):
                         if best is None or it['h'] > best['h']:
                             best = it
                 if best:
-                    storeys = max(1, round(best['h'] / STOREY_M))
-                    groups.setdefault((storeys, best['style']), set()).add((i, j))
-        for (storeys, style), cells in groups.items():
+                    groups.setdefault(best['id'], (best, set()))[1].add((i, j))
+        # One building per real building (its own colour, storeys and roof), so a
+        # main street keeps its rhythm of narrow fronts instead of long slabs.
+        for uid, (it, cells) in groups.items():
+            storeys = max(1, round(it['h'] / STOREY_M))
+            hm = storeys * STOREY_M + 1
+            boxes = []
             for (a, b, c, d) in merge_rects(cells):
                 bx0, bx1 = x0 + a * LOW_CELL, x0 + (c + 1) * LOW_CELL
                 bz0, bz1 = z0 + b * LOW_CELL, z0 + (d + 1) * LOW_CELL
                 if bx1 - bx0 >= MIN_BOX and bz1 - bz0 >= MIN_BOX:
-                    hm = storeys * STOREY_M + 1
-                    n = block_at((bx0 + bx1) / 2, (bz0 + bz1) / 2)
-                    buildings.append(dict(id='low%d_%d_%d' % (k, a, b), ref=None, style=style, levels=storeys, block=first if n is None else n,
-                                          boxes=[[bx0, bz0, bx1, bz1, 0.0, height_studs(hm)]], top_m=hm))
-                    stats['low'] += 1
+                    boxes.append([bx0, bz0, bx1, bz1, 0.0, height_studs(hm)])
+            if boxes:
+                big = max(boxes, key=lambda bx: (bx[2] - bx[0]) * (bx[3] - bx[1]))
+                n = block_at((big[0] + big[2]) / 2, (big[1] + big[3]) / 2)
+                buildings.append(dict(id=uid, ref=it['unit']['outline']['tags'].get('name'), style=it['style'], levels=storeys,
+                                      block=first if n is None else n, boxes=boxes, top_m=hm, **it['look']))
+                stats['low'] += 1
 
-    # Faces on a street: a ground box side with a road band 4 studs out.
-    for bd in buildings:
-        for bx in bd['boxes']:
-            if len(bx) > 6:
-                continue
-            f = ''
-            if bx[4] < 1:
-                mx, mz = (bx[0] + bx[2]) / 2, (bx[1] + bx[3]) / 2
-                f += 'N' if roads.on_road(mx, bx[1] - 4) else ''
-                f += 'S' if roads.on_road(mx, bx[3] + 4) else ''
-                f += 'W' if roads.on_road(bx[0] - 4, mz) else ''
-                f += 'E' if roads.on_road(bx[2] + 4, mz) else ''
-            bx.append(f)
+    # Faces: N S W E for a ground box side on a street (a road band 4 studs out),
+    # n s w e for any other side open to the air (windows, but no shopfront).
+    # A side is shut where another box stands against it at its mid-height
+    # (the party walls of a row of shops), or it is under a third of a storey
+    # from its neighbour. Raised boxes get lower case only.
+    allb = [bx for bd in buildings for bx in bd['boxes'] if len(bx) == 6] + [bx for v in landmarks.values() for bx in v if len(bx) == 6]
+    GRID = 40.0
+    index = {}
+    for bx in allb:
+        for gi in range(int(bx[0] // GRID), int(bx[2] // GRID) + 1):
+            for gj in range(int(bx[1] // GRID), int(bx[3] // GRID) + 1):
+                index.setdefault((gi, gj), []).append(bx)
+
+    def shut(bx, x, z):
+        y = (bx[4] + bx[5]) / 2
+        for o in index.get((int(x // GRID), int(z // GRID)), ()):
+            if o is not bx and o[0] < x < o[2] and o[1] < z < o[3] and o[4] <= y <= o[5] + 4:
+                return True
+        return False
+
+    for bx in allb:
+        mx, mz = (bx[0] + bx[2]) / 2, (bx[1] + bx[3]) / 2
+        f = ''
+        for letter, (x, z, rx, rz) in (('N', (mx, bx[1] - 2, mx, bx[1] - 4)), ('S', (mx, bx[3] + 2, mx, bx[3] + 4)),
+                                       ('W', (bx[0] - 2, mz, bx[0] - 4, mz)), ('E', (bx[2] + 2, mz, bx[2] + 4, mz))):
+            if bx[4] < 1 and roads.on_road(rx, rz):
+                f += letter
+            elif not shut(bx, x, z):
+                f += letter.lower()
+        bx.append(f)
 
     # Lawns: real parks and gardens on the 3-stud grid, where no building stands.
     parks = []
@@ -632,7 +740,7 @@ def generate(cache):
                     parks.append([x0, z0, x1, z1])
 
     name = AREA['name']
-    write_lua(os.path.join(ROOT, 'src/server/World/RealBlocks/Data/%s.lua' % name), blocks, buildings, parks)
+    write_lua(os.path.join(ROOT, 'src/server/World/RealBlocks/Data/%s.lua' % name), blocks, buildings, parks, landmarks)
     draw(os.path.join(ROOT, 'docs/geo/blocks-%s.svg' % name.lower()), blocks, buildings, [], [], parks)
     nboxes = sum(len(bd['boxes']) for bd in buildings)
     print('%s: %d buildings (%d towers, %d low-rise boxes), %d boxes, %d park rects, %d outside the blocks' % (name, len(buildings), stats['towers'], stats['low'], nboxes, len(parks), stats['skipped']))
@@ -690,7 +798,7 @@ def simplify_boxes(boxes):
                 break
     return out
 
-def write_lua(path, blocks, buildings, parks):
+def write_lua(path, blocks, buildings, parks, landmarks=None):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     r1 = lambda v: ('%.1f' % v).rstrip('0').rstrip('.')
     L = []
@@ -702,8 +810,11 @@ def write_lua(path, blocks, buildings, parks):
     L.append('-- frame: the map projection (tools/geo/frame.py; World/RealBlocks checks it). True scale:')
     L.append('-- every building at its real footprint (docs/TRUE_SCALE.md).')
     L.append('-- blocks: the land between the real streets, as rectangles. buildings: { id, ref = OSM name (reference only,')
-    L.append('-- never shown), style, levels, block, boxes = { { x0, z0, x1, z1, y0, y1, faces }, ... } }')
-    L.append('-- with faces = the box sides on a street (N, S, W, E), or "^" for a spire. Studs.')
+    L.append('-- never shown), style, levels, block, boxes = { { x0, z0, x1, z1, y0, y1, faces }, ... }, and from OSM where')
+    L.append('-- tagged: colour (building:colour), roof ("gabled", "hipped", "dome"), roofColour }. faces: the box sides')
+    L.append('-- on a street (N, S, W, E) and the other sides open to the air (n, s, w, e), or "^" for a spire. Studs.')
+    if landmarks:
+        L.append('-- landmarks: boxes of buildings World/DowntownLandmarks dresses (Yonge & Dundas), by key.')
     if parks:
         L.append('-- parks: lawn rectangles { x0, z0, x1, z1 } inside the blocks.')
     if AREA.get('retail'):
@@ -713,6 +824,7 @@ def write_lua(path, blocks, buildings, parks):
     if AREA.get('retail'):
         L.append('\tretail = { %s },' % ', '.join('["%s"] = true' % r for r in AREA['retail']))
     L.append('\tframe = "%s",' % F.FRAME_ID)
+    L.append('\texposure = true, -- faces mark open sides in lower case')
     L.append('\tblocks = {')
     for b in blocks:
         L.append('\t\t{ minX = %s, maxX = %s, minZ = %s, maxZ = %s, n = "%s", s = "%s", w = "%s", e = "%s" },' % (r1(b['x0']), r1(b['x1']), r1(b['z0']), r1(b['z1']), b['n'], b['s'], b['w'], b['e']))
@@ -721,8 +833,21 @@ def write_lua(path, blocks, buildings, parks):
     for bd in sorted(buildings, key=lambda d: (d['block'], d['id'])):
         ref = ('"%s"' % bd['ref'].replace('"', "'")) if bd['ref'] else 'nil'
         boxes = ', '.join('{ %s, "%s" }' % (', '.join(r1(v) for v in bx[:6]), bx[6]) for bx in bd['boxes'])
-        L.append('\t\t{ id = "%s", ref = %s, style = "%s", levels = %d, block = %d, boxes = { %s } },' % (bd['id'], ref, bd['style'], bd['levels'], bd['block'] + 1, boxes))
+        extra = ''
+        if bd.get('colour'):
+            extra += ', colour = { %d, %d, %d }' % bd['colour']
+        if bd.get('roof'):
+            extra += ', roof = "%s"' % bd['roof']
+        if bd.get('roofColour'):
+            extra += ', roofColour = { %d, %d, %d }' % bd['roofColour']
+        L.append('\t\t{ id = "%s", ref = %s, style = "%s", levels = %d, block = %d%s, boxes = { %s } },' % (bd['id'], ref, bd['style'], bd['levels'], bd['block'] + 1, extra, boxes))
     L.append('\t},')
+    if landmarks:
+        L.append('\tlandmarks = {')
+        for key in sorted(landmarks):
+            boxes = ', '.join('{ %s, "%s" }' % (', '.join(r1(v) for v in bx[:6]), bx[6]) for bx in landmarks[key])
+            L.append('\t\t%s = { %s },' % (key, boxes))
+        L.append('\t},')
     if parks:
         L.append('\tparks = {')
         for pk in parks:
@@ -731,7 +856,7 @@ def write_lua(path, blocks, buildings, parks):
     L.append('}')
     open(path, 'w').write('\n'.join(L) + '\n')
 
-COLOURS = {'victorian': '#a4503a', 'gothic': '#d2bf8e', 'glass': '#6f8fa3', 'mies': '#2b2b2e', 'ribbed': '#e6e4dc', 'gold': '#c9a447', 'steel': '#b8bcc2', 'deco': '#cdbf9e',
+COLOURS = {'condo': '#8fb4bf', 'painted': '#d8d0c0', 'buff': '#cdb68a', 'brutalist': '#a8a49a', 'victorian': '#a4503a', 'gothic': '#d2bf8e', 'glass': '#6f8fa3', 'mies': '#2b2b2e', 'ribbed': '#e6e4dc', 'gold': '#c9a447', 'steel': '#b8bcc2', 'deco': '#cdbf9e',
            'stone': '#bfb3a0', 'granite': '#8a3a33', 'chateau': '#b59f7c', 'concrete': '#a5a49f', 'brick': '#9c5a44'}
 
 def draw(path, blocks, buildings, xs, zs, parks=()):

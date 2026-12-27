@@ -26,9 +26,10 @@ How a street gets into the game:
        are joined to that line.
      * Queens Quay stays the straight waterfront edge at z -836 (World/Waterfront
        is not real yet); streets stop at it.
-     * Queen St and Dundas St move 3 m and 7 m north so they meet the Eaton
-       Centre, which is built from its plan and is 15 studs longer than the
-       real Queen-to-Dundas distance.
+     * (Queen St and Dundas St used to be moved 2 m south and 7 m north to give
+       the Eaton Centre 12-stud margins; unpinned 2026-12-26: the mall's plan is
+       about 1 m longer than the real gap between their sidewalk edges, so its
+       Queen and Dundas corners stand 1-2 studs onto the sidewalks.)
      * Expressways (the Gardiner, the DVP) and their ramps are left out.
 """
 import json, math, os, re, sys, urllib.parse, urllib.request
@@ -51,8 +52,8 @@ KIND_OF_CLASS = {'trunk': 'major', 'primary': 'major', 'secondary': 'major', 'te
                  'unclassified': 'residential', 'residential': 'residential', 'living_street': 'residential'}
 KIND_OF_NAME = {'University Ave': 'grand', 'Spadina Ave': 'wide'}
 SKIP = {'Yonge St', 'Queens Quay', 'James St'}  # James St: the Eaton Centre's west lane, closed to cars
-# Game z where a street must cross Yonge (see 3. above).
-PIN_AT_YONGE = {'Queen St': -4819.0, 'Dundas St': -6334.0}
+# Game z where a street must cross Yonge, moving the whole street: none (see 3. above).
+PIN_AT_YONGE = {}
 SUFFIX = {'Street': 'St', 'Avenue': 'Ave', 'Road': 'Rd', 'Boulevard': 'Blvd', 'Crescent': 'Cres', 'Place': 'Pl',
           'Square': 'Sq', 'Lane': 'Ln', 'Drive': 'Dr', 'Court': 'Ct', 'Terrace': 'Terr', 'Gardens': 'Gdns',
           'Circle': 'Circ', 'Park': 'Park', 'Walk': 'Walk', 'Way': 'Way', 'Mews': 'Mews', 'Gate': 'Gate'}

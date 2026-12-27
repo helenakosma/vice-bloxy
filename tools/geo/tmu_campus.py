@@ -41,8 +41,6 @@ K = 3.2808  # studs per metre
 
 # The game frame (World/TorontoLayout, true scale). World/Campus checks these.
 YONGE_X = 100.0
-QUEEN_Z = -4819.0
-DUNDAS_Z = -6334.0
 GERRARD_Z = -7384.0
 CARLTON_Z = -8260.0
 QUEEN_TO_DUNDAS = 453.0  # m along Yonge
