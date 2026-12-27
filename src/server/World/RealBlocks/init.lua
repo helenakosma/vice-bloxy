@@ -2,8 +2,9 @@
 --
 -- Each area's data (RealBlocks/Data/<Area>.lua) is generated offline by
 -- tools/geo/toronto_blocks.py from OpenStreetMap buildings (ODbL 1.0): the real
--- buildings of every block, fitted to the in-game block they stand in, with real
--- heights through one height curve for the whole map. This module turns that
+-- buildings of every block at their real footprints (true scale, one map
+-- projection: tools/geo/frame.py, docs/TRUE_SCALE.md), with real heights
+-- through one height curve for the whole map. This module turns that
 -- data into parts. It runs from Districts/Toronto's build, before the random
 -- frontage buildings, so those skip the lots taken here:
 --
@@ -11,8 +12,8 @@
 --   RealBlocks.contains(x, z)     -> true inside a real-data block
 --
 -- Rules:
---   * An area is skipped (with a warning) if its streets no longer match
---     TorontoLayout and Roads.KINDS: the data would stand in the road.
+--   * An area is skipped (with a warning) if its data was made in another
+--     projection than the map's (TorontoLayout.FRAME): it would stand in the road.
 --   * Lots already taken before this runs (subway entrances from World/Transit)
 --     win: a box over one is cut back to the larger free side, or dropped.
 --   * Whatever stays open inside a block becomes paved plaza (PARK), not random
@@ -38,6 +39,7 @@ local C = Color3.fromRGB
 local AREAS = {
 	require(script.Data.FinancialDistrict),
 	require(script.Data.StLawrence),
+	require(script.Data.Yonge),
 }
 
 local GROUND_H = 13 -- ground-floor height (shopfronts, lobbies), as Buildings' walk-ups
@@ -125,34 +127,12 @@ end
 ---------------------------------------------------------------------------
 -- Checks
 ---------------------------------------------------------------------------
--- The in-game centre and lot half-width of a named street, from TorontoLayout.
-local function streetInGame(name, axis)
-	if axis == "z" then
-		for _, s in ipairs(TorontoLayout.EAST_WEST) do
-			if s[1] == name then
-				local k = Roads.KINDS[s[3]]
-				return s[2], k and (k.width / 2 + k.walk)
-			end
-		end
-	else
-		for _, s in ipairs(TorontoLayout.NORTH_SOUTH) do
-			if s[1] == name then
-				local k = Roads.KINDS[s[2]]
-				return s[3][1][1], k and (k.width / 2 + k.walk)
-			end
-		end
-	end
-	return nil
-end
-
+-- The data is in the one map projection (tools/geo/frame.py) or it is stale.
 local function matches(area)
-	for _, s in ipairs(area.streets) do
-		local at, lot = streetInGame(s.name, s.axis)
-		if not at or math.abs(at - s.at) > 0.5 or not lot or math.abs(lot - s.lot) > 0.5 then
-			warn(string.format("[RealBlocks] %s skipped: %s is at %s (lot %s) in game but %s (lot %s) in the data; rerun tools/geo/toronto_blocks.py",
-				area.name, s.name, tostring(at), tostring(lot), tostring(s.at), tostring(s.lot)))
-			return false
-		end
+	if area.frame ~= TorontoLayout.FRAME then
+		warn(string.format("[RealBlocks] %s skipped: its data is in frame %s, the map is %s; rerun tools/geo/toronto_blocks.py",
+			area.name, tostring(area.frame), tostring(TorontoLayout.FRAME)))
+		return false
 	end
 	return true
 end
@@ -161,6 +141,17 @@ end
 -- Lots
 ---------------------------------------------------------------------------
 local CELL = Util.CELL
+
+-- Gives up the frame when this thread has run for a while: the loops below make
+-- few parts (Util.tick yields every 600), and the Yonge area's big blocks would
+-- otherwise trip the script timeout.
+local lastYield = os.clock()
+local function breathe()
+	if os.clock() - lastYield > 0.1 then
+		task.wait()
+		lastYield = os.clock()
+	end
+end
 
 -- Cell centres inside [x0, x1] x [z0, z1] (the grid is aligned to multiples of CELL).
 local function eachCell(x0, x1, z0, z1, fn)
@@ -434,8 +425,13 @@ local function pave(folder, block, parks, ground)
 	-- by anything but this block's buildings (or, on the block line, by
 	-- anything but a sidewalk) are kept clear.
 	local foreign = {}
+	local foreignCells = {} -- the same cells, by grid key, for an O(1) test
+	local function cellKey(x, z)
+		return math.floor(x / CELL) .. ":" .. math.floor(z / CELL)
+	end
 	local cx = math.floor(block.minX / CELL) * CELL + CELL / 2
 	while cx - CELL / 2 < block.maxX do
+		breathe()
 		local cz = math.floor(block.minZ / CELL) * CELL + CELL / 2
 		while cz - CELL / 2 < block.maxZ do
 			local v = Util.get(cx, cz)
@@ -444,6 +440,7 @@ local function pave(folder, block, parks, ground)
 				Util.set(cx, cz, Util.PARK)
 			elseif not (v == Util.BUILT and inBoxes(boxes, cx, cz)) and (inside or (v ~= Util.WALK and v ~= Util.FREE and v ~= Util.PARK)) then
 				table.insert(foreign, { cx - CELL / 2, cz - CELL / 2, cx + CELL / 2, cz + CELL / 2 })
+				foreignCells[cellKey(cx, cz)] = true
 			end
 			cz += CELL
 		end
@@ -481,6 +478,7 @@ local function pave(folder, block, parks, ground)
 	local function pieces(isKind)
 		local rects, open = {}, {} -- open: "x0:x1" -> rect { x0, z0, x1, z1 }
 		for j = 1, #zs - 1 do
+			breathe()
 			local z0, z1 = zs[j], zs[j + 1]
 			local zc = (z0 + z1) / 2
 			local runs, start = {}, nil
@@ -509,7 +507,7 @@ local function pave(folder, block, parks, ground)
 		return rects
 	end
 	local function isOpen(x, z)
-		return not inBoxes(boxes, x, z) and not inBoxes(foreign, x, z)
+		return not foreignCells[cellKey(x, z)] and not inBoxes(boxes, x, z)
 	end
 	local paved = pieces(function(x, z)
 		return isOpen(x, z) and not inParks(parks, x, z)
@@ -570,6 +568,7 @@ function RealBlocks.build(folder, rng)
 			-- not from each other), then build.
 			local plans = {}
 			for _, building in ipairs(area.buildings) do
+				breathe()
 				local boxes, cut = {}, false
 				for _, b in ipairs(building.boxes) do
 					if b[5] < 1 then
@@ -599,6 +598,7 @@ function RealBlocks.build(folder, rng)
 				end
 			end
 			for _, plan in ipairs(plans) do
+				breathe()
 				local building = plan.building
 				local model = Util.buildingModel(areaFolder, "Real")
 				model:SetAttribute("RealId", building.id)
@@ -617,6 +617,7 @@ function RealBlocks.build(folder, rng)
 				end
 			end
 			for _, block in ipairs(area.blocks) do
+				breathe()
 				pave(plaza, block, area.parks or {}, ground)
 			end
 		end

@@ -19,6 +19,10 @@ Roads.KINDS = {
 	boulevard = { width = 44, walk = 14, main = true },
 	bridge = { width = 60, walk = 6, main = true },
 	residential = { width = 30, walk = 7 },
+	-- True-scale Toronto (World/Streets): real widths.
+	major = { width = 42, walk = 12, main = true }, -- 4 lanes, 20 m wall to wall (Queen, King, College, Bloor)
+	wide = { width = 96, walk = 14, main = true }, -- Spadina Ave, with its streetcar
+	grand = { width = 130, walk = 14, main = true }, -- University Ave, both carriageways and the median
 	industrial = { width = 36, walk = 4 },
 }
 
