@@ -176,3 +176,5 @@ transit vehicles is written up for Codex in the shared session notes.
    first look; real devices are needed for real numbers.
 
 Queen and Dundas unpinned (2026-12-27, one Studio Play run each, same machine): Toronto 597,479 → 596,582 parts (39.1 s → 37.6 s); RealBlocks 90,454 → 90,933 parts (659 → 656 buildings); TMU 14,493 → 14,485; UofT unchanged at 24,231; total 617,486 → 616,584 parts in 43.8 s → 42.5 s. One run each, so the time difference is within run-to-run noise.
+
+Yonge & Dundas north corners from Street View (2026-12-27, one Studio Play run): `[YongeDundas]` logs the north-west corner at 248 parts and the north-east (10 Dundas East, its masses included) at 521. Toronto 599,010 parts in 32.3 s; total 619,012 in 35.6 s. The corners now use their own random streams, which changes the district's random fillers (20,605 buildings, 45,738 fillers, against 20,629 and 45,197 before), so the totals can't be compared with the previous run part for part.

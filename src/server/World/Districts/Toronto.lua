@@ -476,14 +476,15 @@ function Toronto.build(ctx)
 	end)
 	-- The north corners at their real footprints and heights (TorontoLayout.DUNDAS_*_BOXES),
 	-- dressed on the corner box; without the data, the old single blocks.
-	-- Both are built from Street View (World/YongeDundas).
+	-- Both are built from Street View (World/YongeDundas), each with its own random
+	-- stream so they draw nothing from the district's.
 	if T.DUNDAS_NE_BOXES then
-		YongeDundas.northEast(ctx.makeFolder(folder, "TenDundasEast"), T.DUNDAS_NE_BOXES, rng)
+		YongeDundas.northEast(ctx.makeFolder(folder, "TenDundasEast"), T.DUNDAS_NE_BOXES, Random.new(1986 + 10))
 	else
 		DowntownLandmarks.screenBuilding(ctx.makeFolder(folder, "TenDundasEast"), T.DUNDAS_NE, 74, { "south", "west" }, "10 DUNDAS EAST", rng, { name = "PATTY JUNCTION", side = "sw" })
 	end
 	if T.DUNDAS_NW_BOXES then
-		YongeDundas.northWest(ctx.makeFolder(folder, "YongeDundasNW"), rng)
+		YongeDundas.northWest(ctx.makeFolder(folder, "YongeDundasNW"), Random.new(1986 + 335))
 	else
 		DowntownLandmarks.screenBuilding(ctx.makeFolder(folder, "YongeDundasNW"), T.DUNDAS_NW, 58, { "south", "east" }, nil, rng)
 	end

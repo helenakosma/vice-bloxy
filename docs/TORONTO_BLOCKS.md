@@ -180,20 +180,30 @@ area's retail streets.
 ### Yonge & Dundas
 
 The two north corners are `landmarks` in `Data/Yonge.lua`. Their boxes come
-from the real OSM parts and are cut to the blocks.
-`World/DowntownLandmarks` dresses them, and `TorontoLayout.DUNDAS_NE`/`_NW`
+from the real OSM parts and are cut to the blocks; `TorontoLayout.DUNDAS_NE`/`_NW`
 are those boxes' bounds.
 
-- **North-east (10 Dundas East):** stepped real massing of 3, 4, 6, 7 and 10
-  storeys, up to 121 studs. It used to be one flat 74-stud block over the
-  building's bounding rectangle, which stood across Dundas St east of Yonge.
-  The shopfronts, screens, ticker and corner restaurant go on the corner part
-  (`DUNDAS_NE_CORNER`: Yonge to where Dundas starts its bend).
-- **North-west:** the real corner building, a four-storey beige stone block
-  with shops, a red screen round its top corner and a billboard frame on the
-  roof. The old screens block stood 170 studs north on Edward St. Height comes
-  from Street View (2026-12-26): OSM tags it 2 storeys, so it is flagged as
-  uncertain.
+**Pilot: built from Street View (2026-12-27).** `World/YongeDundas` builds both
+north corners piece by piece from Street View (Oct 2020, Jun 2021, Aug 2026; the
+2011 view for the NW corner's older dressing). Names are made up. It is the test
+for per-building architecture before any other block gets the same treatment.
+
+| Corner | What is built | Uncertain |
+|---|---|---|
+| North-west, corner building | 3 storeys of limestone to a 46-stud parapet, rounded corner (radius 12). Ground floor: 6 bays a side, tall windows between piers under small stone hoods, doors in 1–2 bays and in the round corner. Small square windows above. Dark band of screens round the parapet with a red light line at its foot | Height: OSM says 2 storeys; 46 studs is read off Street View against doors and cars. The bay count is approximate |
+| North-west, Yonge entrance | 2-storey glass front with a thin canopy, glass band above, tan stone fascia | Its depth (OSM) |
+| North-west, billboard tower | Steel lattice on the entrance's roof up to 116 studs, cross-braced at the back, catwalks, two tiers of boards facing Dundas and Yonge | Its exact height and board sizes |
+| North-west, Dundas wing | The office complex's 2-storey glass wing west of the corner | |
+| North-east, drum | Curved glass drum (radius 44) on the corner, 4 storeys to 52 studs: storefronts under a glass canopy on steel arms, two glazed storeys with grey spandrels, the store's name round the top storey, the cinema's crown | Radius: OSM's footprint is stepped |
+| North-east, curved screen | The 10-storey bar steps back 8 studs above the drum and curves (radius 36); one ad spread over 10 panels, round the curve and on along Dundas | The setback and the screen's real extent |
+| North-east, masses | The rest of the OSM boxes (3 to 10 storeys) in grey metal and glass bands (`steel` style), a tall screen on the higher block facing Yonge, shopfronts and canopy along Yonge and Dundas | The upper floors' real cladding and the other screens on Dundas |
+
+Not yet like the real thing: the screens on 10 Dundas East's Dundas face east of
+the curved screen; the NW corner's stone texture; Sankofa Square's corner canopy
+and the Eaton Centre's corner (World/EatonCentre, which needs approval to change).
+`DowntownLandmarks.dundasCorner` and `screenBuilding`'s masses option are no
+longer used by these corners (kept as fallbacks).
+
 - **Sankofa Square:** its paving now stops at Dundas St's south sidewalk,
   which bends south-east to Victoria St. The stage at the east end starts
   south of that bend. The north-east corner of the square used to lie under

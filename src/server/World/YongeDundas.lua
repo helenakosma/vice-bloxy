@@ -37,8 +37,8 @@ local Front = Enum.NormalId.Front
 local KERB = Util.WALK_TOP
 local ROAD_HALF = { yonge = 56 / 2 + 12, major = 42 / 2 + 12 } -- Roads.KINDS: half the width plus the sidewalk
 
-local STONE = C(200, 194, 182) -- pale limestone, weathered
-local STONE_DARK = C(170, 164, 152)
+local STONE = C(184, 176, 160) -- limestone, weathered grey-beige
+local STONE_DARK = C(158, 150, 136)
 local GRANITE = C(78, 78, 80)
 local GLASS_GREEN = C(50, 64, 62)
 local BAND = C(26, 26, 28)
@@ -257,6 +257,7 @@ end
 -- of it on Yonge (with the billboard tower on its roof) and the glass wing west
 -- of it on Dundas. Masses from OSM (TorontoLayout.DUNDAS_NW_BOXES' extent).
 function YongeDundas.northWest(folder, rng)
+	local before = Util.totalParts()
 	local T = TorontoLayout
 	local x1 = T.YONGE_X - ROAD_HALF.yonge -- Yonge's west building line
 	local z1 = (T.streetZ("Dundas St", x1) or -6311) - ROAD_HALF.major -- Dundas's north building line
@@ -379,6 +380,7 @@ function YongeDundas.northWest(folder, rng)
 		deco(t, V3(0.3, 0.3, ew + 3), CFrame.new(tx1 + 4, y + 3, (tz0 + tz1) / 2), STEEL, M.Metal)
 	end
 	CollectionService:AddTag(folder, "BillboardCanyon")
+	print(string.format("[YongeDundas] north-west corner: %d parts", Util.totalParts() - before))
 end
 
 ---------------------------------------------------------------------------
@@ -427,6 +429,7 @@ local function shopRun(f, w, rng, from, to)
 end
 
 function YongeDundas.northEast(folder, boxes, rng)
+	local before = Util.totalParts()
 	local T = TorontoLayout
 	local xW = T.YONGE_X + ROAD_HALF.yonge -- Yonge's east building line
 	local zS = (T.streetZ("Dundas St", xW) or -6311) - ROAD_HALF.major -- Dundas's north building line at Yonge
@@ -534,6 +537,7 @@ function YongeDundas.northEast(folder, boxes, rng)
 	end
 	table.insert(Buildings.footprints, { (xW + cc.X) / 2, (zS + cc.Z) / 2, cc.X - xW, zS - cc.Z, 0 })
 	CollectionService:AddTag(folder, "BillboardCanyon")
+	print(string.format("[YongeDundas] north-east corner (10 Dundas East): %d parts", Util.totalParts() - before))
 end
 
 return YongeDundas
