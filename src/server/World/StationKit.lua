@@ -677,7 +677,7 @@ function Kit.entrance(folder, e, station, geo, rng)
 	-- lobby floor, lower walkway floor, lobby ceiling.
 	for _, side in ipairs({ -1, 1 }) do
 		local gaps = {}
-		if side == e.toward then
+		if side == e.toward and not e.direct then
 			table.insert(gaps, { e.passZ - 10, e.passZ + 10 })
 		end
 		-- Up to the street under the stairs house; behind it the lobby is under
@@ -703,7 +703,7 @@ function Kit.entrance(folder, e, station, geo, rng)
 		end
 	end
 	Util.solid(folder, V3(width + 2, kerb - 1 - y0, 1), at(0, (kerb - 1 + y0) / 2, E.LAND0 - 0.5), accent, M.CeramicTiles)
-	Kit.wall(folder, true, spot.X - HW - 1, spot.X + HW + 1, spot.Y + (E.LOBBY1 + 0.5) * sz, y0, geo.ceilingTop, {}, accent, nil)
+	Kit.wall(folder, true, spot.X - HW - 1, spot.X + HW + 1, spot.Y + (E.LOBBY1 + 0.5) * sz, y0, geo.ceilingTop, e.endGap and { e.endGap } or {}, accent, e.endGap and geo.passageTop or nil)
 	Util.solid(folder, V3(width, 1, E.LOBBY1 - E.STAIR1 + 2), at(0, y0 - 0.5, (E.STAIR1 - 2 + E.LOBBY1) / 2), FLOOR, M.Granite)
 	Util.solid(folder, V3(walkW, 1, E.STAIR1 - E.CAB_Z0 + 0.5), at(walkX, y0 - 0.5, (E.CAB_Z0 - 0.5 + E.STAIR1) / 2), FLOOR, M.Granite)
 	local c0, c1 = spot.Y + E.HOUSE_BACK * sz, spot.Y + E.LOBBY1 * sz
@@ -716,36 +716,61 @@ function Kit.entrance(folder, e, station, geo, rng)
 	-- Above ground: steel-and-glass building over the stairs, canopy, signs.
 	local houseLen = E.HOUSE_BACK - E.LAND0
 	local houseMid = (E.HOUSE_BACK + E.LAND0) / 2
-	for _, side in ipairs({ -1, 1 }) do
-		local glass = Util.solid(folder, V3(0.4, E.HOUSE_H, houseLen), at(side * HW, kerb + E.HOUSE_H / 2, houseMid), C(190, 214, 224), M.Glass)
-		glass.Transparency = 0.45
-		for dz = E.LAND0, E.HOUSE_BACK, houseLen / 4 do
-			Util.solid(folder, V3(0.8, E.HOUSE_H, 0.8), at(side * HW, kerb + E.HOUSE_H / 2, dz), Kit.DARK, M.Metal)
+	if e.style == "open" then
+		-- Open stairs (Sankofa Square): a glass balustrade round the opening on a
+		-- granite upstand; the square builds the canopy over it.
+		for _, side in ipairs({ -1, 1 }) do
+			Util.solid(folder, V3(1, 1.2, houseLen), at(side * HW, kerb + 0.6, houseMid), GRANITE, M.Granite)
+			local g = Util.solid(folder, V3(0.4, 3.4, houseLen), at(side * HW, kerb + 2.9, houseMid), C(200, 220, 228), M.Glass)
+			g.Transparency = 0.5
+			Util.deco(folder, V3(0.7, 0.3, houseLen), at(side * HW, kerb + 4.75, houseMid), STEEL, M.Metal)
 		end
-		Util.solid(folder, V3(1, E.HOUSE_H, 1), at(side * HW, kerb + E.HOUSE_H / 2, E.CANOPY + 0.5), Kit.DARK, M.Metal)
-	end
-	Util.solid(folder, V3(width, kerb + 1.75, 0.8), at(0, (kerb - 1.75) / 2, E.HOUSE_BACK + 0.4), Kit.CONCRETE, M.Concrete)
-	local back = Util.solid(folder, V3(width, E.HOUSE_H, 0.4), at(0, kerb + E.HOUSE_H / 2, E.HOUSE_BACK), C(190, 214, 224), M.Glass)
-	back.Transparency = 0.45
-	local roofLen = E.HOUSE_BACK - E.CANOPY
-	Util.solid(folder, V3(width + 2, 1, roofLen), at(0, kerb + E.HOUSE_H + 0.5, (E.HOUSE_BACK + E.CANOPY) / 2), Kit.DARK, M.Metal)
-	Util.deco(folder, V3(width + 2.4, 0.4, roofLen + 0.4), at(0, kerb + E.HOUSE_H + 1.1, (E.HOUSE_BACK + E.CANOPY) / 2), C(120, 122, 126), M.Metal)
-	for _, dz in ipairs({ -17, -3 }) do
-		local strip = Util.deco(folder, V3(26, 0.15, 1.4), at(0, kerb + E.HOUSE_H - 0.05, dz), C(255, 248, 236), M.Neon)
-		strip.CastShadow = false
-		Kit.light(strip, Enum.NormalId.Bottom, 22, 1.3, C(255, 244, 226))
-	end
-	-- Fascia sign over the way in: TTC SUBWAY, the station name under it.
-	local board = Util.deco(folder, V3(34, 3.4, 0.6), at(0, kerb + E.HOUSE_H - 1.9, E.CANOPY + 0.2) * turn, WHITE, M.SmoothPlastic)
-	board.CastShadow = false
-	for _, face in ipairs({ Front, Enum.NormalId.Back }) do
-		Util.sign(board, face, "TTC   SUBWAY", TTC_RED, Enum.Font.GothamBlack).LightInfluence = 0
-	end
-	Kit.marker(board, "🚇 " .. station.name, TTC_RED, 650)
-	local band = Util.deco(folder, V3(34, 1.8, 0.5), at(0, kerb + E.HOUSE_H - 4.5, E.CANOPY + 0.2) * turn, SIGN_BLACK, M.SmoothPlastic)
-	band.CastShadow = false
-	for _, face in ipairs({ Front, Enum.NormalId.Back }) do
-		Util.sign(band, face, station.name .. " STATION", WHITE, Enum.Font.GothamBold).LightInfluence = 0
+		Util.solid(folder, V3(width, kerb + 1.75, 0.8), at(0, (kerb - 1.75) / 2, E.HOUSE_BACK + 0.4), Kit.CONCRETE, M.Concrete)
+		Util.solid(folder, V3(width, 1.2, 1), at(0, kerb + 0.6, E.HOUSE_BACK), GRANITE, M.Granite)
+		local g = Util.solid(folder, V3(width, 3.4, 0.4), at(0, kerb + 2.9, E.HOUSE_BACK), C(200, 220, 228), M.Glass)
+		g.Transparency = 0.5
+		Util.deco(folder, V3(width, 0.3, 0.7), at(0, kerb + 4.75, E.HOUSE_BACK), STEEL, M.Metal)
+		-- A TTC sign on a post at the top of the stairs.
+		local post = Util.solid(folder, V3(0.8, 12, 0.8), at(HW - 1.5, kerb + 6, E.LAND0 - 1), Kit.DARK, M.Metal)
+		post.Name = "SignPost"
+		local board = Util.deco(folder, V3(10, 2.6, 0.5), at(HW - 7, kerb + 10.6, E.LAND0 - 1) * turn, WHITE, M.SmoothPlastic)
+		board.CastShadow = false
+		for _, face in ipairs({ Front, Enum.NormalId.Back }) do
+			Util.sign(board, face, "TTC  SUBWAY", TTC_RED, Enum.Font.GothamBlack).LightInfluence = 0
+		end
+		Kit.marker(board, "🚇 " .. station.name, TTC_RED, 650)
+	else
+		for _, side in ipairs({ -1, 1 }) do
+			local glass = Util.solid(folder, V3(0.4, E.HOUSE_H, houseLen), at(side * HW, kerb + E.HOUSE_H / 2, houseMid), C(190, 214, 224), M.Glass)
+			glass.Transparency = 0.45
+			for dz = E.LAND0, E.HOUSE_BACK, houseLen / 4 do
+				Util.solid(folder, V3(0.8, E.HOUSE_H, 0.8), at(side * HW, kerb + E.HOUSE_H / 2, dz), Kit.DARK, M.Metal)
+			end
+			Util.solid(folder, V3(1, E.HOUSE_H, 1), at(side * HW, kerb + E.HOUSE_H / 2, E.CANOPY + 0.5), Kit.DARK, M.Metal)
+		end
+		Util.solid(folder, V3(width, kerb + 1.75, 0.8), at(0, (kerb - 1.75) / 2, E.HOUSE_BACK + 0.4), Kit.CONCRETE, M.Concrete)
+		local back = Util.solid(folder, V3(width, E.HOUSE_H, 0.4), at(0, kerb + E.HOUSE_H / 2, E.HOUSE_BACK), C(190, 214, 224), M.Glass)
+		back.Transparency = 0.45
+		local roofLen = E.HOUSE_BACK - E.CANOPY
+		Util.solid(folder, V3(width + 2, 1, roofLen), at(0, kerb + E.HOUSE_H + 0.5, (E.HOUSE_BACK + E.CANOPY) / 2), Kit.DARK, M.Metal)
+		Util.deco(folder, V3(width + 2.4, 0.4, roofLen + 0.4), at(0, kerb + E.HOUSE_H + 1.1, (E.HOUSE_BACK + E.CANOPY) / 2), C(120, 122, 126), M.Metal)
+		for _, dz in ipairs({ -17, -3 }) do
+			local strip = Util.deco(folder, V3(26, 0.15, 1.4), at(0, kerb + E.HOUSE_H - 0.05, dz), C(255, 248, 236), M.Neon)
+			strip.CastShadow = false
+			Kit.light(strip, Enum.NormalId.Bottom, 22, 1.3, C(255, 244, 226))
+		end
+		-- Fascia sign over the way in: TTC SUBWAY, the station name under it.
+		local board = Util.deco(folder, V3(34, 3.4, 0.6), at(0, kerb + E.HOUSE_H - 1.9, E.CANOPY + 0.2) * turn, WHITE, M.SmoothPlastic)
+		board.CastShadow = false
+		for _, face in ipairs({ Front, Enum.NormalId.Back }) do
+			Util.sign(board, face, "TTC   SUBWAY", TTC_RED, Enum.Font.GothamBlack).LightInfluence = 0
+		end
+		Kit.marker(board, "🚇 " .. station.name, TTC_RED, 650)
+		local band = Util.deco(folder, V3(34, 1.8, 0.5), at(0, kerb + E.HOUSE_H - 4.5, E.CANOPY + 0.2) * turn, SIGN_BLACK, M.SmoothPlastic)
+		band.CastShadow = false
+		for _, face in ipairs({ Front, Enum.NormalId.Back }) do
+			Util.sign(band, face, station.name .. " STATION", WHITE, Enum.Font.GothamBold).LightInfluence = 0
+		end
 	end
 	-- Red TTC pylon at the corner of the apron.
 	local pylon = Util.solid(folder, V3(1.6, 20, 4), at(-HW + 1.5, kerb + 10, E.CANOPY - 2), TTC_RED, M.SmoothPlastic)

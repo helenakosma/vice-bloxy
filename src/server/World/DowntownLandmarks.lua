@@ -18,6 +18,7 @@ local Billboards = require(script.Parent.Billboards)
 local Props = require(script.Parent.Props)
 local Kit = require(script.Parent.StationKit)
 local RealBlocks = require(script.Parent.RealBlocks)
+local TorontoLayout = require(script.Parent.TorontoLayout)
 
 local Landmarks = {}
 
@@ -82,15 +83,48 @@ function Landmarks.sankofaSquare(folder, rect, rng, edge)
 		end
 		return math.clamp(math.max(edge(xa), edge(xb), z0), z0, z1 - 20)
 	end
+	-- Dundas station's stairs in the square's north-west corner (built by
+	-- Transit, TorontoLayout.FIXED_ENTRANCES): the paving leaves their opening,
+	-- and the corner canopy stands over them.
+	local stairs
+	for _, f in ipairs((TorontoLayout.FIXED_ENTRANCES or {}).DUNDAS or {}) do
+		if f.style == "open" and f.x > x0 and f.x < x1 then
+			local za, zb = f.z - 21.5 * f.sz, f.z + 11 * f.sz
+			stairs = { x0 = f.x - 23.5, x1 = f.x + 23.5, z0 = math.min(za, zb), z1 = math.max(za, zb), x = f.x, z = f.z, sz = f.sz }
+		end
+	end
+	local function inStairs(x, z, pad)
+		pad = pad or 0
+		return stairs and x > stairs.x0 - pad and x < stairs.x1 + pad and z > stairs.z0 - pad and z < stairs.z1 + pad
+	end
 	-- Granite paving with a darker grid, in strips that step down with Dundas.
 	local STRIP = 12
+	local function pave(xs, xe, zn, zs)
+		local runs = { { zn, zs } }
+		if stairs and xe > stairs.x0 and xs < stairs.x1 then
+			runs = { { zn, math.min(zs, stairs.z0) }, { math.max(zn, stairs.z1), zs } }
+			if xs < stairs.x0 then
+				table.insert(runs, { math.max(zn, stairs.z0), math.min(zs, stairs.z1), xs, stairs.x0 })
+			end
+			if xe > stairs.x1 then
+				table.insert(runs, { math.max(zn, stairs.z0), math.min(zs, stairs.z1), stairs.x1, xe })
+			end
+		end
+		for _, r in ipairs(runs) do
+			local a, b = r[3] or xs, r[4] or xe
+			if r[2] - r[1] > 0.05 and b - a > 0.05 then
+				solid(folder, V3(b - a, 1, r[2] - r[1]), V3((a + b) / 2, KERB - 0.5, (r[1] + r[2]) / 2), C(186, 182, 176), M.Granite)
+			end
+		end
+	end
 	local xs = x0
 	while xs < x1 - 0.01 do
 		local xe = math.min(x1, xs + STRIP)
 		local zn = north(xs, xe)
-		solid(folder, V3(xe - xs, 1, z1 - zn), V3((xs + xe) / 2, KERB - 0.5, (zn + z1) / 2), C(186, 182, 176), M.Granite)
+		pave(xs, xe, zn, z1)
 		if xe < x1 - 5 then
-			deco(folder, V3(0.5, 0.05, z1 - zn), V3(xe, KERB + 0.03, (zn + z1) / 2), C(120, 116, 112), M.Granite).CastShadow = false
+			local a = (stairs and xe > stairs.x0 and xe < stairs.x1) and math.max(zn, stairs.z1) or zn
+			deco(folder, V3(0.5, 0.05, z1 - a), V3(xe, KERB + 0.03, (a + z1) / 2), C(120, 116, 112), M.Granite).CastShadow = false
 		end
 		xs = xe
 	end
@@ -103,8 +137,14 @@ function Landmarks.sankofaSquare(folder, rect, rng, edge)
 				xe += STRIP
 			end
 		end
-		if xe - x0 > 4 then
-			deco(folder, V3(xe - x0, 0.05, 0.5), V3((x0 + xe) / 2, KERB + 0.03, z), C(120, 116, 112), M.Granite).CastShadow = false
+		local runs = { { x0, xe } }
+		if stairs and z > stairs.z0 and z < stairs.z1 then
+			runs = { { x0, math.min(xe, stairs.x0) }, { stairs.x1, xe } }
+		end
+		for _, r in ipairs(runs) do
+			if r[2] - r[1] > 4 then
+				deco(folder, V3(r[2] - r[1], 0.05, 0.5), V3((r[1] + r[2]) / 2, KERB + 0.03, z), C(120, 116, 112), M.Granite).CastShadow = false
+			end
 		end
 	end
 	-- The stage stands at the east end, south of the bend.
@@ -113,7 +153,7 @@ function Landmarks.sankofaSquare(folder, rect, rng, edge)
 	local jx0, jx1 = x0 + 26, x1 - 40
 	for jx = jx0, jx1, 9 do
 		for jz = rect.minZ + 18, z1 - 22, 11 do
-			if jz < north(jx - 2, jx + 2) + 6 then
+			if jz < north(jx - 2, jx + 2) + 6 or (stairs and jx < stairs.x1 + 36) then
 				continue
 			end
 			local jet = deco(folder, V3(1.2, 0.1, 1.2), V3(jx, KERB + 0.06, jz), C(120, 200, 230), M.Neon)
@@ -155,27 +195,95 @@ function Landmarks.sankofaSquare(folder, rect, rng, edge)
 		light.Parent = spot
 	end
 	end
-	-- Steel and glass canopies along the Yonge edge.
-	for _, z in ipairs({ z0 + 18, z1 - 18 }) do
-		for _, x in ipairs({ x0 + 4, x0 + 22 }) do
-			solid(folder, V3(0.8, 14, 0.8), V3(x, KERB + 7, z), C(190, 192, 196), M.Metal)
+	-- The corner canopy over the subway stairs (Street View 2020-21): four thick
+	-- grey columns, a sloping roof, and high above it on steel struts the beam
+	-- with the square's lit name, facing Yonge, with two angled screens under it.
+	if stairs then
+		local GREY = C(150, 152, 154)
+		local cxW, cxE = stairs.x0 - 6, stairs.x1 + 7
+		local czN, czS = stairs.z0 + 4, stairs.z1 + 4
+		local rx0, rx1, rz0, rz1 = cxW - 6, cxE + 6, stairs.z0 - 6, stairs.z1 + 10
+		local roofW = rx1 - rx0
+		local tilt = math.rad(5) -- rising toward Yonge
+		local roofY = KERB + 30
+		local roofCF = CFrame.new((rx0 + rx1) / 2, roofY, (rz0 + rz1) / 2) * CFrame.Angles(0, 0, -tilt)
+		local function underside(x)
+			return roofY - (x - (rx0 + rx1) / 2) * math.tan(tilt) - 0.8
 		end
-		local roof = glass(folder, V3(24, 0.5, 14), CFrame.new(x0 + 13, KERB + 14.6, z) * CFrame.Angles(0, 0, math.rad(-8)), C(210, 228, 236), 0.4)
-		roof.CastShadow = false
+		local colTop = underside(cxW)
+		for _, cx in ipairs({ cxW, cxE }) do
+			local top = underside(cx)
+			for _, cz in ipairs({ czN, czS }) do
+				Util.cylinder(folder, top - KERB, 5, CFrame.new(cx, (KERB + top) / 2, cz), GREY, M.Concrete, true)
+				deco(folder, V3(6.4, 1, 6.4), V3(cx, top - 0.5, cz), C(120, 122, 126), M.Metal)
+			end
+		end
+		solid(folder, V3(roofW, 1.6, rz1 - rz0), roofCF, C(206, 208, 210), M.Metal)
+		deco(folder, V3(roofW + 0.6, 0.5, rz1 - rz0 + 0.6), roofCF * CFrame.new(0, 1, 0), C(110, 112, 116), M.Metal)
+		for _, dz in ipairs({ -12, 0, 12 }) do
+			local strip = deco(folder, V3(roofW - 8, 0.15, 1.2), roofCF * CFrame.new(0, -0.9, dz), C(220, 210, 255), M.Neon)
+			strip.CastShadow = false
+			local light = Instance.new("SurfaceLight")
+			light.Face = Enum.NormalId.Bottom
+			light.Range, light.Brightness, light.Color = 26, 1.4, C(230, 220, 255)
+			light.Parent = strip
+		end
+		-- The name beam: west of the columns, high over the corner, on struts.
+		local bx, by = x0 + 6, KERB + 50
+		local bz0, bz1 = rz0 + 2, rz1 - 2
+		local beam = solid(folder, V3(3, 4, bz1 - bz0), V3(bx, by, (bz0 + bz1) / 2), C(52, 54, 60), M.Metal)
+		local under = deco(folder, V3(3.4, 0.3, bz1 - bz0), V3(bx, by - 2.1, (bz0 + bz1) / 2), C(150, 90, 255), M.Neon)
+		under.CastShadow = false
+		local nameBoard = deco(folder, V3(0.4, 3, bz1 - bz0 - 4), CFrame.lookAt(V3(bx - 1.7, by, (bz0 + bz1) / 2), V3(bx - 6, by, (bz0 + bz1) / 2)), C(236, 236, 244), M.SmoothPlastic)
+		nameBoard.CastShadow = false
+		Util.sign(nameBoard, Front, "SANKOFA  SQUARE", C(28, 40, 150), Enum.Font.GothamBlack).LightInfluence = 0
+		local back = deco(folder, V3(0.4, 3, bz1 - bz0 - 4), CFrame.lookAt(V3(bx + 1.7, by, (bz0 + bz1) / 2), V3(bx + 6, by, (bz0 + bz1) / 2)), C(236, 236, 244), M.SmoothPlastic)
+		back.CastShadow = false
+		Util.sign(back, Front, "SANKOFA  SQUARE", C(28, 40, 150), Enum.Font.GothamBlack).LightInfluence = 0
+		local glow = Instance.new("SurfaceLight")
+		glow.Face = Enum.NormalId.Bottom
+		glow.Range, glow.Brightness, glow.Color = 30, 2, C(170, 110, 255)
+		glow.Parent = under
+		for _, cz in ipairs({ czN, czS }) do
+			Kit.span(folder, V3(cxW, colTop + 1, cz), V3(bx + 1, by - 2, cz), 1.4, 1.4, 0, C(70, 72, 78), M.Metal, false)
+			Kit.span(folder, V3(cxE, underside(cxE) + 1, cz), V3(bx + 1, by + 1, cz), 1.2, 1.2, 0, C(70, 72, 78), M.Metal, false)
+		end
+		Kit.span(folder, V3(cxW, colTop + 1, czN), V3(bx + 1, by - 2, czS), 0.8, 0.8, 0, C(70, 72, 78), M.Metal, false)
+		-- Two screens in a shallow V on the west columns, under the beam.
+		local sy = KERB + 42
+		screen(folder, CFrame.lookAt(V3(cxW - 3.5, sy, czN + 9), V3(cxW - 12, sy, czN + 14)), 13, 15, rng)
+		screen(folder, CFrame.lookAt(V3(cxW - 3.5, sy, czS - 4), V3(cxW - 12, sy, czS - 12)), 11, 15, rng)
 	end
-	-- Seating steps along the Shuter (south) edge, benches, trees, the name.
+	-- Large red planters with shrubs along the Yonge and Dundas edges.
+	local function planter(x, z)
+		if inStairs(x, z, 8) then
+			return
+		end
+		Util.cylinder(folder, 1.6, 4.4, CFrame.new(x, KERB + 0.8, z), C(150, 22, 26), M.SmoothPlastic, true)
+		Util.cylinder(folder, 2.6, 6, CFrame.new(x, KERB + 2.9, z), C(204, 34, 38), M.SmoothPlastic, true)
+		local shrub = deco(folder, V3(5.4, 3.4, 5.4), V3(x, KERB + 5.4, z), C(62, 112, 52), M.Grass)
+		shrub.Shape = Enum.PartType.Ball
+	end
+	for z = (stairs and stairs.z1 + 18 or z0 + 10), z1 - 14, 24 do
+		planter(x0 + 4, z)
+	end
+	for x = (stairs and stairs.x1 + 22 or x0 + 30), x1 - 40, 26 do
+		planter(x, north(x - 3, x + 3) + 4)
+	end
+	-- Seating steps along the Shuter (south) edge, benches, trees.
 	for k = 0, 2 do
 		solid(folder, V3(W - 50, 1.4 + k * 1.4, 2.6), V3(x0 + (W - 50) / 2 + 22, KERB + (1.4 + k * 1.4) / 2, z1 - 1.3 - k * 2.6), C(170, 164, 156), M.Granite)
 	end
-	for _, z in ipairs({ z0 + 6, z1 - 12 }) do
-		local p = V3(x0 + 40, KERB, z)
-		Kit.bench(folder, CFrame.lookAt(p, p + V3(0, 0, z < cz and 1 or -1)))
+	for _, p in ipairs({ V3(x0 + 40, KERB, z1 - 12), V3(x0 + 90, KERB, z1 - 12), V3(x0 + 14, KERB, cz + 10) }) do
+		Kit.bench(folder, CFrame.lookAt(p, p + V3(0, 0, -1)))
 	end
-	for _, p in ipairs({ Vector2.new(x0 + 8, z0 + 8), Vector2.new(x0 + 8, z1 - 30), Vector2.new(x1 - 34, north(x1 - 38, x1 - 30) + 6) }) do
+	for _, p in ipairs({ Vector2.new(x0 + 8, z1 - 30), Vector2.new(x1 - 34, north(x1 - 38, x1 - 30) + 6) }) do
 		solid(folder, V3(6, 2, 6), V3(p.X, KERB + 1, p.Y), C(150, 144, 136), M.Granite)
 		Props.tree(folder, p, rng, 1)
 	end
-	sign(folder, CFrame.lookAt(V3(x0 + 13, KERB + 2.2, z0 + 1.5), V3(x0 + 13, KERB + 2.2, z0 - 4)), V3(22, 3, 0.6), "SANKOFA SQUARE", C(250, 200, 40), C(20, 20, 24))
+	if not stairs then
+		sign(folder, CFrame.lookAt(V3(x0 + 13, KERB + 2.2, z0 + 1.5), V3(x0 + 13, KERB + 2.2, z0 - 4)), V3(22, 3, 0.6), "SANKOFA SQUARE", C(250, 200, 40), C(20, 20, 24))
+	end
 	-- Light poles.
 	for _, p in ipairs({ V3(x0 + 2, 0, z0 + 2), V3(x0 + 2, 0, z1 - 2), V3(sx0 - 4, 0, north(sx0 - 6, sx0 - 2) + 2), V3(sx0 - 4, 0, z1 - 2) }) do
 		solid(folder, V3(0.8, 20, 0.8), V3(p.X, KERB + 10, p.Z), C(60, 62, 66), M.Metal)

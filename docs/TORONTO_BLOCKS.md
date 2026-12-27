@@ -198,9 +198,61 @@ for per-building architecture before any other block gets the same treatment.
 | North-east, curved screen | The 10-storey bar steps back 8 studs above the drum and curves (radius 36); one ad spread over 10 panels, round the curve and on along Dundas | The setback and the screen's real extent |
 | North-east, masses | The rest of the OSM boxes (3 to 10 storeys) in grey metal and glass bands (`steel` style), a tall screen on the higher block facing Yonge, shopfronts and canopy along Yonge and Dundas | The upper floors' real cladding and the other screens on Dundas |
 
+Refined the same day: the NW corner's limestone texture, hoods and red door portal;
+10 Dundas East's terrace screen, narrow screen, round-disc wall and extra signs.
+
+**Dundas station's entrances, Sankofa Square and the Eaton corner (2026-12-27,
+approved by the user: "make sure you include the correct subway entrances … the
+sankofa square area … the eaton centre corner. Lets perfect these!").**
+
+Real entrances (OSM `railway=subway_entrance`, fetched 2026-12-27; game x/z in the
+1:1 frame; "level" is OSM's, not a mall label):
+
+| Real entrance | Level | Real x, z | In the game |
+|---|---|---|---|
+| Yonge / Dundas north-west corner (street door) | 0 | 4, −6337 | Door in the NW corner building's 3rd Dundas bay (x −4.8..4.0), vestibule, 10-wide stair x −2.5..7.5 from z −6350 (street) to −6382 (concourse), landing on the west half of the Eaton Centre passage. Replaces nothing (new) |
+| Sankofa Square (stairs) | 0 | 182, −6246 | Stairs, up escalator and lift (StationKit entrance, "open" style: glass balustrade, no glass house) with the top step at z −6246, centred on x 188 (6 studs east of the real stairs), going down northward; lobby under Dundas's south sidewalk; side passage north along x 188 to the station's unpaid mezzanine (door at z −6439..−6419) |
+| Sankofa Square lift | 0 | 220, −6276 | Not separate: the lift is in the stairs entrance above |
+| From Eaton Centre L1 / L2 (PATH) | −2 / −1 | 38–47, −6252..−6258 | Unchanged: the mall's atrium link at x 7.5 (`EATON_LINK`), ~35 studs west of the real one |
+| From Atrium on Bay (PATH) | −1 | −23, −6346 | Not built |
+| From The Tenor (PATH) | −1 | 153, −6333 | Not built |
+
+Removed: the searched street entrance at x 36, z −6520 (west of Yonge ~210 studs
+north of Dundas), which has no real counterpart. Line 1 now has 1 street entrance
+at Dundas in `state.entrances` (the square) plus the NW stair, which belongs to
+the Eaton passage (its own path check and HUD entry).
+
+Cross-section (studs, y): street and square paving 0.75; passage and lobby
+ceilings −2.5; concourse, passages and the TMU unpaid mezzanine −17; platforms
+−31; unpaid underpass −49. The NW stair drops 17.75 over 32 (same as the station
+kit's stairs).
+
+Why the square's stairs are 6 studs east: the station's east side passage must
+run at x 177..199 to clear the side-platform lifts and stairs (TMUStation reserves
+up to x 180 at those depths); the stairs' lobby sits on that line and the passage
+leaves through its far wall. Also uncertain: which way the real stairs run (here
+north, down toward Dundas); the real mezzanine is at the station's south end under
+Dundas, while the game's is at its north end, so the passages are longer than the
+real ones.
+
+Sankofa Square now has the corner canopy over the stairs (four grey columns, a
+sloping roof rising toward Yonge, a high name beam on steel struts facing Yonge
+with purple light under it, two angled screens), red planters along Yonge and
+Dundas, and paving cut round the stairs. The two small glass canopies on the Yonge
+edge, the low name sign and the tree and bench in the corner are gone (not in
+Street View). Uncertain: column count and spacing, the beam's height (~50 studs).
+
+The Eaton corner: the rounded corner block is now glazed with white bands, the
+centre's name on a navy band across the corner, and a big screen on a steel frame
+above it facing the crossing (Street View 2011, 2016, 2026). The made-up blue oval
+tower behind is replaced by **Dundas Tower** (1 Dundas St W) on its real OSM
+outline (`TorontoLayout.DUNDAS_TOWER`, 214 × 116 studs) and height (111 m = 364
+studs), white with dark ribbon windows. Uncertain: its east end stands over the
+Level 4 skylight of the corner atrium (plan u 1270–1382, v 70–156), which the real
+tower may not.
+
 Not yet like the real thing: the screens on 10 Dundas East's Dundas face east of
-the curved screen; the NW corner's stone texture; Sankofa Square's corner canopy
-and the Eaton Centre's corner (World/EatonCentre, which needs approval to change).
+the curved screen.
 `DowntownLandmarks.dundasCorner` and `screenBuilding`'s masses option are no
 longer used by these corners (kept as fallbacks).
 
@@ -208,8 +260,6 @@ longer used by these corners (kept as fallbacks).
   which bends south-east to Victoria St. The stage at the east end starts
   south of that bend. The north-east corner of the square used to lie under
   the road.
-- **Not changed:** the Eaton Centre's corner (World/EatonCentre, kept as it
-  is).
 - **Dundas and Queen unpinned (2026-12-26):** `toronto_streets.py` no longer moves
   them (`PIN_AT_YONGE` is empty), so both are on their real lines along their
   whole length: Dundas 23 studs (7 m) south, Queen 6 studs (2 m) north. The

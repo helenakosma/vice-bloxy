@@ -145,6 +145,10 @@ T.EATON = { minX = -270, maxX = 57, minZ = -1866, maxZ = -1661 } -- Yonge to Jam
 -- passages). The passage runs north from the mall's Level 2 corner doors
 -- (u, v: plan feet) under Dundas St to the station.
 T.EATON_LINK = { station = "DUNDAS", u = 1412, v = 49.5 }
+-- Dundas Tower (1 Dundas St W), standing on the Eaton Centre: its outline in
+-- game studs (frame yonge-1to1-2026-12-26) from OSM way 54777875, 29 levels,
+-- 111 m (fetched 2026-12-27). Built by EatonCentre/Exterior.lua.
+T.DUNDAS_TOWER = { height = 111, levels = 29, points = { { -109.6, -6255.0 }, { -105.0, -6255.0 }, { -102.0, -6254.2 }, { -99.3, -6252.5 }, { -96.6, -6250.0 }, { -80.0, -6232.9 }, { -43.0, -6195.1 }, { -40.1, -6189.8 }, { -38.9, -6183.9 }, { -39.3, -6178.0 }, { -41.4, -6172.4 }, { -45.0, -6167.6 }, { -73.5, -6139.6 }, { -81.7, -6139.7 }, { -89.9, -6139.9 }, { -219.3, -6142.1 }, { -234.0, -6156.8 }, { -249.0, -6172.2 }, { -252.1, -6177.8 }, { -253.3, -6184.2 }, { -252.3, -6190.5 }, { -249.3, -6196.2 }, { -189.2, -6254.3 }, { -187.0, -6255.8 }, { -184.3, -6256.3 }, { -182.0, -6256.1 }, { -179.0, -6256.0 }, { -135.8, -6255.4 } } }
 T.SANKOFA = { minX = 142, maxX = 258, minZ = -1866, maxZ = -1787 } -- south-east corner of Yonge & Dundas
 -- The billboard buildings round Yonge & Dundas (with the Eaton Centre's corner).
 -- "10 Dundas East" (the screens building on the north-east corner) and the TMU
@@ -466,6 +470,22 @@ do
 	local dundasAtYonge = zOf("Dundas St", T.YONGE_X)
 	if dundasAtYonge then
 		T.EATON.minZ = math.max(T.EATON.minZ, dundasAtYonge + 33)
+	end
+	-- Dundas station's street entrances where they really are (OSM
+	-- railway=subway_entrance, checked 2026-12-27; table in TORONTO_BLOCKS.md):
+	-- a stair behind the north-west corner building's Dundas door, about 56 studs
+	-- west of Yonge, which comes down onto the Eaton Centre passage; and the
+	-- stairs in Sankofa Square, whose top step is 32 studs south of Dundas's south
+	-- building line. The square's stairs sit 6 studs east of the real ones, on the
+	-- line of the station's east side passage (x = LINE_X + 88), which keeps
+	-- clear of the side-platform lifts.
+	do
+		local d = dundasAtYonge or -6311
+		local lx = T.EATON.maxX - T.EATON_LINK.v * T.EATON_SCALE -- the Eaton passage's centre line
+		T.DUNDAS_NW_STAIR = { x0 = lx - 10, x1 = lx, zTop = d - 33 - 6, zBottom = d - 33 - 38 }
+		T.FIXED_ENTRANCES = {
+			DUNDAS = { { name = "Sankofa Square", x = T.YONGE_X + 88, z = d + 33 + 19, sz = -1, style = "open", direct = true } },
+		}
 	end
 	T.HTO_PARK_X, T.SUGAR_BEACH_X = P.HTO_PARK[1], P.SUGAR_BEACH[1]
 	-- The map ends at Bloor: Line 1 runs from Union to Bloor-Yonge.

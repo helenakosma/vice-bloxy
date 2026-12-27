@@ -20,6 +20,7 @@
 local Util = require(script.Parent.Parent.Util)
 local Billboards = require(script.Parent.Parent.Billboards)
 local TorontoLayout = require(script.Parent.Parent.TorontoLayout)
+local Buildings = require(script.Parent.Parent.Buildings)
 
 local Exterior = {}
 
@@ -366,8 +367,15 @@ function Exterior.build(folder, P, S, base, levelY, rng, names)
 			local th = math.pi / 2 * (1 - t)
 			return KCU + KR * math.cos(th), KCV - KR * math.sin(th)
 		end
+		-- Glazed, with white bands across it (Street View 2011-2026), not panelled.
 		for k = 0, SEG - 1 do
-			cladding({ cp(k / SEG) }, { cp((k + 1) / SEG) })
+			local a, b = { cp(k / SEG) }, { cp((k + 1) / SEG) }
+			glass(a, b, skinY, hPanel, C(150, 180, 205), 0.35).Reflectance = 0.25
+			for _, t in ipairs({ 0.36, 0.72 }) do
+				panelAt(a, b, skinY + hPanel * t, 1.6, 1.0, WHITE, M.SmoothPlastic)
+			end
+			panelAt(a, b, boxTop - 1.5, 1.5, 1.2, WHITE, M.SmoothPlastic)
+			Util.deco(f, V3(0.4, hPanel, 0.4), CFrame.new(P(a[1], a[2], skinY + hPanel / 2)), FRAME, M.Metal)
 			if k == 0 or k == SEG - 1 then
 				groundFace({ cp(k / SEG) }, { cp((k + 1) / SEG) }, false)
 			end
@@ -386,7 +394,24 @@ function Exterior.build(folder, P, S, base, levelY, rng, names)
 			local cu, cv = cp(0.5)
 			-- The store's logo over its corner doors, and again high on the corner.
 			logo(facing(cu, cv, base + 16.5, 12, 4, diag), names.dundas)
-			logo(facing(cu, cv, l2 + 6, 16, 6, diag), names.dundas)
+		end
+		-- The centre's name on a dark band across the corner, and over it on a
+		-- steel frame the big screen facing the crossing (Street View 2026).
+		local cu, cv = cp(0.5)
+		local bandW = (P(au, av, 0) - P(bu, bv, 0)).Magnitude
+		local band = facing(cu, cv, l2 + 2, bandW, 5, diag, NAVY)
+		band.Transparency = 0
+		band.Size = V3(bandW, 5, 1)
+		Util.sign(band, Enum.NormalId.Front, "Toronto Eaton Centre", C(244, 244, 248), Enum.Font.GothamMedium).LightInfluence = 0
+		local sw, sh = bandW + 6, 34
+		local sc = P(cu, cv, boxTop + 2 + sh / 2) + diag * 2
+		local face = CFrame.lookAt(sc, sc + diag)
+		Util.solid(f, V3(sw + 1.2, sh + 1.2, 1.4), face * CFrame.new(0, 0, 0.9), FRAME, M.Metal)
+		screen(Util.deco(f, V3(sw, sh, 0.3), face * CFrame.new(0, 0, -0.1), C(10, 10, 12), M.SmoothPlastic))
+		for _, lx in ipairs({ -sw / 2 + 2, 0, sw / 2 - 2 }) do
+			local top, foot = face * CFrame.new(lx, sh / 2 - 2, 1.6), face * CFrame.new(lx, -sh / 2, 9)
+			Util.beam(f, top.Position, V3(foot.X, boxTop + 1, foot.Z), 0.6, STEEL, M.Metal)
+			Util.beam(f, (face * CFrame.new(lx, -sh / 2, 1.6)).Position, V3(foot.X, boxTop + 1, foot.Z), 0.6, STEEL, M.Metal)
 		end
 	end
 	-- Short Dundas face of the projection, its portrait screen, then the step back.
@@ -423,40 +448,54 @@ function Exterior.build(folder, P, S, base, levelY, rng, names)
 	end
 
 	-----------------------------------------------------------------------
-	-- The curved blue-glass office tower, set back behind the anchor's Dundas
-	-- face (clear of the galleria skylight, which reaches the corner atrium).
+	-- Dundas Tower (1 Dundas St W) on its real footprint and height (OSM way
+	-- 54777875: 29 levels, 111 m), standing on the mall: white, with dark
+	-- ribbon windows round it floor by floor (Street View 2011-2026).
 	-----------------------------------------------------------------------
 	do
-		local tu, tv, au, av = 1362, 168, 26, 34
-		local h = 240
+		local foot = TorontoLayout.DUNDAS_TOWER
 		local y0 = levelY(5) + 1
-		local SEG = 28
-		local BLUE = C(84, 124, 170)
-		local function pt(k)
-			local t = k / SEG * 2 * math.pi
-			return P(tu + au * math.cos(t), tv + av * math.sin(t), 0)
-		end
-		local centre = P(tu, tv, 0)
-		local towardCorner = (P(1, -1, 0) - P(0, 0, 0)).Unit
-		for k = 0, SEG - 1 do
-			local a, b = pt(k), pt(k + 1)
-			local mid = (a + b) / 2
-			local cf = CFrame.lookAt(mid + V3(0, y0 + h / 2, 0), mid + V3(0, y0 + h / 2, 0) + (b - a))
-			local seg = Util.deco(f, V3(1, h, (b - a).Magnitude + 0.3), cf, BLUE, M.SmoothPlastic)
-			seg.Reflectance = 0.3
-			Util.nightWindow(seg, 0.5)
-			local o = V3(mid.X - centre.X, 0, mid.Z - centre.Z).Unit
-			if o:Dot(towardCorner) > -0.3 then
-				for y = 12, h - 6, 12 do
-					Util.deco(f, V3(1.3, 0.8, (b - a).Magnitude + 0.3), cf * CFrame.new(0, -h / 2 + y, 0), C(214, 222, 230), M.SmoothPlastic)
+		local h = (foot and foot.height or 111) * 3.2808 - y0
+		local TOWER_WHITE = C(232, 232, 228)
+		local RIBBON = C(46, 58, 70)
+		local floorH = h / math.max(1, (foot and foot.levels or 29) - 3)
+		if foot then
+			local pts = foot.points
+			local cx, cz = 0, 0
+			for _, q in ipairs(pts) do
+				cx, cz = cx + q[1] / #pts, cz + q[2] / #pts
+			end
+			for k = 1, #pts do
+				local a, b = pts[k], pts[k % #pts + 1]
+				local pa, pb = V3(a[1], 0, a[2]), V3(b[1], 0, b[2])
+				local len = (pb - pa).Magnitude
+				if len > 0.3 then
+					local mid = (pa + pb) / 2
+					local cf = CFrame.lookAt(mid + V3(0, y0 + h / 2, 0), mid + V3(0, y0 + h / 2, 0) + (pb - pa))
+					local wall = Util.deco(f, V3(1, h, len + 0.3), cf, TOWER_WHITE, M.SmoothPlastic)
+					wall.CastShadow = true
+					-- Outward side of this wall, for the ribbons.
+					local out = cf.RightVector
+					if out:Dot(V3(mid.X - cx, 0, mid.Z - cz)) < 0 then
+						out = -out
+					end
+					local ribbonCF = CFrame.lookAt(mid + out * 0.55, mid + out * 2)
+					for y = y0 + floorH * 0.55, y0 + h - floorH * 0.6, floorH do
+						local r = Util.deco(f, V3(len + 0.35, floorH * 0.5, 0.2), ribbonCF + V3(0, y, 0), RIBBON, M.Glass)
+						r.Reflectance = 0.2
+						Util.nightWindow(r, 0.5)
+					end
 				end
 			end
-		end
-		Util.deco(f, V3(av * 1.5, 2, au * 1.5), CFrame.new(centre + V3(0, y0 + h - 1, 0)), C(60, 64, 70), M.Concrete)
-		Util.deco(f, V3(av * 0.8, 12, au * 0.8), CFrame.new(centre + V3(0, y0 + h + 6, 0)), C(70, 74, 80), M.Concrete)
-		if names.dundas then
-			local p = centre + towardCorner * (math.min(au, av) * 1.1) + V3(0, y0 + 22, 0)
-			logo(Util.deco(f, V3(24, 8, 0.3), CFrame.lookAt(p, p + towardCorner), WHITE, M.SmoothPlastic), names.dundas)
+			-- Roof and its plant room.
+			local xs0, xs1, zs0, zs1 = math.huge, -math.huge, math.huge, -math.huge
+			for _, q in ipairs(pts) do
+				xs0, xs1 = math.min(xs0, q[1]), math.max(xs1, q[1])
+				zs0, zs1 = math.min(zs0, q[2]), math.max(zs1, q[2])
+			end
+			Util.deco(f, V3((xs1 - xs0) * 0.55, 2, (zs1 - zs0) * 0.55), CFrame.new(cx, y0 + h, cz), C(84, 88, 94), M.Concrete)
+			Util.deco(f, V3((xs1 - xs0) * 0.3, 14, (zs1 - zs0) * 0.3), CFrame.new(cx, y0 + h + 8, cz), C(214, 214, 210), M.SmoothPlastic)
+			table.insert(Buildings.footprints, { (xs0 + xs1) / 2, (zs0 + zs1) / 2, xs1 - xs0, zs1 - zs0, 0 })
 		end
 	end
 
