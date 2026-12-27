@@ -9,6 +9,13 @@ OpenStreetMap, fitted to the in-game blocks:
 |---|---|---|---|
 | **Financial District** (pilot): Front–Queen, University–Yonge | 10 | [`FinancialDistrict.lua`](../src/server/World/RealBlocks/Data/FinancialDistrict.lua) | [overhead and skyline](geo/blocks-financialdistrict.svg) |
 | **St Lawrence**: Front–Queen, Yonge–Jarvis | 10 | [`StLawrence.lua`](../src/server/World/RealBlocks/Data/StLawrence.lua) | [overhead and skyline](geo/blocks-stlawrence.svg) |
+| **Yonge St**: every block fronting Yonge, Queens Quay to Bloor, whole (not those above, not the Eaton Centre's or TMU's buildings) | 35 | [`Yonge.lua`](../src/server/World/RealBlocks/Data/Yonge.lua) | [overhead and skyline](geo/blocks-yonge.svg) |
+
+**2026-12-26: true heights.** Heights are 1 stud per foot like the footprints
+(`height_studs`, approved by the user 2026-12-26; the old `HEIGHT_CURVE` squashed
+towers to about a third). All five datasets (these three, UofT, TMU) were
+regenerated; the CN Tower stand-in (`Districts/Toronto` `needle`) is 553 m =
+1,814 studs, main pod at 335 m.
 
 **Status: implemented, not yet tested in Studio** (neither area). See
 [Development status](DEVELOPMENT_STATUS.md).

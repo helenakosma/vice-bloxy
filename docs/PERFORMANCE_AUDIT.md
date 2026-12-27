@@ -149,6 +149,15 @@ transit vehicles is written up for Codex in the shared session notes.
    fillers over the whole 11,600 × 11,200 stud map (Bathurst to Parliament). Client frame
    rate and memory not measured. Next lever: real OSM buildings in more areas instead of
    random fill, and lighter fill far from Yonge.
+   Measured 2026-12-26 after real buildings along Yonge (Queens Quay to Bloor) and true
+   heights everywhere, one Studio Play run (true5.rbxl): Toronto 543,483 → 541,444 parts,
+   build 37.9 → 53.4 s; whole world 563,417 → 561,378 parts, 45.9 → 59.8 s. RealBlocks
+   872 → 2,369 buildings, 23,023 → 54,727 parts; generic frontage 22,259 → 20,579, fillers
+   50,537 → 46,624. The first run (true4) hit the script timeout in `RealBlocks.pave`
+   (blocks holding part of the Eaton Centre or TMU made thousands of one-cell rects, each
+   grid test scanned them all); fixed with a keyed cell test and a timed yield. Part of the
+   extra 14 s is those yields (one frame per 0.1 s of work); not split out. Frame rate and
+   memory not measured.
 5. **Multiplayer:** nothing measured with more than one player. Next, a
    Studio "Server & Clients" test with 2–4 clients.
 6. **Mobile and console:** not measured. Use Studio's device emulator for a

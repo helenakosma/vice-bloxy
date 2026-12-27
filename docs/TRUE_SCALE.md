@@ -9,12 +9,21 @@ on the map. dont mix and match", then "for now lake to bloor". Status:
 One projection for the whole map, with no piecewise scales and no stretched
 blocks. Every street, building and campus goes through it.
 
-`tools/geo/frame.py` (frame id `yonge-1to1-2026-12-25`):
+`tools/geo/frame.py` (frame id `yonge-1to1-2026-12-26`):
 
 - Scale: K = 3.2808 studs per metre (1 stud per foot, the Eaton Centre's scale).
-- Rotation: the game's −z is Yonge St's bearing, 17.3° west of true north. Game x
+- Rotation: the game's −z runs along Yonge St, 17.1° west of true north. Game x
   runs east along the grid.
-- Origin: Yonge St & Queens Quay (43.6419471, −79.3746696) is game (100, −836).
+- Fitted to Yonge (re-fit 2026-12-26, approved by the user): the least-squares
+  line through Yonge's OpenStreetMap centre line from Front to Bloor is x = 100.
+  The real centre line stays within 7 studs (2 m) of it from Front to Bloor.
+  The origin (43.6419096, −79.3748351) is that line at z −836.
+- Why the re-fit: the first frame (2026-12-25) was pinned at Yonge & Queens
+  Quay, where Yonge bends. That put the rest of real Yonge up to 48 studs west
+  of the game's straight Yonge, so the real buildings on Yonge missed the street
+  (only about 30 % of the frontage met it). The re-fit moved every OSM-made
+  street, building and campus east by 9 studs at Bloor to 39 at Front; Yonge,
+  Line 1, the stations and the Eaton Centre stayed.
 - `game(lat, lon)`, `latlon(x, z)`, `game_m`/`local_m` (local metres) and
   `Roads` (the generated streets' road bands, for the generators).
 
@@ -45,7 +54,7 @@ The deliberate exceptions, all in the generator:
 
 | What | Why |
 |---|---|
-| Yonge St is straight at x = 100 | Line 1 and every station sit under it. The real Yonge bows 31–100 studs west and back between the lake and Bloor |
+| Yonge St is straight at x = 100 | Line 1 and every station sit under it. The frame is fitted to it: the real centre line is within 7 studs from Front to Bloor; south of Front it bends about 45 studs east to meet Queens Quay |
 | Queens Quay is straight at z = −836 | The shoreline isn't real yet (paused waterfront work, docs/WATERFRONT_DESIGN.md). The real Queens Quay is at about −1388 near Bathurst and −506 east of Yonge |
 | Queen St moved 5 studs, Dundas St 24 studs, whole street | They meet Yonge where the Eaton Centre's plans put them (Queen −4819, Dundas −6334) |
 | James St is left out | It's the Eaton Centre's west lane, closed to cars |
@@ -61,6 +70,23 @@ Google Maps' own coordinates for the same intersection:
 | Queen & Parliament | 43.6556001, −79.3644429 | 43.655601, −79.364443 | <1 m |
 | College & Bathurst | 43.6564468, −79.4076927 | 43.656467, −79.407706 | ~2 m |
 | College & Spadina | 43.6579468, −79.4001475 | 43.657942, −79.400040 | ~9 m (carriageways averaged) |
+
+### Yonge St against its real line (after the re-fit)
+
+The game's Yonge is x = 100; the real centre line (OpenStreetMap, the same
+frame) where each cross street meets it. Before the re-fit these were 25–48
+studs west.
+
+| Crossing | Real Yonge x | Off by |
+|---|---|---|
+| Front St | 96.9 | 1.0 m |
+| King St | 101.5 | 0.5 m |
+| Queen St | 103.5 | 1.1 m |
+| Dundas St | 103.5 | 1.1 m |
+| Gerrard St | 98.5 | 0.5 m |
+| College St | 91.9 | 2.5 m |
+| Wellesley St | 97.9 | 0.6 m |
+| Bloor St | 109.6 | 2.9 m |
 
 ## What else moved onto the projection
 
@@ -86,6 +112,19 @@ Google Maps' own coordinates for the same intersection:
 expressway, Yonge-Eglinton Centre, the North York towers, Mel Lastman Square,
 Mount Pleasant Cemetery and the midtown side streets. Line 1 runs from Union to
 Bloor-Yonge.
+
+## Buildings: Yonge St (2026-12-26)
+
+Every block that fronts Yonge from Queens Quay to Bloor holds its real
+OpenStreetMap buildings (`toronto_blocks.py` area `Yonge`, mode `along`: land
+components between the road bands with a cell on Yonge's band, Bay to Church at
+most). Blocks of the Financial District and St Lawrence areas stay theirs; the
+Eaton Centre's and the TMU campus's buildings are skipped one by one (those
+modules build them). Heights are true (1 stud per foot): One Bloor West 308 m =
+1,012 studs, Aura 272 m = 892 studs, Two Bloor West 149 m. Spot checks in Google
+Street View (Bloor, Isabella, Wellesley, Front) agree on the pattern: two to four
+storey brick shopfronts on Yonge north of College, towers set back behind them,
+heritage stone and glass towers near Front. Not yet looked at in game.
 
 ## Known gaps
 
