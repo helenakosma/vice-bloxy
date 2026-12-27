@@ -20,8 +20,10 @@ How a street gets into the game:
      streets, wider for University Ave and Spadina Ave), not stretched.
   3. Exceptions, all on purpose:
      * Yonge St is a straight line at x 100 (Line 1 and the Eaton Centre are
-       built on it); the real street bows up to 21 m west between Queen and Bloor.
-       Streets that end on Yonge are joined to that line.
+       built on it). The frame is fitted to it (tools/geo/frame.py): the real
+       centre line is within 2 m of x 100 from Front to Bloor; at its south end
+       it bends about 14 m east to meet Queens Quay. Streets that end on Yonge
+       are joined to that line.
      * Queens Quay stays the straight waterfront edge at z -836 (World/Waterfront
        is not real yet); streets stop at it.
      * Queen St and Dundas St move 3 m and 7 m north so they meet the Eaton
@@ -204,8 +206,8 @@ def main():
         dz = sum(abs(b[1] - a[1]) for a, b, _ in segs)
         ns = dz > dx
         for pts, cls in tracks_of(segs, ns):
-            pts = simplify(pts, EPS)
-            for run in clip(pts):
+            for run in clip(pts):  # on the dense samples, before simplifying
+                run = simplify(run, EPS)
                 if len(run) >= 2 and length(run) >= MIN_LEN:
                     streets.append(dict(name=name, cls=cls, kind=KIND_OF_NAME.get(name, KIND_OF_CLASS[cls]), pts=run, ns=ns))
 

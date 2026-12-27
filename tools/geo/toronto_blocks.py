@@ -25,17 +25,15 @@ twice and University-Bay squeezed to a third, so true-size footprints can't fit)
   4. Low-rise buildings are sampled onto a 3-stud grid per block and merged into
      boxes of equal height and material, so slivers (a 6 m shopfront becomes 2
      studs) join their neighbours instead of becoming paper-thin parts.
-  5. Heights: one curve for the whole map (HEIGHT_CURVE), steep for low buildings
-     (a storey is about 10 studs, players fit through doors) and flatter for
-     towers, so the tallest office tower stays under the CN Tower's pod as in
-     reality (World/Districts/Toronto: the Needle's pod is at 330 studs).
+  5. Heights: true scale, 1 stud per foot like the footprints (height_studs;
+     a 3.6 m storey is 11.8 studs). The CN Tower stand-in is 1,815 studs.
 """
 import json, math, os, sys, time, urllib.parse, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
-import waterfront_projection as W  # noqa: E402  (frame helpers and constants)
+import frame as F  # noqa: E402  (the one map projection)
 
 # ---------------------------------------------------------------------------
 # The area. Streets: real centre lines are measured from OSM; in-game centres,
@@ -45,6 +43,7 @@ import waterfront_projection as W  # noqa: E402  (frame helpers and constants)
 AREAS = {
     'FinancialDistrict': {
         'key': 'fd',
+        'edges': ('University Ave', 'Yonge St', 'Queen St', 'Front St'),  # west, east, north, south
         'title': 'Financial District (Front-Queen, University-Yonge)',
         'bbox': '43.6395,-79.3935,43.6560,-79.3720',
         'streets_re': '^(Front|Wellington|King|Adelaide|Richmond|Queen) Street (West|East)$|^(Yonge|Bay|York|Simcoe) Street$|^University Avenue$',
@@ -57,6 +56,7 @@ AREAS = {
     },
     'StLawrence': {
         'key': 'stl',
+        'edges': ('Yonge St', 'Jarvis St', 'Queen St', 'Front St'),
         'title': 'St Lawrence (Front-Queen, Yonge-Jarvis)',
         'bbox': '43.6440,-79.3800,43.6565,-79.3690',
         'streets_re': '^(Front|Wellington|King|Adelaide|Richmond|Queen) Street (West|East)$|^(Yonge|Church|Jarvis) Street$',
@@ -71,11 +71,35 @@ AREAS = {
         'z_streets': [('Queen Street', -4819, 'arterial', 10), ('Richmond Street', -4543, 'street', 10), ('Adelaide Street', -4063, 'street', 10),
                       ('King Street', -3585, 'arterial', 10), ('Wellington Street', -3085, 'street', 10), ('Front Street', -2702, 'arterial', 13)],
     },
+    # Yonge St, the lake to Bloor (docs/TRUE_SCALE.md): every block that fronts
+    # Yonge, whole, except those built by other modules (the other two areas,
+    # the Eaton Centre, the TMU campus).
+    'Yonge': {
+        'key': 'yg',
+        'title': 'Yonge St (Queens Quay to Bloor, the blocks fronting it)',
+        'bbox': '43.6395,-79.3930,43.6735,-79.3715',
+        'streets_re': '^Yonge Street$',
+        'along': 'Yonge St',
+        'parks': True,
+        'retail': ['Yonge St', 'Queen St', 'Dundas St', 'College St', 'Carlton St', 'Wellesley St', 'Bloor St', 'King St', 'Front St', 'Gerrard St', 'Charles St'],
+    },
 }
 SHORT = {'University Avenue': 'University Ave', 'Bay Street': 'Bay St', 'Yonge Street': 'Yonge St', 'Queen Street': 'Queen St',
          'Richmond Street': 'Richmond St', 'Adelaide Street': 'Adelaide St', 'King Street': 'King St',
          'Wellington Street': 'Wellington St', 'Front Street': 'Front St', 'Church Street': 'Church St', 'Jarvis Street': 'Jarvis St'}
 AREA = None  # the area being generated (main sets it)
+
+
+def _campus_area():
+    import re
+    try:
+        t = open(os.path.join(ROOT, 'src/server/World/Campus/Data.lua')).read()
+        return [float(v) for v in re.search(r'area = \{ ([-\d., ]+) \}', t).group(1).split(',')]
+    except (OSError, AttributeError):
+        return [0, 0, 0, 0]
+
+
+CAMPUS_AREA = _campus_area()  # TMU's campus lots (World/Campus/Data), built by World/Campus
 ROAD_KINDS = {'arterial': (64, 10), 'avenue': (60, 10), 'street': (32, 8), 'yonge': (56, 12)}  # World/Roads.KINDS: width, walk
 
 QUERIES = {
@@ -85,7 +109,8 @@ QUERIES = {
 }
 
 # Real metres -> studs, for heights (see the module docstring, step 5).
-HEIGHT_CURVE = [(0, 0), (4, 13), (12, 38), (20, 56), (40, 88), (80, 138), (150, 200), (220, 248), (300, 292), (553, 536)]
+K_STUDS = 3.2808  # studs per metre, heights as footprints (tools/geo/frame.py K)
+HEIGHT_CURVE = [(0, 0), (553, 553 * K_STUDS)]  # kept for reference: now linear
 TOWER_M = 40          # at or above this (or with raised parts) a building is a tower
 ASPECT = 2.4          # how much more a tower may be stretched one way than the other
 LOW_CELL = 3.0        # studs: the low-rise sampling grid
@@ -120,14 +145,10 @@ WORSHIP = ('church', 'cathedral', 'chapel')
 
 
 def height_studs(m):
-    c = HEIGHT_CURVE
-    if m <= 0:
-        return 0.0
-    for (a, ya), (b, yb) in zip(c, c[1:]):
-        if m <= b:
-            return ya + (yb - ya) * (m - a) / (b - a)
-    (a, ya), (b, yb) = c[-2], c[-1]
-    return ya + (yb - ya) * (m - a) / (b - a)
+    """Real metres -> studs: true scale, 1 stud per foot (docs/TRUE_SCALE.md,
+    approved 2026-12-25; the old HEIGHT_CURVE squashed towers to about a third)."""
+    return max(0.0, m) * K_STUDS
+
 
 def num(s):
     if s is None:
@@ -219,9 +240,6 @@ def overpass(q, path):
 
 def fetch(cache, areas):
     os.makedirs(cache, exist_ok=True)
-    shore = os.path.join(cache, 'streets_shore.json')
-    if not os.path.exists(shore):
-        overpass(W.QUERIES['streets_shore'], shore)
     for a in areas:
         for name, q in QUERIES.items():
             overpass(q.replace('{bb}', a['bbox']).replace('{re}', a['streets_re']), os.path.join(cache, '%s_%s.json' % (a['key'], name)))
@@ -242,99 +260,122 @@ def main():
         AREA = dict(AREAS[n], name=n)
         generate(args[0])
 
-# A block's real lot lines at u (its north and south edges).
-def V0(b, u):
-    p, q, half = b['nl']
-    return p + q * u + half
-
-def V1(b, u):
-    p, q, half = b['sl']
-    return max(p + q * u - half, V0(b, u) + MIN_DEPTH)
-
-def SZ(b, u):
-    return (b['z1'] - b['z0']) / (V1(b, u) - V0(b, u))
-
 def generate(cache):
+    """True scale (docs/TRUE_SCALE.md): every building at its real footprint, in
+    the one map projection (tools/geo/frame.py). Blocks are the land between the
+    generated streets' road bands (tools/geo/toronto_streets.py)."""
     load = lambda n: json.load(open(os.path.join(cache, n + '.json')))['elements']
-    m = lambda la, lo: ((lo - W.LON0) * W.KX, -(la - W.LAT0) * W.KZ)
-    shore_streets = {}
-    for e in load('streets_shore'):
-        n = e['tags']['name'].replace(' West', '').replace(' East', '')
-        shore_streets.setdefault(n, []).append([m(p['lat'], p['lon']) for p in e['geometry']])
-    E, S = W.grid_axes(shore_streets)
-    G = lambda la, lo: (lambda p: (p[0] * E[0] + p[1] * E[1], p[0] * S[0] + p[1] * S[1]))(m(la, lo))
+    roads = F.Roads()
+    G = F.game  # lat, lon -> game (x, z)
+    # ---- Blocks: connected land between the road bands -------------------------
+    C = 4.0  # the game grid (World/Util.CELL); cells centred at (i + 0.5) * C
+    if AREA.get('along'):
+        # The buildings' bbox (the extract covers the blocks either side).
+        b0, b1 = AREA['bbox'].split(',')[0:2], AREA['bbox'].split(',')[2:4]
+        corners = [G(float(la), float(lo)) for la in (b0[0], b1[0]) for lo in (b0[1], b1[1])]
+        # Bay St to Church St at most: a block reaching the edge is dropped (the rail
+        # lands south of Front have no street and would run to the CN Tower).
+        xa, xb = max(min(c[0] for c in corners), -900), min(max(c[0] for c in corners), 1120)
+        za, zb = max(min(c[1] for c in corners), -12000), min(max(c[1] for c in corners), -800)
+    else:
+        west, east, north, south = AREA['edges']
+        zmid = (roads.z_at(north, 100) + roads.z_at(south, 100)) / 2 if roads.z_at(north, 100) else -3600
+        xa = min(roads.x_at(west, z) or 1e9 for z in (zmid - 600, zmid, zmid + 600)) - 120
+        xb = max(roads.x_at(east, z) or -1e9 for z in (zmid - 600, zmid, zmid + 600)) + 120
+        za = min(roads.z_at(north, x) or 1e9 for x in (xa, (xa + xb) / 2, xb)) - 120
+        zb = max(roads.z_at(south, x) or -1e9 for x in (xa, (xa + xb) / 2, xb)) + 120
+    i0, i1, j0, j1 = int(xa // C), int(xb // C), int(za // C), int(zb // C)
+    land = set()
+    for i in range(i0, i1 + 1):
+        for j in range(j0, j1 + 1):
+            if not roads.on_road((i + 0.5) * C, (j + 0.5) * C, 1.0):
+                land.add((i, j))
+    comp = {}
+    comps = []
+    for c in land:
+        if c in comp:
+            continue
+        k = len(comps)
+        stack, cells = [c], []
+        comp[c] = k
+        while stack:
+            p = stack.pop()
+            cells.append(p)
+            for q in ((p[0] + 1, p[1]), (p[0] - 1, p[1]), (p[0], p[1] + 1), (p[0], p[1] - 1)):
+                if q in land and q not in comp:
+                    comp[q] = k
+                    stack.append(q)
+        comps.append(cells)
 
-    # Real street centres (medians over the area).
-    pts = {}
-    for e in load(AREA['key'] + '_streets'):
-        n = e['tags']['name'].replace(' West', '').replace(' East', '')
-        pts.setdefault(n, []).extend(G(p['lat'], p['lon']) for p in e['geometry'])
-    def median(vals):
-        vals = sorted(vals)
-        return vals[len(vals) // 2]
-    xs, zs = [], []
-    for name, gx, kind, half in AREA['x_streets']:
-        u = median([p[0] for p in pts[name] if AREA['v_span'][0] < p[1] < AREA['v_span'][1]])
-        w, walk = ROAD_KINDS[kind]
-        xs.append(dict(name=SHORT[name], u=u, x=gx, real_half=half, game_half=w / 2 + walk, kind=kind))
-    for name, gz, kind, half in AREA['z_streets']:
-        v = median([p[1] for p in pts[name] if AREA['u_span'][0] < p[0] < AREA['u_span'][1]])
-        w, walk = ROAD_KINDS[kind]
-        zs.append(dict(name=SHORT[name], osm=name, v=v, z=gz, real_half=half, game_half=w / 2 + walk, kind=kind))
-    xs.sort(key=lambda s: s['x'])
-    zs.sort(key=lambda s: s['z'])
-    # Real centre line of each east-west street in each block column: v = p + q u.
-    # Plain areas use the street's median (q = 0). In columns mode the line is
-    # fitted to the street inside the column; a street the column lacks (an
-    # in-game street with no real one there) is a virtual line placed between its
-    # neighbours as in game, with no road width.
-    cols = list(zip(xs, xs[1:]))
-    lines = {}
-    for ci, (a, b) in enumerate(cols):
-        for si, st in enumerate(zs):
-            if not AREA.get('columns'):
-                lines[si, ci] = (st['v'], 0.0, st['real_half'])
+    def inside_edges(x, z, edges):
+        w, e, n, s = edges
+        xw, xe, zn, zs = roads.x_at(w, z), roads.x_at(e, z), roads.z_at(n, x), roads.z_at(s, x)
+        return None not in (xw, xe, zn, zs) and xw < x < xe and zn < z < zs
+
+    def built_elsewhere(x, z):
+        # Blocks other modules build: the other real-building areas, the Eaton
+        # Centre (TorontoLayout.EATON) and the TMU campus (World/Campus/Data area).
+        for name, a in AREAS.items():
+            if name != AREA['name'] and a.get('edges') and inside_edges(x, z, a['edges']):
+                return True
+        if -270 <= x <= 57 and -6289 <= z <= -4864:
+            return True
+        tmu = CAMPUS_AREA
+        return tmu[0] <= x <= tmu[2] and tmu[1] <= z <= tmu[3]
+
+    def inside_area(x, z, cells=None):
+        if AREA.get('along'):
+            # Blocks of the other real-building areas are theirs; blocks that only
+            # hold part of the Eaton Centre or the campus stay (find_block skips
+            # those buildings one by one).
+            return not any(name != AREA['name'] and a.get('edges') and inside_edges(x, z, a['edges']) for name, a in AREAS.items())
+        return inside_edges(x, z, AREA['edges'])
+
+    def street_from(x, z, dx, dz):
+        for _ in range(200):
+            x, z = x + dx * 4, z + dz * 4
+            d, name = roads.near(x, z)
+            if d < 0:
+                return name
+        return ''
+
+    blocks, keep = [], {}
+    for k, cells in enumerate(comps):
+        if len(cells) < 25 or any(c[0] in (i0, i1) or c[1] in (j0, j1) for c in cells):
+            continue
+        if AREA.get('along'):
+            # Only blocks on the street: a cell next to its road band.
+            half = roads.half(AREA['along'])
+            if not any(roads.near((c[0] + 0.5) * C, (c[1] + 0.5) * C)[1] == AREA['along'] and roads.near((c[0] + 0.5) * C, (c[1] + 0.5) * C)[0] < C * 2 for c in cells
+                       if abs((c[0] + 0.5) * C - 100) < half + 12):
                 continue
-            lo, hi = a['u'] + 5, b['u'] - 5
-            ps = [p for p in pts[st['osm']] if lo < p[0] < hi]
-            if ps and max(p[0] for p in ps) - min(p[0] for p in ps) >= 0.4 * (hi - lo):
-                mu, mv = sum(p[0] for p in ps) / len(ps), sum(p[1] for p in ps) / len(ps)
-                suu = sum((p[0] - mu) ** 2 for p in ps)
-                q = sum((p[0] - mu) * (p[1] - mv) for p in ps) / suu if suu > 0 else 0.0
-                lines[si, ci] = (mv - q * mu, q, st['real_half'])
-            else:
-                lines[si, ci] = None
-        for si in range(len(zs)):
-            if lines[si, ci] is None:
-                i0 = max(i for i in range(si) if lines[i, ci] is not None)
-                i1 = min(i for i in range(si + 1, len(zs)) if lines[i, ci] is not None)
-                t = (zs[si]['z'] - zs[i0]['z']) / (zs[i1]['z'] - zs[i0]['z'])
-                (p0, q0, _), (p1, q1, _) = lines[i0, ci], lines[i1, ci]
-                lines[si, ci] = (p0 + t * (p1 - p0), q0 + t * (q1 - q0), 0.0)
-                print('  virtual line: %s between %s and %s' % (zs[si]['name'], a['name'], b['name']))
-    blocks = []
-    for ci, (a, b) in enumerate(cols):
-        for si in range(len(zs) - 1):
-            c, d = zs[si], zs[si + 1]
-            blk = dict(u0=a['u'] + a['real_half'], u1=b['u'] - b['real_half'], nl=lines[si, ci], sl=lines[si + 1, ci],
-                       x0=a['x'] + a['game_half'], x1=b['x'] - b['game_half'], z0=c['z'] + c['game_half'], z1=d['z'] - d['game_half'],
-                       w=a['name'], e=b['name'], n=c['name'], s=d['name'])
-            blk['sx'] = (blk['x1'] - blk['x0']) / (blk['u1'] - blk['u0'])
-            blk['sz'] = SZ(blk, (blk['u0'] + blk['u1']) / 2)
-            blocks.append(blk)
-    def block_of(u, v):
-        for k, b in enumerate(blocks):
-            if b['u0'] - 4 <= u <= b['u1'] + 4 and V0(b, u) - 4 <= v <= V1(b, u) + 4:
-                return k
-        return None
-    mapx = lambda b, u: b['x0'] + (u - b['u0']) * b['sx']
-    mapz = lambda b, u, v: b['z0'] + (v - V0(b, u)) * SZ(b, u)
-    # In-game point -> real point, inside block b.
-    def unmap(b, x, z):
-        u = b['u0'] + (x - b['x0']) / b['sx']
-        return u, V0(b, u) + (z - b['z0']) / SZ(b, u)
+        cx = sum((c[0] + 0.5) * C for c in cells) / len(cells)
+        cz = sum((c[1] + 0.5) * C for c in cells) / len(cells)
+        if not inside_area(cx, cz):
+            continue
+        names = dict(n=street_from(cx, cz, 0, -1), s=street_from(cx, cz, 0, 1), w=street_from(cx, cz, -1, 0), e=street_from(cx, cz, 1, 0))
+        first = len(blocks)
+        for (a, b, c, d) in merge_rects(set(cells)):
+            blocks.append(dict(x0=a * C, z0=b * C, x1=(c + 1) * C, z1=(d + 1) * C, comp=k, **names))
+        keep[k] = first
+    print('  %d blocks (%d rects)' % (len(keep), len(blocks)))
 
-    # ---- Buildings and parts ---------------------------------------------------
+    def comp_at(x, z):
+        return comp.get((int(x // C), int(z // C)))
+
+    def block_at(x, z):
+        k = comp_at(x, z)
+        if k not in keep:
+            return None
+        for n in range(keep[k], len(blocks)):
+            b = blocks[n]
+            if b['comp'] != k:
+                break
+            if b['x0'] <= x <= b['x1'] and b['z0'] <= z <= b['z1']:
+                return n
+        return keep[k]
+
+    # ---- Buildings and parts (rings in game studs) -------------------------------
     items = []
     for e in load(AREA['key'] + '_buildings'):
         t = e.get('tags', {})
@@ -369,7 +410,6 @@ def generate(cache):
                           part='building:part' in t and 'building' not in t, c=((bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2)))
     outlines = [i for i in items if not i['part']]
     parts = [i for i in items if i['part']]
-    # Each part belongs to the outline containing its centre (the tallest such).
     units = {o['id']: dict(outline=o, parts=[]) for o in outlines}
     orphan = []
     for p in parts:
@@ -413,175 +453,158 @@ def generate(cache):
             return 'brick'
         return 'concrete' if int(''.join(c for c in o['id'] if c.isdigit())) % 2 else 'stone'
 
+    def find_block(o):
+        if AREA.get('along') and built_elsewhere(*o['c']):
+            return None  # the Eaton Centre or the TMU campus builds it
+        n = block_at(*o['c'])
+        if n is not None:
+            return n
+        # The centre is on a road or a lane: the block most of the footprint is on.
+        votes = {}
+        x0, z0, x1, z1 = o['bb']
+        for a in range(5):
+            for b in range(5):
+                q = (x0 + (a + 0.5) * (x1 - x0) / 5, z0 + (b + 0.5) * (z1 - z0) / 5)
+                if point_in_rings(q, o['rings']):
+                    m = block_at(*q)
+                    if m is not None:
+                        votes[m] = votes.get(m, 0) + 1
+        return max(votes, key=votes.get) if votes else None
+
+    R2 = 2.0  # studs: the tower raster
+
+    def add_boxes(rings, bb, k, y0m, y1m, out, skip=None):
+        u0, v0, u1, v1 = bb
+        cells = set()
+        for i in range(int((u1 - u0) / R2) + 1):
+            for j in range(int((v1 - v0) / R2) + 1):
+                q = (u0 + (i + 0.5) * R2, v0 + (j + 0.5) * R2)
+                if comp_at(*q) == k and point_in_rings(q, rings) and not (skip and any(point_in_rings(q, sr) for sr in skip)):
+                    cells.add((i, j))
+        for (a, b, c, d) in merge_rects(cells):
+            x0, x1 = u0 + a * R2, u0 + (c + 1) * R2
+            z0, z1 = v0 + b * R2, v0 + (d + 1) * R2
+            if x1 - x0 >= MIN_BOX and z1 - z0 >= MIN_BOX:
+                out.append([x0, z0, x1, z1, height_studs(y0m), height_studs(y1m)])
+
+    def add_min_box(p, y0m, y1m, out):
+        # A piece too small for the raster (a church pinnacle): its bounding box,
+        # grown to the smallest box kept.
+        cx, cz = (p['bb'][0] + p['bb'][2]) / 2, (p['bb'][1] + p['bb'][3]) / 2
+        hw = max(p['bb'][2] - p['bb'][0], MIN_BOX + 0.5) / 2
+        hd = max(p['bb'][3] - p['bb'][1], MIN_BOX + 0.5) / 2
+        out.append([cx - hw, cz - hd, cx + hw, cz + hd, height_studs(y0m), height_studs(y1m)])
+
     buildings, low = [], {}
     stats = dict(towers=0, low=0, skipped=0)
     for uid, unit in units.items():
         o = unit['outline']
-        k = block_of(*o['c'])
-        if k is None:
+        n = find_block(o)
+        if n is None:
             stats['skipped'] += 1
             continue
-        b = blocks[k]
+        k = blocks[n]['comp']
         pieces = unit['parts'] or [o]
         top = max(p['h'] for p in pieces)
         raised = any(p['mh'] > 0 for p in pieces)
         style = style_of(unit)
         if top >= TOWER_M or raised:
-            # Real-shaped boxes: rasterise each piece at 2 m and merge. Tall pieces
-            # are narrowed about the building's centre; low ones (podiums) keep the
-            # block's plain linear fit, so they still fill their lot.
             boxes, spires = [], []
-            cx, cz = mapx(b, o['c'][0]), mapz(b, o['c'][0], o['c'][1])
-            bsz = SZ(b, o['c'][0])
-            fx = min(1.0, ASPECT * bsz / b['sx'])
-            fz = min(1.0, ASPECT * b['sx'] / bsz)
+            small_of = lambda p: min(p['bb'][2] - p['bb'][0], p['bb'][3] - p['bb'][1]) < 2 * MIN_BOX
 
-            def add_boxes(rings, bb, y0m, y1m, narrow, skip=None, out=boxes):
-                r = 2.0
-                u0, v0, u1, v1 = bb
-                kx, kz = (fx, fz) if narrow else (1.0, 1.0)
-                cells = set()
-                for i in range(int((u1 - u0) / r) + 1):
-                    for j in range(int((v1 - v0) / r) + 1):
-                        q = (u0 + (i + 0.5) * r, v0 + (j + 0.5) * r)
-                        if point_in_rings(q, rings) and not (skip and any(point_in_rings(q, sr) for sr in skip)):
-                            cells.add((i, j))
-                for (i0, j0, i1, j1) in merge_rects(cells):
-                    um = u0 + (i0 + i1 + 1) * r / 2
-                    x0 = cx + (mapx(b, u0 + i0 * r) - cx) * kx
-                    x1 = cx + (mapx(b, u0 + (i1 + 1) * r) - cx) * kx
-                    z0 = cz + (mapz(b, um, v0 + j0 * r) - cz) * kz
-                    z1 = cz + (mapz(b, um, v0 + (j1 + 1) * r) - cz) * kz
-                    x0, x1 = max(x0, b['x0']), min(x1, b['x1'])
-                    z0, z1 = max(z0, b['z0']), min(z1, b['z1'])
-                    if x1 - x0 >= MIN_BOX and z1 - z0 >= MIN_BOX:
-                        out.append([x0, z0, x1, z1, height_studs(y0m), height_studs(y1m)])
-
-            def add_min_box(p, y0m, y1m, out):
-                # A piece too small for the raster (a church tower on a shallow
-                # block): its mapped bounding box, grown to the smallest box kept.
-                kx, kz = (fx, fz) if p['h'] >= TOWER_M else (1.0, 1.0)
-                pc = ((p['bb'][0] + p['bb'][2]) / 2, (p['bb'][1] + p['bb'][3]) / 2)
-                px = cx + (mapx(b, pc[0]) - cx) * kx
-                pz = cz + (mapz(b, pc[0], pc[1]) - cz) * kz
-                hw = max((p['bb'][2] - p['bb'][0]) * b['sx'] * kx, MIN_BOX + 0.5) / 2
-                hd = max((p['bb'][3] - p['bb'][1]) * SZ(b, pc[0]) * kz, MIN_BOX + 0.5) / 2
-                px = min(max(px, b['x0'] + hw), b['x1'] - hw)
-                pz = min(max(pz, b['z0'] + hd), b['z1'] - hd)
-                out.append([px - hw, pz - hd, px + hw, pz + hd, height_studs(y0m), height_studs(y1m)])
-
-            def piece(p, y0m, y1m, out, small):
-                if small:
+            def piece(p, y0m, y1m, out):
+                if small_of(p):
                     add_min_box(p, y0m, y1m, out)
                 else:
-                    add_boxes(p['rings'], p['bb'], y0m, y1m, p['h'] >= TOWER_M, out=out)
+                    add_boxes(p['rings'], p['bb'], k, y0m, y1m, out)
 
-            def mapped_min(p):
-                kx, kz = (fx, fz) if p['h'] >= TOWER_M else (1.0, 1.0)
-                return min((p['bb'][2] - p['bb'][0]) * b['sx'] * kx, (p['bb'][3] - p['bb'][1]) * bsz * kz)
-
-            # Fragmented: a building of many small parts (a church) would lose most
-            # of them. Its whole outline becomes the body, at the parts' mean
-            # height, and only the pieces standing above that (towers, spires,
-            # pinnacles) are added on top.
-            small_area = sum(ring_area(p['rings'][0]) for p in unit['parts'] if mapped_min(p) < 2 * MIN_BOX)
+            small_area = sum(ring_area(p['rings'][0]) for p in unit['parts'] if small_of(p))
             if unit['parts'] and small_area > 0.3 * ring_area(o['rings'][0]):
                 ground = [p for p in unit['parts'] if p['mh'] <= 0.5]
                 wsum = sum(ring_area(p['rings'][0]) for p in ground) or 1
                 body_h = min(40.0, max(6.0, sum(ring_area(p['rings'][0]) * (p['h'] - p['spire']) for p in ground) / wsum))
-                add_boxes(o['rings'], o['bb'], 0, body_h, False)
+                add_boxes(o['rings'], o['bb'], k, 0, body_h, boxes)
                 for p in unit['parts']:
                     if p['h'] <= body_h * 1.25:
                         continue
-                    small = mapped_min(p) < 2 * MIN_BOX
                     eaves = p['h'] - p['spire']
                     if eaves - p['mh'] >= 1:
-                        piece(p, p['mh'], eaves, boxes, small)
+                        piece(p, p['mh'], eaves, boxes)
                     if p['spire']:
-                        piece(p, eaves, p['h'], spires, small)
+                        piece(p, eaves, p['h'], spires)
                 pieces = []
             for p in pieces:
+                eaves = p['h'] - p['spire']
                 if p['spire']:
-                    # A pointed roof: the body up to the eaves, then a spire box
-                    # the builder tapers ("^").
-                    eaves = p['h'] - p['spire']
                     if eaves - p['mh'] >= 1:
-                        add_boxes(p['rings'], p['bb'], p['mh'], eaves, p['h'] >= TOWER_M)
-                    add_boxes(p['rings'], p['bb'], eaves, p['h'], p['h'] >= TOWER_M, out=spires)
+                        add_boxes(p['rings'], p['bb'], k, p['mh'], eaves, boxes)
+                    add_boxes(p['rings'], p['bb'], k, eaves, p['h'], spires)
                 else:
-                    add_boxes(p['rings'], p['bb'], p['mh'], p['h'], p['h'] >= TOWER_M)
+                    add_boxes(p['rings'], p['bb'], k, p['mh'], p['h'], boxes)
             if unit['parts'] and pieces:
-                # The outline beyond its parts (often the podium, when only the
-                # tower was modelled in 3D): as high as the lowest ground part.
                 ground = [p['h'] for p in pieces if p['mh'] <= 0.5]
                 podium = min(40.0, max(8.0, min(ground) if ground else 18.0))
-                add_boxes(o['rings'], o['bb'], 0, podium, False, skip=[p['rings'] for p in pieces])
+                add_boxes(o['rings'], o['bb'], k, 0, podium, boxes, skip=[p['rings'] for p in pieces])
             boxes = settle(simplify_boxes(boxes)) + [bx + ['^'] for bx in spires]
             if boxes:
                 lv = o['levels'] or max((p['levels'] or 0) for p in unit['parts'] or [o]) or round(top / STOREY_M)
-                buildings.append(dict(id=uid, ref=o['tags'].get('name'), style=style, levels=int(lv), block=k, boxes=boxes, top_m=top))
+                buildings.append(dict(id=uid, ref=o['tags'].get('name'), style=style, levels=int(lv), block=n, boxes=boxes, top_m=top))
                 stats['towers'] += 1
         else:
-            entry = dict(unit=unit, style=style, h=top)
-            if AREA.get('columns'):
-                # Virtual lines cut real buildings: offer it to every block it reaches.
-                ob = o['bb']
-                for kk, bk in enumerate(blocks):
-                    if ob[0] <= bk['u1'] and ob[2] >= bk['u0'] and ob[1] <= max(V1(bk, bk['u0']), V1(bk, bk['u1'])) and ob[3] >= min(V0(bk, bk['u0']), V0(bk, bk['u1'])):
-                        low.setdefault(kk, []).append(entry)
-            else:
-                low.setdefault(k, []).append(entry)
+            low.setdefault(k, []).append(dict(unit=unit, style=style, h=top))
 
-    # Low-rise: sample a 3-stud grid per block; each cell takes the building found
+    # Low-rise: a 3-stud grid over each block; each cell takes the building found
     # there (tallest if several), unless a tower box already covers it.
     for k, lst in low.items():
-        b = blocks[k]
-        towers = [bx for bd in buildings if bd['block'] == k for bx in bd['boxes'] if bx[4] < 1]
-        nx = max(1, round((b['x1'] - b['x0']) / LOW_CELL))
-        nz = max(1, round((b['z1'] - b['z0']) / LOW_CELL))
-        cw, cd = (b['x1'] - b['x0']) / nx, (b['z1'] - b['z0']) / nz
+        first = keep[k]
+        cells_of = [n for n in range(first, len(blocks)) if blocks[n]['comp'] == k]
+        towers = [bx for bd in buildings if blocks[bd['block']]['comp'] == k for bx in bd['boxes'] if bx[4] < 1]
+        x0 = min(blocks[n]['x0'] for n in cells_of)
+        z0 = min(blocks[n]['z0'] for n in cells_of)
+        x1 = max(blocks[n]['x1'] for n in cells_of)
+        z1 = max(blocks[n]['z1'] for n in cells_of)
+        nx, nz = int((x1 - x0) / LOW_CELL) + 1, int((z1 - z0) / LOW_CELL) + 1
         groups = {}
         for i in range(nx):
             for j in range(nz):
-                x, z = b['x0'] + (i + 0.5) * cw, b['z0'] + (j + 0.5) * cd
-                if any(t[0] <= x <= t[2] and t[1] <= z <= t[3] for t in towers):
+                x, z = x0 + (i + 0.5) * LOW_CELL, z0 + (j + 0.5) * LOW_CELL
+                if comp_at(x, z) != k or any(t[0] <= x <= t[2] and t[1] <= z <= t[3] for t in towers):
                     continue
-                u, v = unmap(b, x, z)
                 best = None
                 for it in lst:
                     o = it['unit']['outline']
-                    if o['bb'][0] <= u <= o['bb'][2] and o['bb'][1] <= v <= o['bb'][3] and point_in_rings((u, v), o['rings']):
+                    if o['bb'][0] <= x <= o['bb'][2] and o['bb'][1] <= z <= o['bb'][3] and point_in_rings((x, z), o['rings']):
                         if best is None or it['h'] > best['h']:
                             best = it
                 if best:
                     storeys = max(1, round(best['h'] / STOREY_M))
                     groups.setdefault((storeys, best['style']), set()).add((i, j))
         for (storeys, style), cells in groups.items():
-            for (i0, j0, i1, j1) in merge_rects(cells):
-                x0, x1 = b['x0'] + i0 * cw, b['x0'] + (i1 + 1) * cw
-                z0, z1 = b['z0'] + j0 * cd, b['z0'] + (j1 + 1) * cd
-                if x1 - x0 >= MIN_BOX and z1 - z0 >= MIN_BOX:
+            for (a, b, c, d) in merge_rects(cells):
+                bx0, bx1 = x0 + a * LOW_CELL, x0 + (c + 1) * LOW_CELL
+                bz0, bz1 = z0 + b * LOW_CELL, z0 + (d + 1) * LOW_CELL
+                if bx1 - bx0 >= MIN_BOX and bz1 - bz0 >= MIN_BOX:
                     hm = storeys * STOREY_M + 1
-                    buildings.append(dict(id='low%d_%d_%d' % (k, i0, j0), ref=None, style=style, levels=storeys, block=k,
-                                          boxes=[[x0, z0, x1, z1, 0.0, height_studs(hm)]], top_m=hm))
+                    n = block_at((bx0 + bx1) / 2, (bz0 + bz1) / 2)
+                    buildings.append(dict(id='low%d_%d_%d' % (k, a, b), ref=None, style=style, levels=storeys, block=first if n is None else n,
+                                          boxes=[[bx0, bz0, bx1, bz1, 0.0, height_studs(hm)]], top_m=hm))
                     stats['low'] += 1
 
-    # Faces on a street: a box side within 1.5 studs of the block's lot line.
+    # Faces on a street: a ground box side with a road band 4 studs out.
     for bd in buildings:
-        b = blocks[bd['block']]
         for bx in bd['boxes']:
             if len(bx) > 6:
                 continue
             f = ''
             if bx[4] < 1:
-                f += 'N' if bx[1] <= b['z0'] + 1.5 else ''
-                f += 'S' if bx[3] >= b['z1'] - 1.5 else ''
-                f += 'W' if bx[0] <= b['x0'] + 1.5 else ''
-                f += 'E' if bx[2] >= b['x1'] - 1.5 else ''
+                mx, mz = (bx[0] + bx[2]) / 2, (bx[1] + bx[3]) / 2
+                f += 'N' if roads.on_road(mx, bx[1] - 4) else ''
+                f += 'S' if roads.on_road(mx, bx[3] + 4) else ''
+                f += 'W' if roads.on_road(bx[0] - 4, mz) else ''
+                f += 'E' if roads.on_road(bx[2] + 4, mz) else ''
             bx.append(f)
 
-    # Lawns: real parks and gardens inside the blocks, on the 3-stud grid, where
-    # no building stands.
+    # Lawns: real parks and gardens on the 3-stud grid, where no building stands.
     parks = []
     if AREA.get('parks'):
         polys = []
@@ -593,35 +616,27 @@ def generate(cache):
                 rings = stitch([[G(p['lat'], p['lon']) for p in mem['geometry']] for mem in e.get('members', []) if mem.get('geometry') and mem.get('role') == 'outer'])
             for ring in rings:
                 polys.append((ring, (min(p[0] for p in ring), min(p[1] for p in ring), max(p[0] for p in ring), max(p[1] for p in ring))))
-        for k, b in enumerate(blocks):
-            ground = [bx for bd in buildings if bd['block'] == k for bx in bd['boxes'] if bx[4] < 1]
-            nx = max(1, round((b['x1'] - b['x0']) / LOW_CELL))
-            nz = max(1, round((b['z1'] - b['z0']) / LOW_CELL))
-            cw, cd = (b['x1'] - b['x0']) / nx, (b['z1'] - b['z0']) / nz
+        ground = [bx for bd in buildings for bx in bd['boxes'] if bx[4] < 1]
+        for ring, pb in polys:
+            nx, nz = int((pb[2] - pb[0]) / LOW_CELL) + 1, int((pb[3] - pb[1]) / LOW_CELL) + 1
             cells = set()
             for i in range(nx):
                 for j in range(nz):
-                    x, z = b['x0'] + (i + 0.5) * cw, b['z0'] + (j + 0.5) * cd
-                    if any(t[0] <= x <= t[2] and t[1] <= z <= t[3] for t in ground):
-                        continue
-                    u, v = unmap(b, x, z)
-                    if any(pb[0] <= u <= pb[2] and pb[1] <= v <= pb[3] and point_in_rings((u, v), [ring]) for ring, pb in polys):
+                    x, z = pb[0] + (i + 0.5) * LOW_CELL, pb[1] + (j + 0.5) * LOW_CELL
+                    if comp_at(x, z) in keep and point_in_rings((x, z), [ring]) and not any(t[0] <= x <= t[2] and t[1] <= z <= t[3] for t in ground):
                         cells.add((i, j))
-            for (i0, j0, i1, j1) in merge_rects(cells):
-                x0, x1 = b['x0'] + i0 * cw, b['x0'] + (i1 + 1) * cw
-                z0, z1 = b['z0'] + j0 * cd, b['z0'] + (j1 + 1) * cd
+            for (a, b, c, d) in merge_rects(cells):
+                x0, x1 = pb[0] + a * LOW_CELL, pb[0] + (c + 1) * LOW_CELL
+                z0, z1 = pb[1] + b * LOW_CELL, pb[1] + (d + 1) * LOW_CELL
                 if x1 - x0 >= MIN_BOX and z1 - z0 >= MIN_BOX:
                     parks.append([x0, z0, x1, z1])
 
     name = AREA['name']
-    out_lua = os.path.join(ROOT, 'src/server/World/RealBlocks/Data/%s.lua' % name)
-    write_lua(out_lua, xs, zs, blocks, buildings, parks)
-    draw(os.path.join(ROOT, 'docs/geo/blocks-%s.svg' % name.lower()), blocks, buildings, xs, zs, parks)
+    write_lua(os.path.join(ROOT, 'src/server/World/RealBlocks/Data/%s.lua' % name), blocks, buildings, parks)
+    draw(os.path.join(ROOT, 'docs/geo/blocks-%s.svg' % name.lower()), blocks, buildings, [], [], parks)
     nboxes = sum(len(bd['boxes']) for bd in buildings)
-    print('%s: %d buildings (%d towers, %d low-rise boxes), %d boxes, %d park rects, %d outside the area' % (name, len(buildings), stats['towers'], stats['low'], nboxes, len(parks), stats['skipped']))
-    for b in blocks:
-        print('  block %-14s-%-14s x %5.0f..%5.0f  z %6.0f..%6.0f  scale x %.2f z %.2f' % (b['n'], b['s'], b['x0'], b['x1'], b['z0'], b['z1'], b['sx'], b['sz']))
-    for bd in sorted(buildings, key=lambda d: -d['top_m'])[:16]:
+    print('%s: %d buildings (%d towers, %d low-rise boxes), %d boxes, %d park rects, %d outside the blocks' % (name, len(buildings), stats['towers'], stats['low'], nboxes, len(parks), stats['skipped']))
+    for bd in sorted(buildings, key=lambda d: -d['top_m'])[:12]:
         print('  %-34s %-8s %5.0f m -> %4.0f studs, %d boxes' % (bd['ref'] or bd['id'], bd['style'], bd['top_m'], max(x[5] for x in bd['boxes']), len(bd['boxes'])))
 
 def settle(boxes):
@@ -675,7 +690,7 @@ def simplify_boxes(boxes):
                 break
     return out
 
-def write_lua(path, xs, zs, blocks, buildings, parks):
+def write_lua(path, blocks, buildings, parks):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     r1 = lambda v: ('%.1f' % v).rstrip('0').rstrip('.')
     L = []
@@ -684,8 +699,9 @@ def write_lua(path, xs, zs, blocks, buildings, parks):
     L.append('-- Derived from OpenStreetMap data (c) OpenStreetMap contributors, ODbL 1.0,')
     L.append('-- https://www.openstreetmap.org/copyright. This file is a derived database under the ODbL.')
     L.append('--')
-    L.append('-- streets: the in-game streets this data was fitted to (World/RealBlocks checks them).')
-    L.append('-- blocks: in-game lot rectangles. buildings: { id, ref = OSM name (reference only,')
+    L.append('-- frame: the map projection (tools/geo/frame.py; World/RealBlocks checks it). True scale:')
+    L.append('-- every building at its real footprint (docs/TRUE_SCALE.md).')
+    L.append('-- blocks: the land between the real streets, as rectangles. buildings: { id, ref = OSM name (reference only,')
     L.append('-- never shown), style, levels, block, boxes = { { x0, z0, x1, z1, y0, y1, faces }, ... } }')
     L.append('-- with faces = the box sides on a street (N, S, W, E), or "^" for a spire. Studs.')
     if parks:
@@ -696,12 +712,7 @@ def write_lua(path, xs, zs, blocks, buildings, parks):
     L.append('\tname = "%s",' % AREA['name'])
     if AREA.get('retail'):
         L.append('\tretail = { %s },' % ', '.join('["%s"] = true' % r for r in AREA['retail']))
-    L.append('\tstreets = {')
-    for s in xs:
-        L.append('\t\t{ name = "%s", axis = "x", at = %s, kind = "%s", lot = %s },' % (s['name'], r1(s['x']), s['kind'], r1(s['game_half'])))
-    for s in zs:
-        L.append('\t\t{ name = "%s", axis = "z", at = %s, kind = "%s", lot = %s },' % (s['name'], r1(s['z']), s['kind'], r1(s['game_half'])))
-    L.append('\t},')
+    L.append('\tframe = "%s",' % F.FRAME_ID)
     L.append('\tblocks = {')
     for b in blocks:
         L.append('\t\t{ minX = %s, maxX = %s, minZ = %s, maxZ = %s, n = "%s", s = "%s", w = "%s", e = "%s" },' % (r1(b['x0']), r1(b['x1']), r1(b['z0']), r1(b['z1']), b['n'], b['s'], b['w'], b['e']))

@@ -23,12 +23,14 @@ How a place gets into the game (docs/UOFT_CAMPUS.md):
      little against Bloor), so both streets land exactly on the game's.
   3. Buildings are sampled on the game's 4-stud grid and merged into boxes.
      Lawns and sports fields likewise. Footpaths become paved strips.
-  4. Heights: the map's height curve (tools/geo/toronto_blocks.py HEIGHT_CURVE).
+  4. Heights: true scale, 1 stud per foot (tools/geo/toronto_blocks.py height_studs).
 """
 import json, math, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, HERE)
+import frame as F  # noqa: E402  (the one map projection)
 sys.path.insert(0, HERE)
 from toronto_blocks import height_studs, point_in_rings, stitch, num, STOREY_M  # noqa: E402
 
@@ -85,7 +87,7 @@ def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     els = json.load(open(sys.argv[1]))['elements']
-    m = lambda la, lo: ((lo - LON0) * KX, (la - LAT0) * KZ)
+    m = F.metres  # local metres, the projection's own origin
 
     named = {}
     for e in els:
@@ -93,113 +95,34 @@ def main():
         if 'highway' in t and t.get('name') and 'geometry' in e and t['highway'] not in ('footway', 'service', 'cycleway', 'steps', 'path', 'pedestrian'):
             named.setdefault(t['name'], []).extend(m(p['lat'], p['lon']) for p in e['geometry'])
 
-    P = named['Bloor Street West']
-    cx = sum(p[0] for p in P) / len(P)
-    cy = sum(p[1] for p in P) / len(P)
-    sxx = sum((p[0] - cx) ** 2 for p in P)
-    syy = sum((p[1] - cy) ** 2 for p in P)
-    sxy = sum((p[0] - cx) * (p[1] - cy) for p in P)
-    th = 0.5 * math.atan2(2 * sxy, sxx - syy)
-    ex, ey = math.cos(th), math.sin(th)
-    if ex < 0:
-        ex, ey = -ex, -ey
-    nx, ny = -ey, ex
+    # The one map projection (tools/geo/frame.py): local metres -> game studs,
+    # and the generated streets' road bands (tools/geo/toronto_streets.py).
+    roads = F.Roads()
 
-    def frame(p):
-        return ((p[0] - cx) * ex + (p[1] - cy) * ey, (p[0] - cx) * nx + (p[1] - cy) * ny)
-
-    def fit_u(name, lo=-1100, hi=200):  # u = c + d v for a north-south street
-        ps = [frame(p) for p in named[name]]
-        ps = [p for p in ps if lo <= p[1] <= hi]
-        n = len(ps)
-        mu = sum(p[0] for p in ps) / n
-        mv = sum(p[1] for p in ps) / n
-        d = sum((p[1] - mv) * (p[0] - mu) for p in ps) / sum((p[1] - mv) ** 2 for p in ps)
-        return mu - d * mv, d
-
-    def fit_v(name, lo=-600, hi=320):  # v = a + b u for an east-west street
-        ps = [frame(p) for p in named[name]]
-        ps = [p for p in ps if lo <= p[0] <= hi]
-        n = len(ps)
-        mu = sum(p[0] for p in ps) / n
-        mv = sum(p[1] for p in ps) / n
-        b = sum((p[0] - mu) * (p[1] - mv) for p in ps) / sum((p[0] - mu) ** 2 for p in ps)
-        return mv - b * mu, b
-
-    bloor = fit_v('Bloor Street West')
-    college = fit_v('College Street')
-    qp = fit_u("Queen's Park")
-    print(f'Bloor v = {bloor[0]:.1f} {bloor[1]:+.4f}u; College v = {college[0]:.1f} {college[1]:+.4f}u; Queen\'s Park u at Bloor {qp[0]:.1f}')
-
-    vB = lambda u: bloor[0] + bloor[1] * u
-    vC = lambda u: college[0] + college[1] * u
-
-    def X(u):
-        return UNIVERSITY_X + (u - U_QUEENS_PARK) * K
-
-    def Z(u, v):
-        f = (v - vB(u)) / (vC(u) - vB(u))
-        return BLOOR_Z + f * COLLEGE_TO_BLOOR
+    def frame(p):  # local metres stay local metres (rings are tested in them)
+        return p
 
     def to_game(p):
-        return X(p[0]), Z(p[0], p[1])
+        return F.game_m(p[0], p[1])
 
     def to_real(x, z):
-        u = U_QUEENS_PARK + (x - UNIVERSITY_X) / K
-        f = (z - BLOOR_Z) / COLLEGE_TO_BLOOR
-        return u, vB(u) + f * (vC(u) - vB(u))
-
-    # Campus streets, straight in game: north-south ones at their mean u over
-    # the campus, east-west ones at their mean v.
-    def ns_x(name, lo=-1100, hi=0):
-        c, d = fit_u(name, lo, hi)
-        return round(X(c + d * (lo + hi) / 2))
-
-    def ew_z(name, u0, u1):
-        a, b = fit_v(name, u0, u1)
-        um = (u0 + u1) / 2
-        return round(Z(um, a + b * um))
-
-    spadina = ns_x('Spadina Avenue', -1000, -50)
-    st_george = ns_x('St. George Street')
-    huron = ns_x('Huron Street')
-    devonshire = ns_x('Devonshire Place', -400, 0)
-    hoskin = ew_z('Hoskin Avenue', -180, 250)
-    harbord = ew_z('Harbord Street', -600, -180)
-    sussex = ew_z('Sussex Avenue', -600, -180)
-    willcocks = ew_z('Willcocks Street', -600, -180)
-    college_lot = COLLEGE_Z - HALF['arterial']
-    bloor_lot = BLOOR_Z + HALF['arterial']
-    ns = [  # name, kind, x, z south, z north
-        ('Spadina Ave', 'arterial', spadina, WATERFRONT_Z, BLOOR_Z),
-        ('Huron St', 'residential', huron, COLLEGE_Z, BLOOR_Z),
-        ('St George St', 'street', st_george, COLLEGE_Z, BLOOR_Z),
-        ('Devonshire Pl', 'residential', devonshire, hoskin, BLOOR_Z),
-    ]
-    ew = [  # name, kind, z, x west, x east
-        ('Hoskin Ave', 'street', hoskin, st_george, UNIVERSITY_X),
-        ('Harbord St', 'street', harbord, None, st_george),  # None: from Bathurst (TorontoLayout)
-        ('Sussex Ave', 'residential', sussex, spadina, st_george),
-        ('Willcocks St', 'residential', willcocks, spadina, st_george),
-    ]
-    print(f'Spadina x {spadina}, Huron {huron}, St George {st_george}, Devonshire {devonshire}')
-    print(f'Hoskin z {hoskin}, Harbord {harbord}, Sussex {sussex}, Willcocks {willcocks}; Bloor {BLOOR_Z}, College {COLLEGE_Z}')
-
-    campus = dict(x0=spadina + HALF['arterial'], x1=UNIVERSITY_X - HALF['arterial'], z0=bloor_lot, z1=college_lot)
-
-    # Road bands in game (centre line +- half width incl. sidewalk): no building there.
-    bands = []
-    for name, kind, x, za, zb in ns:
-        bands.append((x - HALF[kind], min(za, zb), x + HALF[kind], max(za, zb)))
-    for name, kind, z, xa, xb in ew:
-        xa = campus['x0'] - 50 if xa is None else xa
-        bands.append((min(xa, xb), z - HALF[kind], max(xa, xb), z + HALF[kind]))
+        return F.local_m(x, z)
 
     def on_road(x, z):
-        for b in bands:
-            if b[0] < x < b[2] and b[1] < z < b[3]:
-                return True
-        return False
+        return roads.on_road(x, z)
+
+    # The campus: Spadina Ave to Queen's Park / University Ave, College St to
+    # Bloor St, inside their road bands, measured on the generated streets.
+    zs = [-8500, -9500, -10500, -11300]
+    spadina = max(roads.x_at('Spadina Ave', z) or roads.x_at('Spadina Cres', z) or -4614 for z in zs)
+    university = min(roads.x_at("Queen's Park Cres", z) or roads.x_at('University Ave', z) or -1953 for z in zs)
+    xs = [spadina + 200, (spadina + university) / 2, university - 200]
+    bloor = max(roads.z_at('Bloor St', x) for x in xs)
+    college = min(roads.z_at('College St', x) for x in xs)
+    campus = dict(x0=round(spadina + roads.half('Spadina Ave')), x1=round(university - roads.half('University Ave')),
+                  z0=round(bloor + roads.half('Bloor St')), z1=round(college - roads.half('College St')))
+    print('campus x %(x0)d..%(x1)d z %(z0)d..%(z1)d' % campus)
+    ns, ew, bands = [], [], []
 
     # Features as rings in the real frame.
     items = []
@@ -420,14 +343,14 @@ def write_lua(path, campus, ns, ew, buildings, lawns, turf, segs):
     L = ['-- GENERATED by tools/geo/uoft_campus.py from OpenStreetMap data',
          '-- ((c) OpenStreetMap contributors, ODbL 1.0). Do not edit by hand: rerun the tool.',
          '-- The University of Toronto, College St to Bloor St, Queen\'s Park to Spadina Ave,',
-         '-- at true scale (docs/UOFT_CAMPUS.md). Game studs, after TorontoLayout\'s shifts.',
-         '--   frame: the TorontoLayout values this was fitted to (World/UofT checks them)',
+         '-- at true scale (docs/UOFT_CAMPUS.md, docs/TRUE_SCALE.md). Game studs.',
+         '--   frame: the map projection (tools/geo/frame.py; World/UofT checks it)',
          '--   ns / ew: campus streets { name, kind, x, zSouth, zNorth } / { name, kind, z, xWest, xEast }',
          '--   buildings[i] = { id, name, kind, style, h = top in studs, levels, sign, rects = { {x0, z0, x1, z1}, ... } }',
          '--   kind: "building", or a signature built by hand: "conhall", "rom", "robarts", "uc", "tower"',
          '--   lawns, turf: { x0, z0, x1, z1 }; paths: { x0, z0, x1, z1, width }',
          'return {',
-         f'\tframe = {{ universityX = {UNIVERSITY_X:g}, collegeZ = {COLLEGE_Z:g}, bloorZ = {BLOOR_Z:g} }},',
+         f'\tframe = "{F.FRAME_ID}",',
          f'\tcampus = {{ minX = {campus["x0"]:g}, maxX = {campus["x1"]:g}, minZ = {campus["z0"]:g}, maxZ = {campus["z1"]:g} }},',
          '\tns = {']
     for name, kind, x, za, zb in ns:
