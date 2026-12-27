@@ -35,7 +35,7 @@ local function neighbourhood(player)
 	if region and region.id ~= "mainland" then
 		return region.name
 	end
-	if p.Z < -800 and math.abs(p.X - TorontoLayout.YONGE_X) < 2600 then
+	if p.Z < -800 and math.abs(p.X - TorontoLayout.YONGE_X) < 7400 then
 		local best, bestD = nil, math.huge
 		for _, s in ipairs(TorontoLayout.STATIONS) do
 			local d = math.abs(p.Z - s.z)

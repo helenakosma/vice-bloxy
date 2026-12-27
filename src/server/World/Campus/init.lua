@@ -837,21 +837,10 @@ function Campus.claim(claimFree)
 end
 
 local function frameMatches()
-	local f = Data.frame
-	local dundas, college
-	for _, s in ipairs(T.STATIONS) do
-		if s.name == "DUNDAS" then
-			dundas = s.z
-		elseif s.name == "COLLEGE" then
-			college = s.z
-		end
-	end
-	local ok = f.yongeX == T.YONGE_X and f.dundasZ == dundas and f.carltonZ == college and f.gerrardZ == T.shiftZ(-2080)
-		and f.churchX == T.shiftX(303) and f.jarvisX == T.shiftX(464)
+	-- Data is in the one map projection (tools/geo/frame.py) or it is stale.
+	local ok = Data.frame == T.FRAME
 	if not ok then
-		warn(string.format("[Campus] Data was fitted to Dundas z %s, Gerrard %s, Carlton %s, Church x %s, Jarvis %s; the map has %s, %s, %s, %s, %s. Rerun tools/geo/tmu_campus.py",
-			tostring(f.dundasZ), tostring(f.gerrardZ), tostring(f.carltonZ), tostring(f.churchX), tostring(f.jarvisX),
-			tostring(dundas), tostring(T.shiftZ(-2080)), tostring(college), tostring(T.shiftX(303)), tostring(T.shiftX(464))))
+		warn(string.format("[Campus] Data is in frame %s; the map is %s. Rerun tools/geo/tmu_campus.py", tostring(Data.frame), tostring(T.FRAME)))
 	end
 	return ok
 end

@@ -1,5 +1,6 @@
--- Toronto (Phase 5 master layout): Yonge Street from the harbour to Steeles, with
--- the real cross streets at their real (scaled) positions and Line 1 underneath.
+-- Toronto: the lake to Bloor St, Bathurst to Parliament, at true scale: every
+-- named street at its real position (World/Streets, docs/TRUE_SCALE.md) and
+-- Line 1 underneath Yonge. North of Bloor is off (TorontoLayout.NORTH_OF_BLOOR).
 -- See World/TorontoLayout.lua for the scale and every position.
 --
 -- This is the Stage 2 skeleton: streets, landmark sites and the existing
@@ -35,7 +36,7 @@ local V3 = Vector3.new
 local M = Enum.Material
 local CONCRETE = Color3.fromRGB(206, 202, 194)
 
-local NEEDLE_RADIUS = 42
+local NEEDLE_RADIUS = 110 -- the legs reach about 30 m (98 studs) at the ground
 local DOME_RADIUS = 52
 local MALL_SIZE = Vector2.new(190, 140)
 
@@ -75,7 +76,7 @@ function Toronto.layout(ctx)
 	local function add(name, kind, points)
 		local road = Roads.add(kind, points)
 		road.name = name
-		ctx.named[name] = road
+		ctx.named[name] = ctx.named[name] or road -- a street's first (longest) run
 		table.insert(roads, road)
 		return road
 	end
@@ -89,16 +90,23 @@ function Toronto.layout(ctx)
 		end
 	end
 
-	-- The named grid: east-west streets, then north-south ones.
-	for _, s in ipairs(T.EAST_WEST) do
-		add(s[1], s[3], { Vector2.new(s[4], s[2]), Vector2.new(s[5], s[2]) })
-	end
-	for _, s in ipairs(T.NORTH_SOUTH) do
+	-- Every named street at its real position (World/Streets, docs/TRUE_SCALE.md):
+	-- { name, kind, { x1, z1, x2, z2, ... } }, big streets first.
+	for _, s in ipairs(T.STREETS) do
 		local pts = {}
-		for _, p in ipairs(s[3]) do
-			table.insert(pts, Vector2.new(p[1], p[2]))
+		local flat = s[3]
+		for i = 1, #flat - 1, 2 do
+			table.insert(pts, Vector2.new(flat[i], flat[i + 1]))
 		end
 		add(s[1], s[2], pts)
+	end
+	-- The old hand-placed grid, only for the north of Bloor (not built now).
+	if T.NORTH_OF_BLOOR then
+		for _, s in ipairs(T.EAST_WEST) do
+			if s[2] < T.BOUNDS.minZ then
+				add(s[1], s[3], { Vector2.new(s[4], s[2]), Vector2.new(s[5], s[2]) })
+			end
+		end
 	end
 
 	-- Residential side streets in the north and midtown, between the named ones,
@@ -113,7 +121,7 @@ function Toronto.layout(ctx)
 		minZ = T.YONGE_EGLINTON_CENTRE.Y - MALL_SIZE.Y / 2, maxZ = T.YONGE_EGLINTON_CENTRE.Y + MALL_SIZE.Y / 2,
 	} }
 	local sideCount = 0
-	for i = 1, #zs - 1 do
+	for i = 1, T.NORTH_OF_BLOOR and #zs - 1 or 0 do
 		local z0, z1 = zs[i], zs[i + 1]
 		if T.zoneAt((z0 + z1) / 2) ~= "downtown" and z1 - z0 > 300 then
 			local n = math.floor((z1 - z0) / 175)
@@ -158,11 +166,13 @@ function Toronto.layout(ctx)
 	Util.markRect(T.UNION.X - 52, T.UNION.X + 52, T.UNION.Y - 30, T.UNION.Y + 34, Util.BUILT)
 	claimFree(T.CITY_HALL, Util.BUILT)
 	Util.markRect(T.ROM.X - 34, T.ROM.X + 34, T.ROM.Y - 44, T.ROM.Y + 44, Util.BUILT)
-	for _, t in ipairs(T.NY_TOWERS) do
-		reserveCircle(t, 26)
+	if T.NORTH_OF_BLOOR then
+		for _, t in ipairs(T.NY_TOWERS) do
+			reserveCircle(t, 26)
+		end
+		local m = T.YONGE_EGLINTON_CENTRE
+		Util.markRect(m.X - MALL_SIZE.X / 2, m.X + MALL_SIZE.X / 2, m.Y - MALL_SIZE.Y / 2, m.Y + MALL_SIZE.Y / 2, Util.BUILT)
 	end
-	local m = T.YONGE_EGLINTON_CENTRE
-	Util.markRect(m.X - MALL_SIZE.X / 2, m.X + MALL_SIZE.X / 2, m.Y - MALL_SIZE.Y / 2, m.Y + MALL_SIZE.Y / 2, Util.BUILT)
 	claimFree(T.EATON, Util.BUILT)
 	EatonCentre.layout(T.EATON) -- dig out the concourse before the ground is built
 	claimFree(T.SANKOFA, Util.PARK)
@@ -171,8 +181,10 @@ function Toronto.layout(ctx)
 	end
 	Campus.claim(claimFree)
 	UofT.claim()
-	claimFree(T.MEL_LASTMAN, Util.PARK)
-	claimFree(T.MOUNT_PLEASANT_CEMETERY, Util.PARK)
+	if T.NORTH_OF_BLOOR then
+		claimFree(T.MEL_LASTMAN, Util.PARK)
+		claimFree(T.MOUNT_PLEASANT_CEMETERY, Util.PARK)
+	end
 end
 
 ---------------------------------------------------------------------------
@@ -181,43 +193,56 @@ end
 -- The Needle: tapering concrete shaft with three fins, a wide observation pod,
 -- a small sky pod and a red-and-white antenna mast.
 local function needle(folder, c)
+	-- True scale (1 stud per foot, docs/TRUE_SCALE.md): 553 m to the tip, the main
+	-- pod's floors at about 335-360 m, the upper pod at 447 m, the mast from 457 m.
+	-- Proportions from published figures; the leg spread and pod diameters are
+	-- approximate (not surveyed).
+	local K = 3.2808
 	local x, z = c.X, c.Y
 	local base = CFrame.new(x, 0.3, z)
 	Util.cylinder(folder, 0.4, NEEDLE_RADIUS * 2, base * CFrame.new(0, 0.2, 0), Color3.fromRGB(170, 166, 158), M.Pavement, true)
-	local shaftTop = 330
-	local sections = 8
+	local podY = math.floor(335 * K) -- 1099
+	local sections = 16
+	-- The hexagonal core, about 11 m across at the base, 7 m under the pod.
 	for i = 0, sections - 1 do
-		local y0 = shaftTop * i / sections
-		local y1 = shaftTop * (i + 1) / sections
-		local dia = 24 - 11 * (i / sections)
+		local y0, y1 = podY * i / sections, podY * (i + 1) / sections
+		local dia = (11 - 4 * (i / sections)) * K
 		Util.cylinder(folder, y1 - y0 + 0.2, dia, base * CFrame.new(0, (y0 + y1) / 2, 0), CONCRETE, M.Concrete, true)
 	end
+	-- Three tapering legs (the Y plan), out about 30 m at the ground.
 	for k = 0, 2 do
 		local yaw = CFrame.Angles(0, k * math.pi * 2 / 3, 0)
-		for i = 0, 3 do
-			local y0 = 220 * i / 4
-			local y1 = 220 * (i + 1) / 4
-			local reach = 30 - 22 * (i / 4)
-			Util.solid(folder, V3(6, y1 - y0 + 0.2, reach), base * yaw * CFrame.new(0, (y0 + y1) / 2, -reach / 2), CONCRETE, M.Concrete)
+		for i = 0, sections - 1 do
+			local y0, y1 = podY * i / sections, podY * (i + 1) / sections
+			local reach = (30 - 26 * (i / sections)) * K
+			Util.solid(folder, V3(5 * K, y1 - y0 + 0.2, reach), base * yaw * CFrame.new(0, (y0 + y1) / 2, -reach / 2), CONCRETE, M.Concrete)
 		end
 	end
-	local pod = shaftTop
-	Util.cylinder(folder, 6, 40, base * CFrame.new(0, pod, 0), CONCRETE, M.Concrete, true)
-	Util.cylinder(folder, 5, 52, base * CFrame.new(0, pod + 5.5, 0), Color3.fromRGB(190, 188, 182), M.Concrete, true)
-	local windows = Util.cylinder(folder, 7, 54, base * CFrame.new(0, pod + 11.5, 0), Color3.fromRGB(40, 50, 60), M.Glass, true)
+	-- The main pod: about 36 m across, seven storeys, a glass band of windows.
+	local P = 36 * K
+	Util.cylinder(folder, 4 * K, P * 0.8, base * CFrame.new(0, podY + 2 * K, 0), CONCRETE, M.Concrete, true)
+	Util.cylinder(folder, 6 * K, P, base * CFrame.new(0, podY + 7 * K, 0), Color3.fromRGB(190, 188, 182), M.Concrete, true)
+	local windows = Util.cylinder(folder, 7 * K, P + 2, base * CFrame.new(0, podY + 13.5 * K, 0), Color3.fromRGB(40, 50, 60), M.Glass, true)
 	windows.Reflectance = 0.35
-	Util.cylinder(folder, 4, 50, base * CFrame.new(0, pod + 17, 0), CONCRETE, M.Concrete, true)
-	Util.cylinder(folder, 4, 36, base * CFrame.new(0, pod + 21, 0), CONCRETE, M.Concrete, true)
-	Util.cylinder(folder, 0.5, 54.4, base * CFrame.new(0, pod + 8.2, 0), Color3.fromRGB(255, 220, 160), M.Neon, false)
-	Util.cylinder(folder, 70, 10, base * CFrame.new(0, pod + 58, 0), CONCRETE, M.Concrete, true)
-	Util.cylinder(folder, 9, 18, base * CFrame.new(0, pod + 96, 0), CONCRETE, M.Concrete, true)
-	Util.cylinder(folder, 3, 18.4, base * CFrame.new(0, pod + 96, 0), Color3.fromRGB(40, 50, 60), M.Glass, true)
-	local mastBase = pod + 100
-	for i = 0, 7 do
+	Util.cylinder(folder, 0.5, P + 2.4, base * CFrame.new(0, podY + 10 * K, 0), Color3.fromRGB(255, 220, 160), M.Neon, false)
+	Util.cylinder(folder, 5 * K, P * 0.95, base * CFrame.new(0, podY + 19.5 * K, 0), CONCRETE, M.Concrete, true)
+	Util.cylinder(folder, 4 * K, P * 0.7, base * CFrame.new(0, podY + 24 * K, 0), CONCRETE, M.Concrete, true)
+	-- The shaft on up to the upper pod (447 m) and the mast's base (457 m).
+	local upper, mastBase = math.floor(447 * K), math.floor(457 * K)
+	local shaft0 = podY + 26 * K
+	Util.cylinder(folder, mastBase - shaft0, 8 * K, base * CFrame.new(0, (shaft0 + mastBase) / 2, 0), CONCRETE, M.Concrete, true)
+	Util.cylinder(folder, 6 * K, 13 * K, base * CFrame.new(0, upper, 0), CONCRETE, M.Concrete, true)
+	Util.cylinder(folder, 2 * K, 13 * K + 0.4, base * CFrame.new(0, upper, 0), Color3.fromRGB(40, 50, 60), M.Glass, true)
+	-- The antenna mast, red and white, to 553 m.
+	local top = math.floor(553 * K)
+	local bands = 10
+	for i = 0, bands - 1 do
+		local y0 = mastBase + (top - mastBase) * i / bands
+		local y1 = mastBase + (top - mastBase) * (i + 1) / bands
 		local color = (i % 2 == 0) and Color3.fromRGB(196, 40, 36) or Color3.fromRGB(236, 236, 232)
-		Util.cylinder(folder, 13, 5 - i * 0.45, base * CFrame.new(0, mastBase + 6.5 + i * 13, 0), color, M.Metal, false)
+		Util.cylinder(folder, y1 - y0, (5 - 4 * i / bands) * K, base * CFrame.new(0, (y0 + y1) / 2, 0), color, M.Metal, false)
 	end
-	Util.deco(folder, V3(2, 2, 2), base * CFrame.new(0, mastBase + 106, 0), Color3.fromRGB(255, 40, 40), M.Neon, Enum.PartType.Ball)
+	Util.deco(folder, V3(4, 4, 4), base * CFrame.new(0, top + 2, 0), Color3.fromRGB(255, 40, 40), M.Neon, Enum.PartType.Ball)
 	local sign = Util.deco(folder, V3(16, 3, 0.4), base * CFrame.new(0, 6, -NEEDLE_RADIUS + 6), Color3.fromRGB(30, 34, 40), M.SmoothPlastic)
 	Util.sign(sign, Enum.NormalId.Front, "THE NEEDLE", Color3.fromRGB(240, 236, 228), Enum.Font.GothamBold)
 end
@@ -428,12 +453,14 @@ function Toronto.build(ctx)
 	local landmarks = ctx.makeFolder(folder, "Landmarks")
 	needle(landmarks, T.NEEDLE)
 	dome(landmarks, T.DOME)
-	mall(landmarks, T.YONGE_EGLINTON_CENTRE, rng, ctx.Cars)
+	if T.NORTH_OF_BLOOR then
+		mall(landmarks, T.YONGE_EGLINTON_CENTRE, rng, ctx.Cars)
+		TorontoLandmarks.twistingTower(landmarks, T.NY_TOWERS[1], 30, 0)
+		TorontoLandmarks.twistingTower(landmarks, T.NY_TOWERS[2], 34, 1.3)
+	end
 	TorontoLandmarks.cityHall(landmarks, T.CITY_HALL)
 	TorontoLandmarks.union(landmarks, T.UNION, Vector2.new(0, -1))
 	TorontoLandmarks.museum(landmarks, T.ROM)
-	TorontoLandmarks.twistingTower(landmarks, T.NY_TOWERS[1], 30, 0)
-	TorontoLandmarks.twistingTower(landmarks, T.NY_TOWERS[2], 34, 1.3)
 	TorontoLandmarks.streetcarLine(landmarks, ctx.named["King St"])
 	-- The Eaton Centre, rebuilt from its leasing plans (World/EatonCentre).
 	local okEaton, errEaton = pcall(EatonCentre.build, folder, T.EATON)
@@ -455,8 +482,10 @@ function Toronto.build(ctx)
 	if not okUofT then
 		warn("[UofT] failed to build: " .. tostring(errUofT))
 	end
-	park(ctx.makeFolder(folder, "MelLastmanSquare"), T.MEL_LASTMAN, rng, 10, false)
-	park(ctx.makeFolder(folder, "MountPleasantCemetery"), T.MOUNT_PLEASANT_CEMETERY, rng, 70, false)
+	if T.NORTH_OF_BLOOR then
+		park(ctx.makeFolder(folder, "MelLastmanSquare"), T.MEL_LASTMAN, rng, 10, false)
+		park(ctx.makeFolder(folder, "MountPleasantCemetery"), T.MOUNT_PLEASANT_CEMETERY, rng, 70, false)
+	end
 
 	-- Real buildings from OpenStreetMap where an area has data (World/RealBlocks,
 	-- docs/TORONTO_BLOCKS.md). They claim their lots first; the random frontage
@@ -476,7 +505,8 @@ function Toronto.build(ctx)
 		ads = true,
 	})
 	-- Fill the inside of downtown blocks so the core reads as solid city.
-	local filled = Buildings.fillGaps(buildings, rng, { minX = T.BATHURST_X - 10, maxX = T.shiftX(1060), minZ = T.shiftZ(-3200), maxZ = -900 })
+	-- The whole map is downtown now (lake to Bloor).
+	local filled = Buildings.fillGaps(buildings, rng, { minX = T.BOUNDS.minX, maxX = T.BOUNDS.maxX, minZ = T.BOUNDS.minZ, maxZ = -900 })
 
 	-- Street furniture on Yonge, the downtown streets and the main cross streets.
 	local furnished = {}
@@ -511,7 +541,7 @@ function Toronto.build(ctx)
 	-- Idle cars sleep (Cars.sleep), so they cost parts but no physics.
 	local CLOSE_RADIUS, CLOSE_CARS = 420, 24
 	local CAR_CELL, MAX_CARS = 280, 260
-	local near = Props.kerbSpots(rng, roads, { kinds = { street = true, avenue = true, arterial = true, yonge = true }, cap = 2400, chance = 0.9, gap = { 16, 28 }, avoid = taken })
+	local near = Props.kerbSpots(rng, roads, { kinds = { street = true, avenue = true, arterial = true, yonge = true, major = true, wide = true, grand = true, residential = true }, cap = 2400, chance = 0.9, gap = { 16, 28 }, avoid = taken })
 	table.sort(near, function(a, b)
 		return (a.p - yd).Magnitude < (b.p - yd).Magnitude
 	end)
@@ -539,7 +569,7 @@ function Toronto.build(ctx)
 	for _, c in ipairs(carSpawns) do
 		table.insert(taken, Vector2.new(c.cframe.X, c.cframe.Z))
 	end
-	local parked = Props.placeParkedCars(ctx.makeFolder(folder, "ParkedCars"), rng, ctx.Cars, roads, { kinds = { street = true, avenue = true, arterial = true }, cap = 600, chance = 0.55, avoid = taken })
+	local parked = Props.placeParkedCars(ctx.makeFolder(folder, "ParkedCars"), rng, ctx.Cars, roads, { kinds = { street = true, avenue = true, arterial = true, major = true, wide = true, residential = true }, cap = 600, chance = 0.55, avoid = taken })
 	print(string.format("[Toronto] %d driveable cars, %d parked cars", #carSpawns, parked))
 	return { carSpawns = carSpawns }
 end
