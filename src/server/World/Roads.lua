@@ -564,9 +564,38 @@ local function cutBy(poly, s0, s1, isRoad)
 	return { left = left, right = right }
 end
 
+-- A sidewalk slab, minus any opening in Util.walkHoles (world rects, such as a
+-- subway stairwell; Transit registers them during layout). An opening is cut as
+-- its bounding box in the slab's own frame, so the pieces keep the kerb line.
 local function slab(folder, centre, dir, walk, length)
-	local part = Util.solid(folder, Vector3.new(walk, 1.2, length), Util.groundCF(centre, dir, Util.WALK_TOP - 0.6), SIDEWALK, Enum.Material.Pavement)
-	Util.texture(part, Enum.NormalId.Top, "sidewalk_slabs", 10, 10)
+	local cf = Util.groundCF(centre, dir, Util.WALK_TOP - 0.6)
+	local pieces = { { -walk / 2, walk / 2, -length / 2, length / 2 } } -- local x0, x1, z0, z1
+	for _, h in ipairs(Util.walkHoles or {}) do
+		local lx0, lx1, lz0, lz1 = math.huge, -math.huge, math.huge, -math.huge
+		for _, p in ipairs({ { h.minX, h.minZ }, { h.maxX, h.minZ }, { h.minX, h.maxZ }, { h.maxX, h.maxZ } }) do
+			local l = cf:PointToObjectSpace(Vector3.new(p[1], cf.Y, p[2]))
+			lx0, lx1, lz0, lz1 = math.min(lx0, l.X), math.max(lx1, l.X), math.min(lz0, l.Z), math.max(lz1, l.Z)
+		end
+		local kept = {}
+		for _, r in ipairs(pieces) do
+			if lx0 >= r[2] or lx1 <= r[1] or lz0 >= r[4] or lz1 <= r[3] then
+				table.insert(kept, r)
+			else
+				local a, b = math.max(lz0, r[3]), math.min(lz1, r[4])
+				table.insert(kept, { r[1], r[2], r[3], a })
+				table.insert(kept, { r[1], r[2], b, r[4] })
+				table.insert(kept, { r[1], math.max(lx0, r[1]), a, b })
+				table.insert(kept, { math.min(lx1, r[2]), r[2], a, b })
+			end
+		end
+		pieces = kept
+	end
+	for _, r in ipairs(pieces) do
+		if r[2] - r[1] > 0.05 and r[4] - r[3] > 0.05 then
+			local part = Util.solid(folder, Vector3.new(r[2] - r[1], 1.2, r[4] - r[3]), cf * CFrame.new((r[1] + r[2]) / 2, 0, (r[3] + r[4]) / 2), SIDEWALK, Enum.Material.Pavement)
+			Util.texture(part, Enum.NormalId.Top, "sidewalk_slabs", 10, 10)
+		end
+	end
 end
 
 -- A flat right-angled triangle of sidewalk: the right angle at `corner`, legs

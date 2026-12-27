@@ -531,14 +531,21 @@ function Transit.layout(shared)
 					L.wellS = TorontoLayout.EATON.maxZ - link.well.u0 * sc2
 					hole(V3(L.x - 11, PASSAGE_TOP - 1, L.wellN), V3(L.x + 11, 0.5, L.wellS))
 				end
-				-- The stair behind the north-west corner building's Dundas door comes
-				-- down onto the west half of this passage (TorontoLayout.DUNDAS_NW_STAIR).
+				-- The north-west corner's stairwell in Dundas's north sidewalk
+				-- (TorontoLayout.DUNDAS_NW_STAIR): its flight comes down east to a
+				-- landing, and a room under the road joins the landing to this
+				-- passage's east wall.
 				local st = TorontoLayout.DUNDAS_NW_STAIR
-				if st and station.name == "DUNDAS" and st.zBottom - 1 > L.endZ and st.zTop + 1 < L.mallZ
-					and st.x0 >= L.x - 10 and st.x1 <= L.x + 10 then
+				if st and station.name == "DUNDAS" and math.abs(st.passageX - L.x) < 0.5
+					and st.roomS + 1 < L.mallZ and st.z0 - 1 > L.endZ then
 					L.stair = st
-					hole(V3(st.x0 - 0.5, CONCOURSE - 1, st.zBottom - 1), V3(st.x1 + 0.5, 2, st.zTop + 1))
-					print(string.format("[Transit] %s: stair from the north-west corner's Dundas door at x=%.0f, z=%.0f", station.name, (st.x0 + st.x1) / 2, st.zTop))
+					hole(V3(st.xTop - 1, CONCOURSE - 1, st.z0 - 1.5), V3(st.xEnd + 1.5, 2, st.z1 + 1.5))
+					hole(V3(L.x + 10, CONCOURSE - 1, st.z1), V3(st.xEnd + 1.5, PASSAGE_TOP + 1, st.roomS + 1))
+					-- No street furniture on the parapet or in the well, and the
+					-- sidewalk slab leaves the opening (Roads reads Util.walkHoles).
+					Util.markRect(st.xTop - 8, st.xEnd + 2, st.z0 - 1, st.z1 + 0.8, Util.RESERVED) -- and a clear approach
+					table.insert(Util.walkHoles, { minX = st.xTop - 0.6, maxX = st.xEnd + 0.8, minZ = st.z0 - 0.8, maxZ = st.z1 + 0.8 })
+					print(string.format("[Transit] %s: north-west corner stairwell in the Dundas sidewalk, x=%.0f..%.0f, z=%.0f..%.0f", station.name, st.xTop, st.xEnd, st.z0, st.z1))
 				end
 				link.x = L.x -- the mall leaves its concourse wall open here
 				state.links[station] = L
@@ -1078,72 +1085,169 @@ local function buildStation(folder, station, entrances)
 	-- The Eaton Centre passage: from the mall's concourse north to the station.
 	-- Where the atrium's well comes down into it, it has no ceiling: floor and
 	-- tiled walls up to the underside of the mall floor.
-	-- The north-west corner's stair: on the passage's west half, open above, with
-	-- a balustrade round it at street level.
+	-- The north-west corner's stairwell (TorontoLayout.DUNDAS_NW_STAIR): an open
+	-- well in Dundas's north sidewalk with a ribbed concrete parapet and a steel
+	-- rail, a flight down east to a landing, and a room under the road from the
+	-- landing to the passage's east wall. The flight's top crosses over the
+	-- passage's ceiling; from where it would dip below it, the flight is boxed in
+	-- to the floor (the passage keeps its west part there).
+	local ceilTop = PASSAGE_TOP + 0.5 -- top of the passage's ceiling panels
+	-- The flight's steps; the first `over` stay above the passage's ceiling, and
+	-- from box0 east the flight is boxed in to the floor.
+	local function nwGeom(st)
+		local drop = Util.WALK_TOP - CONCOURSE
+		local steps = math.ceil(drop / 0.9)
+		local run, rise = (st.xFoot - st.xTop) / steps, drop / steps
+		local over = 0
+		while over + 1 < steps and Util.WALK_TOP - rise * (over + 1) > ceilTop + 0.3 do
+			over += 1
+		end
+		return steps, run, rise, over, st.xTop + run * over
+	end
 	local function nwStair(x, st)
 		local kerb = Util.WALK_TOP
-		local n, sN, sS = st.zBottom, st.zBottom - 1, st.zTop + 1
-		local cx, w = (st.x0 + st.x1) / 2, st.x1 - st.x0
-		Util.solid(folder, V3(20, 1, sS - sN), CFrame.new(x, CONCOURSE - 0.5, (sN + sS) / 2), Color3.fromRGB(176, 174, 168), M.Granite)
-		Kit.wall(folder, false, sN, sS, x - 10.5, CONCOURSE, 0, {}, station.tile, nil)
-		Kit.wall(folder, false, sN, sS, x + 10.5, CONCOURSE, PASSAGE_TOP, {}, station.tile, nil)
-		-- Ceiling over the east half; the shaft's own walls above it.
-		Kit.ceiling(folder, st.x1 + 0.5, x + 10, sN, sS, PASSAGE_TOP, { (st.x1 + 0.5 + x + 10) / 2 })
-		Util.solid(folder, V3(0.5, -PASSAGE_TOP, sS - sN), CFrame.new(st.x1 + 0.25, PASSAGE_TOP / 2, (sN + sS) / 2), Kit.CONCRETE, M.Concrete)
-		Util.solid(folder, V3(w + 1, -PASSAGE_TOP, 0.5), CFrame.new(cx, PASSAGE_TOP / 2, sN + 0.25), Kit.CONCRETE, M.Concrete)
-		Kit.solidStairs(folder, V3(cx, kerb, st.zTop), V3(cx, CONCOURSE, n), w, CONCOURSE - 0.5)
-		for _, hx in ipairs({ st.x0 + 0.4, st.x1 - 0.4 }) do
-			Kit.span(folder, V3(hx, kerb + 3.6, st.zTop), V3(hx, CONCOURSE + 3.6, n), 0.3, 0.3, 0, Kit.DARK, M.Metal, false)
+		local z0, z1 = st.z0, st.z1
+		local zc, w = (z0 + z1) / 2, z1 - z0
+		local wallE = x + 10.5 -- the passage's east wall line
+		local inner = wallE - 0.5 -- its inside face
+		local concrete, stepColour = Color3.fromRGB(170, 168, 160), Color3.fromRGB(168, 166, 160)
+		local floorColour, steel = Color3.fromRGB(176, 174, 168), Color3.fromRGB(196, 198, 202)
+		local steps, run, rise, over, box0 = nwGeom(st)
+		for i = 1, steps - 1 do
+			local tread = kerb - rise * i
+			local cx = st.xTop + run * (i - 0.5)
+			local floorY = i <= over and ceilTop or CONCOURSE
+			local h = math.max(0.2, tread - floorY)
+			Util.solid(folder, V3(run + 0.05, h, w), CFrame.new(cx, tread - h / 2, zc), stepColour, M.Concrete)
+			if i == 1 or i == steps - 1 then
+				Util.deco(folder, V3(0.5, 0.06, w), CFrame.new(cx - run / 2 + 0.25, tread + 0.03, zc), Color3.fromRGB(250, 200, 30), M.SmoothPlastic)
+			end
 		end
-		-- Street level: glass balustrade along the open side and the far end.
-		local g1 = Util.solid(folder, V3(0.4, 3.6, sS - sN), CFrame.new(st.x1 + 0.3, kerb + 1.8, (sN + sS) / 2), Color3.fromRGB(200, 220, 228), M.Glass)
-		g1.Transparency = 0.5
-		local g2 = Util.solid(folder, V3(w + 1, 3.6, 0.4), CFrame.new(cx, kerb + 1.8, sN + 0.3), Color3.fromRGB(200, 220, 228), M.Glass)
-		g2.Transparency = 0.5
-		Util.deco(folder, V3(0.7, 0.3, sS - sN), CFrame.new(st.x1 + 0.3, kerb + 3.75, (sN + sS) / 2), Color3.fromRGB(160, 162, 166), M.Metal)
-		Kit.exitSign(folder, CFrame.lookAt(V3(cx, PASSAGE_TOP - 1.5, n - 2), V3(cx, PASSAGE_TOP - 1.5, n + 2)), "EXIT ▲ DUNDAS ST")
+		-- The top step's sill, between the sidewalk's edge and the first step.
+		Util.solid(folder, V3(0.6, kerb - ceilTop, w + 1.6), CFrame.new(st.xTop - 0.3, (kerb + ceilTop) / 2, zc), floorColour, M.Granite)
+		-- Side walls (tiled below, painted above), the boxed-in face in the
+		-- passage, the landing's east wall.
+		Kit.wall(folder, true, st.xTop, box0, z0 - 0.5, ceilTop, kerb, {}, station.tile, nil)
+		Kit.wall(folder, true, box0, st.xEnd + 1, z0 - 0.5, CONCOURSE, kerb, {}, station.tile, nil)
+		Kit.wall(folder, true, st.xTop, box0, z1 + 0.5, ceilTop, kerb, {}, station.tile, nil)
+		Kit.wall(folder, true, box0, st.xFoot, z1 + 0.5, CONCOURSE, kerb, {}, station.tile, nil)
+		Kit.wall(folder, true, st.xFoot, st.xEnd + 1, z1 + 0.5, PASSAGE_TOP, kerb, {}, station.tile, nil)
+		Kit.wall(folder, false, z0 - 1, z1 + 1, box0 - 0.5, CONCOURSE, PASSAGE_TOP, {}, station.tile, nil)
+		Kit.wall(folder, false, z0 - 1, z1 + 1, st.xEnd + 0.5, CONCOURSE, kerb, {}, station.tile, nil)
+		-- Landing at the foot and the room under the road.
+		Util.solid(folder, V3(st.xEnd - st.xFoot + run, 1, w + 1), CFrame.new((st.xFoot - run + st.xEnd) / 2, CONCOURSE - 0.5, zc + 0.5), floorColour, M.Granite)
+		Util.solid(folder, V3(st.xEnd - inner, 1, st.roomS - z1 - 1), CFrame.new((inner + st.xEnd) / 2, CONCOURSE - 0.5, (z1 + 1 + st.roomS) / 2), floorColour, M.Granite)
+		Kit.ceiling(folder, inner, st.xEnd, z1 + 1, st.roomS, PASSAGE_TOP, { (inner + st.xEnd) / 2 })
+		Kit.wall(folder, true, inner, st.xEnd + 1, st.roomS + 0.5, CONCOURSE, PASSAGE_TOP, {}, station.tile, nil)
+		Kit.wall(folder, false, z1 + 1, st.roomS + 1, st.xEnd + 0.5, CONCOURSE, PASSAGE_TOP, {}, station.tile, nil)
+		-- Handrails down both sides of the flight.
+		for _, hz in ipairs({ z0 + 0.35, z1 - 0.35 }) do
+			Kit.span(folder, V3(st.xTop, kerb + 3, hz), V3(st.xFoot - run, CONCOURSE + 3, hz), 0.25, 0.25, 0, steel, M.Metal, false)
+		end
+		Kit.exitSign(folder, CFrame.lookAt(V3(wallE + 1.5, PASSAGE_TOP - 1.5, (z1 + 1 + st.roomS) / 2), V3(wallE - 1, PASSAGE_TOP - 1.5, (z1 + 1 + st.roomS) / 2)), "EXIT ▲ DUNDAS ST")
+		-- Street level: the parapet round the well (ribbed concrete, a coping, a
+		-- steel rail on short posts), open at the west end where the steps start.
+		local x1 = st.xEnd + 0.8
+		local function parapet(a, b, alongX, at, out)
+			local len = b - a
+			local mid = (a + b) / 2
+			local function place(u, off, size)
+				if alongX then
+					return CFrame.new(u, off, at), size
+				end
+				return CFrame.new(at, off, u), V3(size.Z, size.Y, size.X)
+			end
+			local cf, size = place(mid, kerb + 1.45, V3(len, 2.9, 0.8))
+			Util.solid(folder, size, cf, concrete, M.Concrete)
+			cf, size = place(mid, kerb + 3.05, V3(len + 0.2, 0.3, 1.1))
+			Util.deco(folder, size, cf, concrete, M.Concrete)
+			for u = a + 1, b - 0.6, 2 do
+				local c, sz = place(u, kerb + 1.4, V3(0.45, 2.7, 0.25))
+				Util.deco(folder, sz, c * CFrame.new(alongX and 0 or out * 0.525, 0, alongX and out * 0.525 or 0), Color3.fromRGB(158, 156, 148), M.Concrete)
+			end
+			cf, size = place(mid, kerb + 4.1, V3(len, 0.25, 0.25))
+			Util.deco(folder, size, cf, steel, M.Metal)
+			for u = a + 0.3, b, math.max(1, (b - a - 0.6) / math.max(1, math.floor((b - a) / 8))) do
+				local c, sz = place(math.min(u, b - 0.3), kerb + 3.6, V3(0.2, 0.9, 0.2))
+				Util.deco(folder, sz, c, steel, M.Metal)
+			end
+		end
+		parapet(st.xTop, x1, true, z0 - 0.4, -1)
+		parapet(st.xTop, x1, true, z1 + 0.4, 1)
+		parapet(z0 - 0.8, z1 + 0.8, false, st.xEnd + 0.4, 1)
+		-- The TTC sign at the top of the steps: its post stands outside the
+		-- kerb-side parapet (clear of the way in), the board reaches over the well.
+		local post = Util.solid(folder, V3(0.5, 11, 0.5), CFrame.new(st.xTop + 0.8, kerb + 5.5, z1 + 1.1), Kit.DARK, M.Metal)
+		post.Name = "SignPost"
+		local board = Util.deco(folder, V3(0.4, 2.2, 4.4), CFrame.new(st.xTop + 0.8, kerb + 9.6, z1 - 1.1), Color3.fromRGB(255, 255, 255), M.SmoothPlastic)
+		board.CastShadow = false
+		for _, face in ipairs({ Enum.NormalId.Left, Enum.NormalId.Right }) do
+			Util.sign(board, face, "TTC  SUBWAY", TTC_RED, Enum.Font.GothamBlack).LightInfluence = 0
+		end
 	end
 
-	-- Sections of the mall passage without a ceiling: the atrium's well, and the
-	-- north-west corner's stair.
+	-- Clips gap ranges to a section of wall.
+	local function within(list, a0, a1)
+		local out = {}
+		for _, g in ipairs(list or {}) do
+			if g[2] > a0 and g[1] < a1 then
+				table.insert(out, { math.max(g[1], a0), math.min(g[2], a1) })
+			end
+		end
+		return out
+	end
+
+	-- Sections of the mall passage built apart: the atrium's well (no ceiling),
+	-- and where the north-west stairwell's flight crosses over it (no east wall
+	-- or east ceiling: the flight is boxed in there).
 	local function mallPassage(a0, a1, x, gaps, closeA, closeB)
 		local link = mallLink
 		local cuts = {}
 		if link.wellN and link.wellS and link.wellN > a0 and link.wellS < a1 then
 			table.insert(cuts, { n = link.wellN, s = link.wellS, kind = "well" })
 		end
-		if link.stair and link.stair.zBottom - 1 > a0 and link.stair.zTop + 1 < a1 then
-			table.insert(cuts, { n = link.stair.zBottom - 1, s = link.stair.zTop + 1, kind = "stair" })
+		if link.stair and link.stair.z0 - 1 > a0 and link.stair.z1 + 1 < a1 then
+			table.insert(cuts, { n = link.stair.z0 - 1, s = link.stair.z1 + 1, kind = "stair" })
 		end
 		table.sort(cuts, function(p, q)
 			return p.n < q.n
 		end)
+		local function section(p, q, cA, cB)
+			Kit.passage(folder, false, p, q, x, 10, CONCOURSE, PASSAGE_TOP, station.tile, { minus = within(gaps.minus, p, q), plus = within(gaps.plus, p, q) }, cA, cB, rng)
+		end
 		local z, first = a0, true
 		for _, cut in ipairs(cuts) do
-			Kit.passage(folder, false, z, cut.n, x, 10, CONCOURSE, PASSAGE_TOP, station.tile, first and gaps or {}, first and closeA or false, false, rng)
+			section(z, cut.n, first and closeA or false, false)
+			local len = cut.s - cut.n
+			Util.solid(folder, V3(20, 1, len), CFrame.new(x, CONCOURSE - 0.5, (cut.n + cut.s) / 2), Color3.fromRGB(176, 174, 168), M.Granite)
 			if cut.kind == "well" then
-				local len = cut.s - cut.n
-				Util.solid(folder, V3(20, 1, len), CFrame.new(x, CONCOURSE - 0.5, (cut.n + cut.s) / 2), Color3.fromRGB(176, 174, 168), M.Granite)
 				for _, side in ipairs({ -1, 1 }) do
-					Kit.wall(folder, false, cut.n, cut.s, x + side * 10.5, CONCOURSE, -0.3, {}, station.tile, nil)
+					Kit.wall(folder, false, cut.n, cut.s, x + side * 10.5, CONCOURSE, -0.3, within(side < 0 and gaps.minus or gaps.plus, cut.n, cut.s), station.tile, nil)
 				end
 			else
-				nwStair(x, link.stair)
+				local box0 = select(5, nwGeom(link.stair))
+				Kit.wall(folder, false, cut.n, cut.s, x - 10.5, CONCOURSE, PASSAGE_TOP, within(gaps.minus, cut.n, cut.s), station.tile, nil)
+				Kit.ceiling(folder, x - 10, box0 - 1, cut.n, cut.s, PASSAGE_TOP, { (x - 10 + box0 - 1) / 2 })
 			end
 			z, first = cut.s, false
 		end
-		Kit.passage(folder, false, z, a1, x, 10, CONCOURSE, PASSAGE_TOP, station.tile, first and gaps or {}, first and closeA or false, closeB, rng)
+		section(z, a1, first and closeA or false, closeB)
 	end
 	if mallLink then
 		local link = mallLink
+		-- The opening into the north-west stairwell's room (none: an empty range).
+		local roomGap = link.stair and { link.stair.z1 + 1, link.stair.roomS } or { 0, 0 }
 		if link.kind == "door" then
 			-- Along z to the doorway line, then east into the hall's west side.
-			mallPassage(link.endZ, link.mallZ, link.x, { minus = {}, plus = { { link.doorZ - 10, link.doorZ + 10 } } }, true, false)
+			mallPassage(link.endZ, link.mallZ, link.x, { minus = {}, plus = { { link.doorZ - 10, link.doorZ + 10 }, roomGap } }, true, false)
 			Kit.passage(folder, true, link.x + 10, LINE_X - HALL_HALF - 1, link.doorZ, 10, CONCOURSE, PASSAGE_TOP, station.tile, {}, false, false, rng)
 			Util.solid(folder, V3(2.4, 1, 20), CFrame.new(LINE_X - (HALL_HALF + 1), CONCOURSE - 0.5, link.doorZ), Color3.fromRGB(176, 174, 168), M.Granite)
 			Util.deco(folder, V3(2.4, 0.5, 20), CFrame.new(LINE_X - (HALL_HALF + 1), PASSAGE_TOP + 0.25, link.doorZ), Color3.fromRGB(214, 214, 210), M.SmoothPlastic)
 		else
-			mallPassage(link.endZ, link.mallZ, link.x, {}, false, false)
+			mallPassage(link.endZ, link.mallZ, link.x, { minus = {}, plus = { roomGap } }, false, false)
+		end
+		if link.stair then
+			nwStair(link.x, link.stair)
 		end
 		-- At the mall end, facing the mall: where the passage goes.
 		local toStation = Kit.nameSign(folder, CFrame.lookAt(V3(link.x, PASSAGE_TOP - 2, link.mallZ - 4), V3(link.x, PASSAGE_TOP - 2, link.mallZ)), V3(16, 2, 0.3), station.name .. " STATION", station.tile, Color3.fromRGB(255, 255, 255))
@@ -1867,7 +1971,7 @@ function Transit.build(folder)
 		end
 		local L = state.links and state.links[station]
 		if L and L.stair then
-			table.insert(entranceList, { name = station.name, x = (L.stair.x0 + L.stair.x1) / 2, y = Util.WALK_TOP, z = L.stair.zTop + 4 })
+			table.insert(entranceList, { name = station.name, x = L.stair.xTop - 2, y = Util.WALK_TOP, z = (L.stair.z0 + L.stair.z1) / 2 })
 		end
 		if station.elevated then
 			table.insert(entranceList, { name = station.name, x = LINE_X, y = Util.WALK_TOP, z = station.z + PORT_HALF + 21 })
@@ -1958,7 +2062,7 @@ function Transit.build(folder)
 				print(string.format("[Transit] path check %s Eaton Centre concourse -> platform: %s", station.name, ok and path.Status.Name or ("error: " .. tostring(err))))
 				if L.stair then
 					local st = L.stair
-					local from2 = V3((st.x0 + st.x1) / 2, Util.WALK_TOP + 3, st.zTop + 3)
+					local from2 = V3(st.xTop - 3, Util.WALK_TOP + 3, (st.z0 + st.z1) / 2)
 					local path2 = PathfindingService:CreatePath({ AgentRadius = 1.5, AgentHeight = 5, AgentCanJump = true, WaypointSpacing = 6 })
 					local ok2, err2 = pcall(function()
 						path2:ComputeAsync(from2, to)

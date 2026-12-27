@@ -3,8 +3,12 @@ return {
 	-- Money, wages, rent and other economy numbers are in Shared/Economy.lua.
 
 	DayNight = {
-		Enabled = true,
-		StartTime = 17.0, -- golden hour
+		-- Off for now (2026-12-27, asked for while the Yonge & Dundas pilot is
+		-- checked in daylight): the clock stays at StartTime, so Clock.hour()
+		-- reads 13:00 all session. Turn back on to restore the cycle (it was
+		-- Enabled = true, StartTime = 17.0, golden hour).
+		Enabled = false,
+		StartTime = 13.0, -- early afternoon
 		DayLengthMinutes = 24, -- a full day/night cycle in real minutes
 	},
 

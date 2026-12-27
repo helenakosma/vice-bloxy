@@ -237,15 +237,7 @@ local function stoneFace(f, w, doors, rng)
 	for k = 0, n - 1 do
 		local u = (k + 0.5) * bay
 		local door = doors[k + 1]
-		if door == "ttc" then
-			-- The subway door (Dundas station's north-west entrance): open, in a
-			-- steel frame, a TTC sign where the shops have their transom.
-			for _, side in ipairs({ -1, 1 }) do
-				deco(f, V3(0.8, 14, 0.9), w:at(u + side * (bay / 2 - 2.5), KERB + 7, 0.45), C(40, 40, 44), M.Metal)
-			end
-			deco(f, V3(bay - 4.2, 1, 0.9), w:at(u, KERB + 14.5, 0.45), C(40, 40, 44), M.Metal)
-			sign(f, w:at(u, KERB + 16.6, 0.5), V3(bay - 4.6, 2.6, 0.4), "TTC  SUBWAY", C(255, 255, 255), C(218, 37, 29))
-		elseif door then
+		if door then
 			pane(f, V3(bay - 4.2, 13, 0.3), w:at(u, KERB + 6.5, 0.1), C(30, 34, 36), 0.6)
 			deco(f, V3(bay - 4.2, 0.5, 0.6), w:at(u, KERB + 13.2, 0.3), C(40, 40, 42), M.Metal)
 			pane(f, V3(bay - 4.2, 4.5, 0.3), w:at(u, KERB + 16, 0.1), GLASS_GREEN, 0.5)
@@ -267,18 +259,7 @@ local function stoneFace(f, w, doors, rng)
 		deco(f, V3(6.4, 0.5, 0.7), w:at(u, NW.upper[1] - 0.3, 0.35), STONE_DARK, M.Limestone)
 	end
 	-- Plinth, string course, cornice, the band of screens and its red light line.
-	-- (The plinth stops either side of the subway door.)
-	local gapA, gapB = w.len, w.len
-	for k = 0, n - 1 do
-		if doors[k + 1] == "ttc" then
-			gapA, gapB = k * bay + 2.5, (k + 1) * bay - 2.5
-		end
-	end
-	for _, r in ipairs({ { 0, gapA }, { gapB, w.len } }) do
-		if r[2] - r[1] > 0.1 then
-			deco(f, V3(r[2] - r[1], NW.plinth, 0.7), w:at((r[1] + r[2]) / 2, NW.plinth / 2, 0.35), GRANITE, M.Granite)
-		end
-	end
+	deco(f, V3(w.len, NW.plinth, 0.7), w:at(w.len / 2, NW.plinth / 2, 0.35), GRANITE, M.Granite)
 	deco(f, V3(w.len, 1.4, 1.0), w:at(w.len / 2, NW.string - 0.7, 0.5), STONE, M.Limestone)
 	deco(f, V3(w.len, 2, 1.6), w:at(w.len / 2, NW.cornice + 1, 0.8), STONE, M.Limestone)
 	deco(f, V3(w.len, NW.bandTop - NW.cornice - 2, 1.0), w:at(w.len / 2, (NW.cornice + 2 + NW.bandTop) / 2, 0.5), BAND, M.Metal)
@@ -305,57 +286,10 @@ function YongeDundas.northWest(folder, rng)
 
 	-- The corner building.
 	local f = Util.buildingModel(folder, "CornerBuilding")
-	-- Behind the third bay on Dundas, the subway entrance: a vestibule and the
-	-- stair down to the Eaton Centre passage (Transit builds the stair).
-	local st = T.DUNDAS_NW_STAIR
+	-- (Dundas station's north-west entrance is the open stairwell in the
+	-- sidewalk in front of this building: Transit builds it.)
 	local dundasDoors = { [3] = true }
-	if st and st.x0 - 4 > x0 + 2 and st.x1 + 4 < x1 - R - 2 then
-		dundasDoors = { [3] = "ttc" }
-		local vx0, vx1, vzN, vh = st.x0 - 4, st.x1 + 4, st.zBottom - 3, 20
-		local hx0, hx1, hzN, hzS = st.x0 - 0.5, st.x1 + 0.5, st.zBottom - 1, st.zTop + 1
-		for _, b in ipairs({
-			{ x0, vx0, z0, z1, 0, NW.roof },
-			{ vx1, x1 - R, z0, z1, 0, NW.roof },
-			{ vx0, vx1, z0, vzN, 0, NW.roof },
-			{ vx0, vx1, vzN, z1, vh, NW.roof },
-		}) do
-			stoneTexture(solid(f, V3(b[2] - b[1], b[6] - b[5], b[4] - b[3]), CFrame.new((b[1] + b[2]) / 2, (b[5] + b[6]) / 2, (b[3] + b[4]) / 2), STONE, M.Limestone))
-		end
-		-- Floor round the stair opening, tiled walls, a lit ceiling.
-		local tile = C(214, 208, 192)
-		for _, r in ipairs({ { vx0, hx0, vzN, z1 }, { hx1, vx1, vzN, z1 }, { hx0, hx1, vzN, hzN }, { hx0, hx1, hzS, z1 } }) do
-			if r[2] - r[1] > 0.1 and r[4] - r[3] > 0.1 then
-				solid(f, V3(r[2] - r[1], KERB, r[4] - r[3]), CFrame.new((r[1] + r[2]) / 2, KERB / 2, (r[3] + r[4]) / 2), C(176, 172, 164), M.Granite)
-			end
-		end
-		deco(f, V3(0.2, vh - KERB, z1 - vzN - 1), CFrame.new(vx0 + 0.1, (KERB + vh) / 2, (vzN + z1) / 2), tile, M.CeramicTiles)
-		deco(f, V3(0.2, vh - KERB, z1 - vzN - 1), CFrame.new(vx1 - 0.1, (KERB + vh) / 2, (vzN + z1) / 2), tile, M.CeramicTiles)
-		deco(f, V3(vx1 - vx0, vh - KERB, 0.2), CFrame.new((vx0 + vx1) / 2, (KERB + vh) / 2, vzN + 0.1), tile, M.CeramicTiles)
-		deco(f, V3(vx1 - vx0, 0.4, z1 - vzN), CFrame.new((vx0 + vx1) / 2, vh - 0.2, (vzN + z1) / 2), C(230, 230, 226), M.SmoothPlastic)
-		for _, z in ipairs({ z1 - 12, vzN + 12 }) do
-			local strip = deco(f, V3(8, 0.15, 1.4), CFrame.new((vx0 + vx1) / 2, vh - 0.45, z), C(255, 248, 236), M.Neon)
-			strip.CastShadow = false
-			local light = Instance.new("SurfaceLight")
-			light.Face = Enum.NormalId.Bottom
-			light.Range, light.Brightness = 18, 1.2
-			light.Parent = strip
-		end
-		do
-			local p = V3((st.x0 + st.x1) / 2, vh - 3, vzN + 0.5)
-			sign(f, CFrame.lookAt(p, p + V3(0, 0, 1)), V3(10, 1.6, 0.3), "▼ TRAINS · EATON CENTRE", C(22, 22, 26), C(255, 255, 255), Enum.Font.GothamBold)
-		end
-		-- The street wall either side of the doorway (the bays' glass is only a skin).
-		local lenD = x1 - R - x0
-		local bayD = lenD / math.max(1, math.floor(lenD / NW.bay + 0.5))
-		local dc, half = x0 + 2.5 * bayD, bayD / 2 - 2.9
-		for _, r in ipairs({ { vx0, dc - half }, { dc + half, vx1 } }) do
-			if r[2] - r[1] > 0.1 then
-				stoneTexture(solid(f, V3(r[2] - r[1], vh, 1), CFrame.new((r[1] + r[2]) / 2, vh / 2, z1 - 0.5), STONE, M.Limestone), { Front, Enum.NormalId.Back })
-			end
-		end
-	else
-		stoneTexture(solid(f, V3(x1 - R - x0, NW.roof, z1 - z0), CFrame.new((x0 + x1 - R) / 2, NW.roof / 2, (z0 + z1) / 2), STONE, M.Limestone))
-	end
+	stoneTexture(solid(f, V3(x1 - R - x0, NW.roof, z1 - z0), CFrame.new((x0 + x1 - R) / 2, NW.roof / 2, (z0 + z1) / 2), STONE, M.Limestone))
 	stoneTexture(solid(f, V3(R, NW.roof, z1 - R - z0), CFrame.new(x1 - R / 2, NW.roof / 2, (z0 + z1 - R) / 2), STONE, M.Limestone))
 	Util.cylinder(f, NW.bandTop, 2 * R - 0.1, CFrame.new(x1 - R, NW.bandTop / 2, z1 - R), STONE, M.Limestone, true)
 	deco(f, V3(x1 - R - x0 - 1, 0.4, z1 - z0 - 1), CFrame.new((x0 + x1 - R) / 2, NW.roof + 0.2, (z0 + z1) / 2), C(92, 92, 94), M.Concrete)

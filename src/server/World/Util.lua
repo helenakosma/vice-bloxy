@@ -276,6 +276,8 @@ end
 -- holes, so the ground has real openings without any CSG.
 Util.groundBoxes = {} -- { min, max, parent, color, material, water }
 Util.holes = {} -- { min, max }
+-- Openings in the sidewalk slabs (Roads cuts them): { minX, maxX, minZ, maxZ }.
+Util.walkHoles = {}
 
 -- Land: a slab with its top at y = 0 (20 thick). Water cells under it become free
 -- (cells already claimed by roads from another district are left alone).
