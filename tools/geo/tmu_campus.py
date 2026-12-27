@@ -31,6 +31,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 from toronto_blocks import height_studs, point_in_rings, stitch, num, STOREY_M  # noqa: E402
 from uoft_campus import largest_rects, simplify, lua_str  # noqa: E402
+import frame as F  # noqa: E402  (the one map projection)
 
 LAT0, LON0 = 43.6585, -79.3800
 KX = 111320 * math.cos(math.radians(LAT0))
@@ -93,161 +94,55 @@ def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     els = json.load(open(sys.argv[1]))['elements']
-    m = lambda la, lo: ((lo - LON0) * KX, (la - LAT0) * KZ)
+    m = F.metres  # local metres, the projection's own origin
 
-    named = {}
-    for e in els:
-        t = e.get('tags', {})
-        if 'highway' in t and t.get('name') and 'geometry' in e and t['highway'] not in ('footway', 'service', 'cycleway', 'steps', 'path', 'corridor'):
-            named.setdefault(t['name'], []).append((t['highway'], [m(p['lat'], p['lon']) for p in e['geometry']]))
-
-    P = [p for _, g in named['Yonge Street'] for p in g]
-    cx = sum(p[0] for p in P) / len(P)
-    cy = sum(p[1] for p in P) / len(P)
-    sxx = sum((p[0] - cx) ** 2 for p in P)
-    syy = sum((p[1] - cy) ** 2 for p in P)
-    sxy = sum((p[0] - cx) * (p[1] - cy) for p in P)
-    th = 0.5 * math.atan2(2 * sxy, sxx - syy)
-    nx, ny = math.cos(th), math.sin(th)
-    if ny < 0:
-        nx, ny = -nx, -ny
-    ex, ey = ny, -nx
-    if ex < 0:
-        ex, ey = -ex, -ey
-
-    def frame0(p):
-        return ((p[0] - cx) * ex + (p[1] - cy) * ey, (p[0] - cx) * nx + (p[1] - cy) * ny)
-
-    yonge_u = sum(frame0(p)[0] for p in P) / len(P)
-    dund0 = [frame0(p) for _, g in named['Dundas Street East'] for p in g]
-    oy = sum(p[1] for p in dund0 if abs(p[0] - yonge_u) < 40) / max(1, len([1 for p in dund0 if abs(p[0] - yonge_u) < 40]))
+    # The one map projection (tools/geo/frame.py): local metres -> game studs, and
+    # the generated streets' road bands (tools/geo/toronto_streets.py). The
+    # campus streets (Gould, McGill, Granby, Wood, Sheard...) are in World/Streets.
+    roads = F.Roads()
 
     def frame(p):
-        u, v = frame0(p)
-        return u - yonge_u, v - oy
-
-    def pts(name, kinds=None):
-        return [frame(p) for k, g in named.get(name, []) if kinds is None or k in kinds for p in g]
-
-    # Profiles of the streets the frame is pinned to: mean v per 40 m of u.
-    def profile(points):
-        bins = {}
-        for u, v in points:
-            bins.setdefault(int(u // 40), []).append(v)
-        keys = sorted(bins)
-        xs = [(k + 0.5) * 40 for k in keys]
-        ys = [sum(bins[k]) / len(bins[k]) for k in keys]
-
-        def at(u):
-            if u <= xs[0]:
-                return ys[0]
-            if u >= xs[-1]:
-                return ys[-1]
-            for i in range(len(xs) - 1):
-                if xs[i] <= u <= xs[i + 1]:
-                    t = (u - xs[i]) / (xs[i + 1] - xs[i])
-                    return ys[i] + t * (ys[i + 1] - ys[i])
-        return at
-
-    dun = profile(pts('Dundas Street East'))
-    gou = profile(pts('Gould Street'))
-    ger = profile(pts('Gerrard Street East'))
-    car = profile(pts('Carlton Street'))
-    woo = profile(pts('Wood Street'))
-    # Gould St and Wood St are pinned too, so they stay straight in game. Gould
-    # sits where Gould to Gerrard is true at Kerr Hall (u 200); the Dundas-Gould
-    # block takes the difference (Dundas bends south, so it is squeezed toward
-    # Church). Wood sits where Carlton to Wood is true at Maple Leaf Gardens (u 240).
-    GOULD_Z = round(GERRARD_Z + (ger(200) - gou(200)) * K)
-    WOOD_Z = round(CARLTON_Z - (woo(240) - car(240)) * K)
-    LINES = [(dun, DUNDAS_Z), (gou, GOULD_Z), (ger, GERRARD_Z), (car, CARLTON_Z), (woo, WOOD_Z)]
-    print('v at Yonge / Church / Jarvis: Dundas %.0f %.0f %.0f, Gerrard %.0f %.0f %.0f, Carlton %.0f %.0f %.0f' % (
-        dun(0), dun(300), dun(519), ger(0), ger(300), ger(519), car(0), car(300), car(519)))
-    S_SOUTH = (QUEEN_Z - DUNDAS_Z) / QUEEN_TO_DUNDAS
-
-    def X(u):
-        return YONGE_X + u * K
-
-    def Z(u, v):
-        vs = [f(u) for f, _ in LINES]
-        if v < vs[0]:
-            return DUNDAS_Z + (vs[0] - v) * S_SOUTH
-        for i in range(len(LINES) - 1):
-            if v < vs[i + 1]:
-                za, zb = LINES[i][1], LINES[i + 1][1]
-                return za + (v - vs[i]) / (vs[i + 1] - vs[i]) * (zb - za)
-        return LINES[-1][1] - (v - vs[-1]) * K
+        return p
 
     def to_game(p):
-        return X(p[0]), Z(p[0], p[1])
+        return F.game_m(p[0], p[1])
 
     def to_real(x, z):
-        u = (x - YONGE_X) / K
-        vs = [f(u) for f, _ in LINES]
-        if z > DUNDAS_Z:
-            return u, vs[0] - (z - DUNDAS_Z) / S_SOUTH
-        for i in range(len(LINES) - 1):
-            za, zb = LINES[i][1], LINES[i + 1][1]
-            if z >= zb:
-                return u, vs[i] + (z - za) / (zb - za) * (vs[i + 1] - vs[i])
-        return u, vs[-1] + (LINES[-1][1] - z) / K
+        return F.local_m(x, z)
 
-    def mean_u(name, kinds=None):
-        ps = pts(name, kinds)
-        return sum(p[0] for p in ps) / len(ps)
-
-    def street_z(name, u0, u1, kinds=None):
-        ps = [p for p in pts(name, kinds) if u0 <= p[0] <= u1]
-        return round(sum(Z(u, v) for u, v in ps) / len(ps))
-
-    victoria = round(X(mean_u('Victoria Street', ('tertiary',))))
-    bond = round(X(mean_u('Bond Street')))
-    dalhousie = round(X(mean_u('Dalhousie Street')))
-    mutual = round(X(mean_u('Mutual Street')))
-    sheard = round(X(mean_u('Sheard Street')))
-    gould, wood = GOULD_Z, WOOD_Z
-    mcgill = street_z('McGill Street', 40, 430)
-    granby = street_z('Granby Street', 40, 430)
-    print(f'Victoria x {victoria}, Bond {bond}, Dalhousie {dalhousie}, Mutual {mutual}, Sheard {sheard}; '
-          f'Gould z {gould}, McGill {mcgill}, Granby {granby}, Wood {wood}')
-    ns = [  # name, kind, x, z south, z north
-        ('Victoria St', 'street', victoria, QUEEN_Z, DUNDAS_Z),
-        ('Bond St', 'residential', bond, QUEEN_Z, gould),
-        ('Dalhousie St', 'residential', dalhousie, QUEEN_Z, gould),
-        ('Mutual St', 'residential', mutual, QUEEN_Z, wood),
-        ('Sheard St', 'residential', sheard, mcgill, granby),
-    ]
-    ew = [  # name, kind, z, x west, x east
-        ('Gould St', 'residential', gould, bond, mutual),
-        ('McGill St', 'residential', mcgill, sheard, mutual),
-        ('Granby St', 'residential', granby, sheard, mutual),
-        ('Wood St', 'residential', wood, YONGE_X, mutual),
-    ]
-    # Pedestrian ways: Gould St from Yonge's east sidewalk to Bond St (OSM tags it
-    # pedestrian from the Library to Bond), and Victoria St north of Dundas
+    H = roads.half
+    yonge_e = YONGE_X + H('Yonge St')
+    jarvis_w = min(roads.x_at('Jarvis St', z) for z in (-6400, -7400, -8400)) - H('Jarvis St')
+    # Dundas St bends north going east: the campus rect stops at its north edge
+    # at Yonge (so it holds and paves nothing south of Dundas); the buildings are
+    # sampled to its edge at Jarvis (on_road keeps them north of Dundas).
+    dundas_n = min(roads.z_at('Dundas St', x) for x in (yonge_e, jarvis_w)) - H('Dundas St')
+    dundas_far = max(roads.z_at('Dundas St', x) for x in (yonge_e, jarvis_w)) - H('Dundas St')
+    wood = roads.z_at('Wood St', 700)
+    gerrard_s = roads.z_at('Gerrard St', 400) + H('Gerrard St')
+    victoria = roads.x_at('Victoria St', -6400)
+    bond = roads.x_at('Bond St', -6600)
+    gould = roads.z_at('Gould St', 760)
+    gould_road_end = max(p[0] for st in roads.streets if st['name'] == 'Gould St' for p in st['pts'] if p[0] < 600)
+    print(f'Victoria x {victoria:.0f}, Bond {bond:.0f}; Gould z {gould:.0f}, Wood {wood:.0f}; Dundas north edge {dundas_n:.0f}')
+    ns, ew = [], []
+    # Pedestrian ways: Gould St from the end of its road (Victoria St) to Bond St
+    # (OSM tags it pedestrian there), and Victoria St north of Dundas
     # (pedestrian to Gould, then Nelson Mandela Walk to Gerrard).
     GOULD_W, VIC_W = 52, 40
-    gould_rect = (YONGE_X + HALF['yonge'], gould - GOULD_W / 2, bond - HALF['residential'], gould + GOULD_W / 2)
-    vic_rect = (victoria - VIC_W / 2, GERRARD_Z + HALF['street'], victoria + VIC_W / 2, DUNDAS_Z - HALF['arterial'])
-    area = (YONGE_X + HALF['yonge'], wood + HALF['residential'], JARVIS_X - HALF['street'], DUNDAS_Z - HALF['arterial'])
-
-    # Road bands in game (centre line +- half width incl. sidewalk): no building there.
-    bands = [
-        (YONGE_X - 50, wood - 50, YONGE_X + HALF['yonge'], QUEEN_Z),
-        (CHURCH_X - HALF['street'], wood - 50, CHURCH_X + HALF['street'], QUEEN_Z),
-        (JARVIS_X - HALF['street'], wood - 50, JARVIS_X + HALF['street'], QUEEN_Z),
-        (YONGE_X, DUNDAS_Z - HALF['arterial'], JARVIS_X + 50, DUNDAS_Z + HALF['arterial']),
-        (YONGE_X, GERRARD_Z - HALF['street'], JARVIS_X + 50, GERRARD_Z + HALF['street']),
-        (YONGE_X, CARLTON_Z - HALF['arterial'], JARVIS_X + 50, CARLTON_Z + HALF['arterial']),
-    ]
-    for name, kind, x, za, zb in ns:
-        bands.append((x - HALF[kind], min(za, zb) - HALF['street'], x + HALF[kind], max(za, zb)))
-    for name, kind, z, xa, xb in ew:
-        bands.append((min(xa, xb), z - HALF[kind], max(xa, xb), z + HALF[kind]))
+    gould_rect = (gould_road_end, gould - GOULD_W / 2, bond - H('Bond St'), gould + GOULD_W / 2)
+    vic_rect = (victoria - VIC_W / 2, gerrard_s, victoria + VIC_W / 2, roads.z_at('Dundas St', victoria) - H('Dundas St'))
+    area = (yonge_e, wood + H('Wood St'), jarvis_w, dundas_n)
     walks = [gould_rect, vic_rect]
+    bands = []
 
     def on_road(x, z):
-        for b in bands + walks:
+        if roads.on_road(x, z):
+            return True
+        dz = roads.z_at('Dundas St', x)  # the campus is north of Dundas (it bends)
+        if dz is not None and z > dz - H('Dundas St'):
+            return True
+        for b in walks:
             if b[0] < x < b[2] and b[1] < z < b[3]:
                 return True
         return False
@@ -302,7 +197,7 @@ def main():
 
     cells = {}
     i0, i1 = int(math.ceil(area[0] / CELL)), int(math.floor(area[2] / CELL))
-    j0, j1 = int(math.ceil(area[1] / CELL)), int(math.floor(area[3] / CELL))
+    j0, j1 = int(math.ceil(area[1] / CELL)), int(math.floor(dundas_far / CELL))
     for j in range(j0, j1):
         gz = (j + 0.5) * CELL
         for i in range(i0, i1):
@@ -363,13 +258,13 @@ def main():
         pl = simplify(pl, 2.0)
         for (ax, az), (bx, bz) in zip(pl, pl[1:]):
             mx, mz = (ax + bx) / 2, (az + bz) / 2
-            if not (area[0] < mx < area[2] and area[1] < mz < area[3]):
+            if not (area[0] < mx < area[2] and area[1] < mz < dundas_far):
                 continue
             if math.hypot(bx - ax, bz - az) < 6 or on_road(mx, mz) or (int(mx // CELL), int(mz // CELL)) in built:
                 continue
             segs.append((round(ax, 1), round(az, 1), round(bx, 1), round(bz, 1), w))
 
-    frame_check = dict(yongeX=YONGE_X, dundasZ=DUNDAS_Z, gouldZ=GOULD_Z, gerrardZ=GERRARD_Z, carltonZ=CARLTON_Z, churchX=round(CHURCH_X), jarvisX=round(JARVIS_X))
+    frame_check = F.FRAME_ID
     write_lua(os.path.join(ROOT, 'src/server/World/Campus/Data.lua'), frame_check, area, gould_rect, vic_rect, ns, ew, signature, buildings, lawns, turf, segs)
     draw(os.path.join(ROOT, 'docs/geo/campus-tmu.svg'), area, bands, walks, buildings, lawns, turf, segs)
     boxes = sum(len(o['rects']) for o in buildings)
@@ -408,14 +303,14 @@ def write_lua(path, frame_check, area, gould, vic, ns, ew, signature, buildings,
          '-- ((c) OpenStreetMap contributors, ODbL 1.0). Do not edit by hand: rerun the tool.',
          '-- Toronto Metropolitan University at true scale, Yonge to Jarvis, Dundas to',
          '-- Wood St (docs/TMU_CAMPUS.md). Rects are { x0, z0, x1, z1 } in game studs.',
-         '--   frame: the TorontoLayout values this was fitted to (World/Campus checks them)',
+         '--   frame: the map projection (tools/geo/frame.py; World/Campus checks it)',
          '--   area: the campus lots; gould, victoria: the pedestrian ways',
-         '--   ns = { name, kind, x, z south, z north }, ew = { name, kind, z, x west, x east }',
+         '--   ns, ew: empty (the campus streets are in World/Streets now)',
          '--   signature: bounding rects of the hand-built buildings (World/Campus)',
          '--   buildings[i] = { id, name, kind, style, h = top in studs, levels, sign, rects }',
          '--   paths[i] = { x0, z0, x1, z1, width }',
          'return {',
-         '\tframe = { ' + ', '.join('%s = %s' % (k, r1(v)) for k, v in frame_check.items()) + ' },',
+         '\tframe = "%s",' % frame_check,
          '\tarea = ' + rect(area) + ',',
          '\tgould = ' + rect(gould) + ',',
          '\tvictoria = ' + rect(vic) + ',',
