@@ -262,12 +262,285 @@ local function stoneFace(f, w, doors, rng)
 	screen(f, w:at(w.len / 2 - 4, (NW.cornice + 2 + NW.bandTop) / 2, 1.2), math.min(60, w.len - 16), 7.4, rng, BAND)
 end
 
+-- The north-west corner: the stone corner building, the glass entrance north
+-- of it on Yonge (with the billboard tower on its roof) and the glass wing west
+-- of it on Dundas. Masses from OSM (TorontoLayout.DUNDAS_NW_BOXES' extent).
 function YongeDundas.northWest(folder, rng)
 	local T = TorontoLayout
 	local x1 = T.YONGE_X - ROAD_HALF.yonge -- Yonge's west building line
-	local dz = T.streetZ("Dundas St", x1) or T.streetZ("Dundas St", T.YONGE_X)
-	local z1 = dz + ... == nil and 0 or 0 -- (placeholder, replaced below)
-	return x1, z1
+	local z1 = (T.streetZ("Dundas St", x1) or -6311) - ROAD_HALF.major -- Dundas's north building line
+	local corner = T.DUNDAS_NW_CORNER
+	local x0, z0 = corner.minX, corner.minZ -- the corner building's west and north walls
+	local xW, zN = x0, z0
+	for _, b in ipairs(T.DUNDAS_NW_BOXES or {}) do
+		xW, zN = math.min(xW, b[1]), math.min(zN, b[2])
+	end
+	local R = NW.radius
+
+	-- The corner building.
+	local f = Util.buildingModel(folder, "CornerBuilding")
+	solid(f, V3(x1 - R - x0, NW.roof, z1 - z0), CFrame.new((x0 + x1 - R) / 2, NW.roof / 2, (z0 + z1) / 2), STONE, M.Limestone)
+	solid(f, V3(R, NW.roof, z1 - R - z0), CFrame.new(x1 - R / 2, NW.roof / 2, (z0 + z1 - R) / 2), STONE, M.Limestone)
+	Util.cylinder(f, NW.bandTop, 2 * R - 0.1, CFrame.new(x1 - R, NW.bandTop / 2, z1 - R), STONE, M.Limestone, true)
+	deco(f, V3(x1 - R - x0 - 1, 0.4, z1 - z0 - 1), CFrame.new((x0 + x1 - R) / 2, NW.roof + 0.2, (z0 + z1) / 2), C(92, 92, 94), M.Concrete)
+	deco(f, V3(R - 0.5, 0.4, z1 - R - z0 - 1), CFrame.new(x1 - R / 2 - 0.25, NW.roof + 0.2, (z0 + z1 - R) / 2), C(92, 92, 94), M.Concrete)
+	table.insert(Buildings.footprints, { (x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, 0 })
+	stoneFace(f, wallOut(V3(x0, 0, z1), V3(x1 - R, 0, z1), V3(0, 0, 1)), { [3] = true }, rng)
+	stoneFace(f, wallOut(V3(x1, 0, z0), V3(x1, 0, z1 - R), V3(1, 0, 0)), { [2] = true, [5] = true }, rng)
+	-- The rounded corner: a door at street level, a curved window above.
+	local segs = arc(V3(x1 - R, 0, z1 - R), R, 0, math.pi / 2, 6)
+	for k, sg in ipairs(segs) do
+		local w = sg.w + 0.35
+		deco(f, V3(w, NW.plinth, 0.7), segCF(sg, NW.plinth / 2, 0.35), GRANITE, M.Granite)
+		deco(f, V3(w, 1.4, 1.0), segCF(sg, NW.string - 0.7, 0.5), STONE, M.Limestone)
+		deco(f, V3(w, 2, 1.6), segCF(sg, NW.cornice + 1, 0.8), STONE, M.Limestone)
+		deco(f, V3(w, NW.bandTop - NW.cornice - 2, 1.0), segCF(sg, (NW.cornice + 2 + NW.bandTop) / 2, 0.5), BAND, M.Metal)
+		local neon = deco(f, V3(w, 0.35, 0.35), segCF(sg, NW.cornice + 2.4, 1.15), C(255, 40, 40), M.Neon)
+		neon.CastShadow = false
+		if k == 3 or k == 4 then
+			pane(f, V3(sg.w, 15, 0.3), segCF(sg, KERB + 7.5, 0.15), C(30, 34, 36), 0.7)
+			deco(f, V3(w, 2.2, 1.2), segCF(sg, KERB + 16.1, 0.6), STONE, M.Limestone)
+			pane(f, V3(sg.w, 6, 0.3), segCF(sg, (NW.upper[1] + NW.upper[2]) / 2, 0.15), GLASS_GREEN, 0.4)
+		elseif k == 2 or k == 5 then
+			deco(f, V3(w, NW.groundTop - NW.plinth, 1.0), segCF(sg, (NW.plinth + NW.groundTop) / 2, 0.5), STONE, M.Limestone)
+		end
+	end
+	spanSign(f, { { cf = segCF(segs[3], KERB + 19.6, 1.3), w = segs[3].w, h = 1.8 }, { cf = segCF(segs[4], KERB + 19.6, 1.3), w = segs[4].w, h = 1.8 } },
+		"SIGNAL", C(255, 255, 255), Enum.Font.GothamBlack, C(196, 28, 32))
+
+	-- North of it on Yonge: the two-storey glass entrance with the tan fascia.
+	local e = Util.buildingModel(folder, "Entrance")
+	local ex0 = x0 + 41.4 -- OSM: the entrance runs from 41 studs east of the corner building's west wall
+	solid(e, V3(x1 - xW, NW.entrance, z0 - zN), CFrame.new((xW + x1) / 2, NW.entrance / 2, (zN + z0) / 2), C(44, 48, 52), M.SmoothPlastic)
+	table.insert(Buildings.footprints, { (xW + x1) / 2, (zN + z0) / 2, x1 - xW, z0 - zN, 0 })
+	do
+		local w = wallOut(V3(x1, 0, zN), V3(x1, 0, z0), V3(1, 0, 0))
+		pane(e, V3(w.len - 1, 12, 0.3), w:at(w.len / 2, KERB + 6, 0.1), C(36, 42, 46), 0.7)
+		for u = 0, w.len, 5 do
+			deco(e, V3(0.4, 12, 0.5), w:at(u, KERB + 6, 0.25), C(30, 30, 32), M.Metal)
+		end
+		deco(e, V3(w.len, 0.6, 4), w:at(w.len / 2, KERB + 13, 2), C(150, 154, 158), M.Metal) -- canopy
+		pane(e, V3(w.len - 1, 9.5, 0.3), w:at(w.len / 2, 19.2, 0.1), C(70, 92, 104), 0.5)
+		for u = 0, w.len, 4.5 do
+			deco(e, V3(0.35, 9.5, 0.45), w:at(u, 19.2, 0.25), C(40, 42, 46), M.Metal)
+		end
+		deco(e, V3(w.len, 6, 0.8), w:at(w.len / 2, 27, 0.4), C(196, 176, 140), M.Sandstone)
+		sign(e, w:at(w.len / 2, 27, 0.9), V3(math.min(18, w.len - 4), 2.4, 0.3), "CENTRAL COURT", C(196, 176, 140), C(52, 46, 40), Enum.Font.Garamond)
+	end
+	-- West of it on Dundas: the office complex's low glass wing.
+	do
+		local g = Util.buildingModel(folder, "Wing")
+		solid(g, V3(x0 - xW, NW.wing, z1 - z0), CFrame.new((xW + x0) / 2, NW.wing / 2, (z0 + z1) / 2), C(52, 56, 60), M.SmoothPlastic)
+		table.insert(Buildings.footprints, { (xW + x0) / 2, (z0 + z1) / 2, x0 - xW, z1 - z0, 0 })
+		local w = wallOut(V3(xW, 0, z1), V3(x0, 0, z1), V3(0, 0, 1))
+		pane(g, V3(w.len - 1, 12, 0.3), w:at(w.len / 2, KERB + 6, 0.1), C(36, 42, 46), 0.7)
+		for u = 0, w.len, 6 do
+			deco(g, V3(0.5, 12, 0.5), w:at(u, KERB + 6, 0.25), C(24, 24, 26), M.Metal)
+		end
+		deco(g, V3(w.len, 2.2, 0.8), w:at(w.len / 2, 14.4, 0.4), C(214, 214, 210), M.SmoothPlastic)
+		pane(g, V3(w.len - 1, 9, 0.3), w:at(w.len / 2, 20.5, 0.1), C(60, 78, 90), 0.5)
+		for u = 0, w.len, 4 do
+			deco(g, V3(0.35, 9, 0.45), w:at(u, 20.5, 0.25), C(40, 42, 46), M.Metal)
+		end
+		deco(g, V3(w.len, 4.6, 0.8), w:at(w.len / 2, 27.7, 0.4), C(214, 214, 210), M.SmoothPlastic)
+		sign(g, w:at(w.len / 2, 14.4, 0.9), V3(math.min(16, w.len - 4), 1.8, 0.3), "FRESH MARKET", C(214, 214, 210), C(40, 90, 50), Enum.Font.GothamBold)
+	end
+
+	-- The billboard tower on the entrance's roof: a steel lattice, two tiers of
+	-- boards facing Dundas (south) and Yonge (east), catwalks in front of them.
+	local t = Util.buildingModel(folder, "BillboardTower")
+	local tx0, tx1, tz0, tz1 = ex0 + 6, x1 - 4, zN + 3, z0 - 1
+	local yb, yt = NW.entrance, 116
+	for _, p in ipairs({ { tx0, tz0 }, { tx1, tz0 }, { tx0, tz1 }, { tx1, tz1 } }) do
+		solid(t, V3(1.2, yt - yb, 1.2), CFrame.new(p[1], (yb + yt) / 2, p[2]), STEEL, M.Metal)
+	end
+	local levels = { yb + 0.5, 50, 78, yt }
+	for _, y in ipairs(levels) do
+		Util.beam(t, V3(tx0, y, tz0), V3(tx1, y, tz0), 0.7, STEEL, M.Metal)
+		Util.beam(t, V3(tx0, y, tz1), V3(tx1, y, tz1), 0.7, STEEL, M.Metal)
+		Util.beam(t, V3(tx0, y, tz0), V3(tx0, y, tz1), 0.7, STEEL, M.Metal)
+		Util.beam(t, V3(tx1, y, tz0), V3(tx1, y, tz1), 0.7, STEEL, M.Metal)
+	end
+	for i = 1, #levels - 1 do
+		local ya, yc = levels[i], levels[i + 1]
+		-- Cross-bracing on the back (north) and the west side.
+		Util.beam(t, V3(tx0, ya, tz0), V3(tx1, yc, tz0), 0.5, STEEL, M.Metal)
+		Util.beam(t, V3(tx1, ya, tz0), V3(tx0, yc, tz0), 0.5, STEEL, M.Metal)
+		Util.beam(t, V3(tx0, ya, tz0), V3(tx0, yc, tz1), 0.5, STEEL, M.Metal)
+		Util.beam(t, V3(tx0, ya, tz1), V3(tx0, yc, tz0), 0.5, STEEL, M.Metal)
+	end
+	local sw, ew = tx1 - tx0, tz1 - tz0
+	local southCF = function(x, y)
+		return CFrame.lookAt(V3(x, y, tz1 + 0.9), V3(x, y, tz1 + 10))
+	end
+	local eastCF = function(z, y)
+		return CFrame.lookAt(V3(tx1 + 0.9, y, z), V3(tx1 + 10, y, z))
+	end
+	screen(t, southCF(tx0 + sw * 0.25, 63), sw / 2 - 2.5, 22, rng, STEEL)
+	screen(t, southCF(tx0 + sw * 0.75, 63), sw / 2 - 2.5, 22, rng, STEEL)
+	screen(t, southCF(tx0 + sw / 2, 96), sw - 2, 30, rng, STEEL)
+	screen(t, eastCF((tz0 + tz1) / 2, 63), ew - 2, 22, rng, STEEL)
+	screen(t, eastCF((tz0 + tz1) / 2, 96), ew - 2, 30, rng, STEEL)
+	for _, y in ipairs({ 51, 80 }) do
+		deco(t, V3(sw + 3, 0.4, 3), CFrame.new((tx0 + tx1) / 2, y, tz1 + 2.6), C(80, 82, 86), M.DiamondPlate)
+		deco(t, V3(sw + 3, 0.3, 0.3), CFrame.new((tx0 + tx1) / 2, y + 3, tz1 + 4), STEEL, M.Metal)
+		deco(t, V3(3, 0.4, ew + 3), CFrame.new(tx1 + 2.6, y, (tz0 + tz1) / 2), C(80, 82, 86), M.DiamondPlate)
+		deco(t, V3(0.3, 0.3, ew + 3), CFrame.new(tx1 + 4, y + 3, (tz0 + tz1) / 2), STEEL, M.Metal)
+	end
+	CollectionService:AddTag(folder, "BillboardCanyon")
+end
+
+---------------------------------------------------------------------------
+-- North-east corner: 10 Dundas East
+---------------------------------------------------------------------------
+local NE = {
+	drumR = 44, upperR = 36, drumTop = 52, setback = 8, canopy = 15,
+	shops = { "STRIDE", "PIXEL HUB", "SUGAR RUSH", "TRENDLINE", "BURGER BAR", "SNEAKER VAULT", "GLOW BEAUTY", "SOUND LAB" },
+}
+
+local function lowerFaces(letters)
+	if letters == "^" then
+		return letters
+	end
+	return string.lower(letters or "")
+end
+
+-- Shopfronts under a glass canopy on steel arms along a street wall w.
+local function shopRun(f, w, rng, from, to)
+	from, to = from or 0, to or w.len
+	local len = to - from
+	local n = math.max(1, math.floor(len / 13 + 0.5))
+	local bay = len / n
+	for k = 0, n - 1 do
+		local u = from + (k + 0.5) * bay
+		local g = Util.solid(f, V3(bay - 1, 10.6, 0.4), w:at(u, KERB + 5.3, 0.2), C(150, 176, 186), M.Glass)
+		g.Transparency = 0.35
+		Util.nightWindow(g, 0.8)
+		sign(f, w:at(u, KERB + 11.8, 0.5), V3(bay - 2, 1.8, 0.3), Util.pick(rng, NE.shops), C(16, 16, 18), Util.pick(rng, { C(255, 255, 255), C(255, 214, 90), C(120, 230, 255) }), Enum.Font.GothamBold)
+	end
+	for k = 0, n do
+		deco(f, V3(1.6, NE.canopy - KERB, 1.2), w:at(from + k * bay, (KERB + NE.canopy) / 2, 0.6), PANEL_DARK, M.Metal)
+	end
+	deco(f, V3(len, 1.4, 1), w:at(from + len / 2, KERB + 13.6, 0.5), C(22, 22, 24), M.Metal)
+	-- The canopy: glass on a steel edge tube, tie rods back up to the wall.
+	local glassCF = w:at(from + len / 2, NE.canopy, 3.2)
+	local c = deco(f, V3(len, 0.3, 6), glassCF, C(200, 220, 228), M.Glass)
+	c.Transparency = 0.5
+	deco(f, V3(len, 0.6, 0.6), w:at(from + len / 2, NE.canopy, 6.2), C(196, 200, 204), M.Metal)
+	for k = 0, n do
+		local u = from + k * bay
+		local a = w:at(u, NE.canopy + 6.5, 0.3).Position
+		local b = w:at(u, NE.canopy + 0.2, 6).Position
+		Util.beam(f, a, b, 0.25, C(196, 200, 204), M.Metal)
+	end
+end
+
+function YongeDundas.northEast(folder, boxes, rng)
+	local T = TorontoLayout
+	local xW = T.YONGE_X + ROAD_HALF.yonge -- Yonge's east building line
+	local zS = (T.streetZ("Dundas St", xW) or -6311) - ROAD_HALF.major -- Dundas's north building line at Yonge
+	local cc = V3(xW + NE.drumR, 0, zS - NE.drumR) -- the drum's centre
+	local upperS = zS - NE.setback
+
+	-- The masses, from OSM, less the corner (the drum and its curved upper part
+	-- replace the footprint's steps there). The tall bar along Dundas stands back
+	-- above the drum's top; the dressing here brings its own shopfronts.
+	local masses = {}
+	local function add(b)
+		table.insert(masses, b)
+	end
+	for _, b in ipairs(boxes) do
+		local cx, cz = (b[1] + b[3]) / 2, (b[2] + b[4]) / 2
+		local box = { b[1], b[2], b[3], b[4], b[5], b[6], b[1] >= 290 and b[7] or lowerFaces(b[7]) }
+		if box[1] < cc.X and box[4] > cc.Z then
+			if cx < cc.X and cz > cc.Z then
+				continue
+			elseif cx >= cc.X then
+				box[1] = cc.X
+			else
+				box[4] = cc.Z
+			end
+		end
+		if box[6] > 60 and box[4] > upperS and box[1] < 290 then
+			add({ box[1], box[2], box[3], box[4], box[5], NE.drumTop, box[7] })
+			add({ box[1], box[2], box[3], upperS, NE.drumTop, box[6], box[7] })
+		else
+			add(box)
+		end
+	end
+	local top = 0
+	for _, b in ipairs(masses) do
+		top = math.max(top, b[6])
+	end
+	local model = Util.buildingModel(folder, "Real")
+	RealBlocks.buildBuilding(model, { id = "tenor", style = "steel", levels = 10, boxes = masses, colour = { 138, 144, 150 } }, {}, {}, rng, true)
+
+	-- The drum: four storeys of curved glazing, the store's name round its top
+	-- storey, the cinema's crown above, a glass rail round its roof.
+	local f = Util.buildingModel(folder, "Drum")
+	quarterFill(f, cc, NE.drumR - 0.6, -1, 1, 0, NE.drumTop, PANEL, M.Metal, 8)
+	quarterFill(f, cc, NE.upperR - 0.6, -1, 1, NE.drumTop, top, PANEL, M.Metal, 6)
+	solid(f, V3(cc.X - (xW + NE.drumR - NE.upperR), top - NE.drumTop, 9), CFrame.new((cc.X + xW + NE.drumR - NE.upperR) / 2, (NE.drumTop + top) / 2, cc.Z - 4.5), PANEL, M.Metal)
+	local segs = arc(cc, NE.drumR, math.pi, math.pi / 2, 14)
+	local band, crown = {}, {}
+	for _, sg in ipairs(segs) do
+		local w = sg.w + 0.3
+		local g = Util.solid(f, V3(sg.w, 10.6, 0.4), segCF(sg, KERB + 5.3, 0.2), C(150, 176, 186), M.Glass)
+		g.Transparency = 0.35
+		Util.nightWindow(g, 0.8)
+		deco(f, V3(w, 4, 0.8), segCF(sg, 16, 0.4), PANEL, M.Metal)
+		pane(f, V3(sg.w, 22, 0.3), segCF(sg, 29, 0.1), C(64, 96, 120), 0.5)
+		deco(f, V3(w, 2, 0.6), segCF(sg, 29, 0.35), PANEL, M.Metal)
+		deco(f, V3(w, 12, 0.8), segCF(sg, 46, 0.4), C(46, 48, 52), M.Metal)
+		local rail = deco(f, V3(w, 2.6, 0.2), segCF(sg, NE.drumTop + 1.3, -0.4), C(190, 214, 224), M.Glass)
+		rail.Transparency = 0.5
+		table.insert(band, { cf = segCF(sg, 38, 0.85), w = sg.w, h = 3 })
+		table.insert(crown, { cf = segCF(sg, 47, 0.9), w = sg.w, h = 5 })
+	end
+	for k = 0, #segs do
+		local th = math.pi + (math.pi / 2 - math.pi) * k / #segs
+		local d = V3(math.cos(th), 0, math.sin(th))
+		local p = cc + d * (NE.drumR + 0.45)
+		deco(f, V3(0.5, 22, 0.5), CFrame.lookAt(V3(p.X, 29, p.Z), V3(p.X, 29, p.Z) + d), C(40, 42, 46), M.Metal)
+	end
+	spanSign(f, band, "NORTHWIND", C(236, 238, 240), Enum.Font.GothamMedium)
+	spanSign(f, crown, "CITY CINEMAS", C(255, 206, 60), Enum.Font.GothamBlack)
+
+	-- The curved screen round the upper part, carried on along its Dundas face.
+	local facets = {}
+	for _, sg in ipairs(arc(cc, NE.upperR, math.pi, math.pi / 2, 9)) do
+		table.insert(facets, { cf = segCF(sg, 88, 1.2), w = sg.w, h = 52 })
+	end
+	local flatW = 54
+	table.insert(facets, { cf = CFrame.lookAt(V3(cc.X + flatW / 2, 88, upperS + 1.2), V3(cc.X + flatW / 2, 88, upperS + 10)), w = flatW, h = 52 })
+	spanScreen(f, facets, rng)
+	-- A tall stack of screens up the higher block, facing Yonge.
+	do
+		local x, z0, z1 = 261 - 0.6, -6449, -6398
+		for _, b in ipairs(masses) do
+			if b[6] > 100 and b[1] > 250 and b[1] < 270 and b[2] < -6400 then
+				x, z0 = b[1] - 0.6, math.max(b[2], -6449)
+			end
+		end
+		local zc = (z0 + z1) / 2
+		screen(f, CFrame.lookAt(V3(x, 98, zc), V3(x - 10, 98, zc)), z1 - z0 - 6, 40, rng)
+	end
+
+	-- Shopfronts and the canopy: along Yonge up to the drum, round it, along Dundas.
+	local yonge = wallOut(V3(xW, 0, -6556), V3(xW, 0, cc.Z), V3(-1, 0, 0))
+	shopRun(f, yonge, rng)
+	local dundas = wallOut(V3(cc.X, 0, zS), V3(288, 0, zS), V3(0, 0, 1))
+	shopRun(f, dundas, rng)
+	for k, sg in ipairs(segs) do
+		local c = deco(f, V3(sg.w + 0.8, 0.3, 6), segCF(sg, NE.canopy, 3.2), C(200, 220, 228), M.Glass)
+		c.Transparency = 0.5
+		deco(f, V3(sg.w + 1.2, 0.6, 0.6), segCF(sg, NE.canopy, 6.2), C(196, 200, 204), M.Metal)
+		if k % 2 == 0 then
+			Util.beam(f, segCF(sg, NE.canopy + 6.5, 0.3).Position, segCF(sg, NE.canopy + 0.2, 6).Position, 0.25, C(196, 200, 204), M.Metal)
+		end
+	end
+	table.insert(Buildings.footprints, { (xW + cc.X) / 2, (zS + cc.Z) / 2, cc.X - xW, zS - cc.Z, 0 })
+	CollectionService:AddTag(folder, "BillboardCanyon")
 end
 
 return YongeDundas
