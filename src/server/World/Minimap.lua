@@ -32,7 +32,8 @@ function Minimap.publish(extraStations)
 			table.insert(data.land, { r(box.min.X), r(box.min.Z), r(box.max.X), r(box.max.Z) })
 		end
 	end
-	for _, b in ipairs({ T.MOUNT_PLEASANT_CEMETERY, T.MEL_LASTMAN, T.UOFT, Roads.PARK }) do
+	local parks = T.NORTH_OF_BLOOR and { T.MOUNT_PLEASANT_CEMETERY, T.MEL_LASTMAN, T.UOFT, Roads.PARK } or { T.UOFT, Roads.PARK }
+	for _, b in ipairs(parks) do
 		table.insert(data.parks, rect(b))
 	end
 
@@ -75,7 +76,9 @@ function Minimap.publish(extraStations)
 	point("DOME", T.DOME, 50, "civic")
 	point("UNION STN", T.UNION, 40, "civic")
 	point("ROM", T.ROM, 30, "civic")
-	point("YONGE EGLINTON CTR", T.YONGE_EGLINTON_CENTRE, 70, "mall")
+	if T.NORTH_OF_BLOOR then
+		point("YONGE EGLINTON CTR", T.YONGE_EGLINTON_CENTRE, 70, "mall")
+	end
 
 	-- Building footprints, flattened (x, z, w, d, facing) and split over several
 	-- values (a StringValue can't hold an unlimited amount of text).

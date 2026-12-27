@@ -60,8 +60,8 @@ end
 -- riverbed sits deep, below the subway tunnels.
 local function buildWater(folder)
 	local tile = 2000
-	for x = -5000, 4000, tile do
-		for z = -17500, 3000, tile do
+	for x = -8000, 6000, tile do
+		for z = -13000, 3000, tile do
 			Util.waterBox(folder, Vector3.new(x - tile / 2, -3, z - tile / 2), Vector3.new(x + tile / 2, -2, z + tile / 2))
 			local bed = Util.solid(folder, Vector3.new(tile, 2, tile), CFrame.new(x, -63, z), Color3.fromRGB(40, 38, 34), Enum.Material.Mud)
 			bed.CastShadow = false

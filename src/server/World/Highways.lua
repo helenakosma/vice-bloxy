@@ -260,11 +260,16 @@ function Highways.layout(shared)
 	-- ends at Front St, so it needs no closed end. The Harbor Freeway, the ramps
 	-- and the frontage road all ran over the harbour or the old downtown.
 	local legacy = Layout.LEGACY_SOUTH_ACTIVE
-	add({ name = "Expressway", width = Layout.EXPRESSWAY_WIDTH, lanes = 3, control = Layout.EXPRESSWAY, median = true, pillarsInWater = true, closedEnd = legacy and not bridge })
-	if legacy then
-		add({ name = "HarborFreeway", width = Layout.HARBOR_WIDTH, lanes = 2, control = Layout.HARBOR, median = true, pillarsInWater = true, lift = 0.03, closedEnd = not bridge })
+	-- North of Bloor is off (TorontoLayout.NORTH_OF_BLOOR): the 401 and the
+	-- expressway coming down from it are not built.
+	local north = require(script.Parent.TorontoLayout).NORTH_OF_BLOOR or legacy
+	if north then
+		add({ name = "Expressway", width = Layout.EXPRESSWAY_WIDTH, lanes = 3, control = Layout.EXPRESSWAY, median = true, pillarsInWater = true, closedEnd = legacy and not bridge })
+		if legacy then
+			add({ name = "HarborFreeway", width = Layout.HARBOR_WIDTH, lanes = 2, control = Layout.HARBOR, median = true, pillarsInWater = true, lift = 0.03, closedEnd = not bridge })
+		end
+		add({ name = "Highway401", width = Layout.HWY401_WIDTH, lanes = 4, control = Layout.HWY401, median = true })
 	end
-	add({ name = "Highway401", width = Layout.HWY401_WIDTH, lanes = 4, control = Layout.HWY401, median = true })
 	if bridge then
 		add({ name = "SuspensionBridge", width = Layout.EXPRESSWAY_WIDTH, lanes = 3, control = Layout.BRIDGE, median = true, towersX = Layout.BRIDGE_TOWERS_X })
 	end
