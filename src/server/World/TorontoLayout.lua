@@ -25,6 +25,11 @@ T.UNIVERSITY_X = -520
 T.BATHURST_X = -790
 T.BOUNDS = { minX = -1150, maxX = 1150, minZ = -8300, maxZ = -800 }
 T.WATERFRONT_Z = -836 -- Queens Quay, along the harbour
+-- The map runs from the lake to Bloor St (true scale, docs/TRUE_SCALE.md; the
+-- user's choice, 2026-12-25). North of Bloor (Rosedale to Finch, Highway 401, the
+-- expressway, the North York and midtown landmarks) is kept here but not built
+-- while this is false.
+T.NORTH_OF_BLOOR = false
 T.FRONT_Z = -1040 -- Front St (Union Station's street)
 
 -- Line 1, north to south (z from OpenStreetMap, scaled by zone).
@@ -66,6 +71,9 @@ end
 ---------------------------------------------------------------------------
 -- Streets
 ---------------------------------------------------------------------------
+-- The streets the city is built with are T.STREETS (World/Streets, every named
+-- street at its real position, set at the end of the shift block). The two old
+-- hand lists below are kept only for the north of Bloor (T.NORTH_OF_BLOOR).
 -- East-west streets crossing Yonge: { name, z, kind, x0, x1 }.
 local W, E = T.BOUNDS.minX + 40, T.BOUNDS.maxX - 40
 T.EAST_WEST = {
@@ -290,12 +298,24 @@ T.TRUE_Z = {
 	{ -3131, -6334 }, -- Dundas St
 	{ -3420, -7384 }, -- Gerrard St (320 m north of Dundas at Yonge)
 	{ -3587, -8260 }, -- College St / Carlton St (587 m)
+	-- Wellesley St and Bloor St at Yonge (OpenStreetMap, the one projection of
+	-- tools/geo/frame.py) are added below, once shiftZ0 can place them.
 }
+-- x: each street's real mean position between Queens Quay and Bloor
+-- (tools/geo/frame.py, the Yonge-fitted frame of 2026-12-26), so older pieces placed from these streets land on them.
+-- West of Yonge nothing moves: the Eaton Centre, the screens building and
+-- Sankofa Square are already true scale against Yonge, and the west streets come
+-- from World/Streets (BAY_X, UNIVERSITY_X and BATHURST_X are set below).
 T.TRUE_X = {
 	{ 100, 100 }, -- Yonge St
-	{ 303, 1084 }, -- Church St (300 m east of Yonge)
-	{ 464, 1803 }, -- Jarvis St (519 m)
+	{ 303, 1080 }, -- Church St
+	{ 464, 1797 }, -- Jarvis St
+	{ 650, 2813 }, -- Sherbourne St
+	{ 900, 4176 }, -- Parliament St
 }
+
+table.insert(T.TRUE_Z, { shiftZ0(-2630), -9576 }) -- Wellesley St
+table.insert(T.TRUE_Z, { shiftZ0(-3054), -11587 }) -- Bloor St
 
 -- Piecewise linear through knots; constant offset outside them. ascending: the
 -- knots' first values grow (x); otherwise they fall (z, north is -z).
@@ -373,38 +393,81 @@ do
 	for i, v in ipairs(T.NY_TOWERS) do
 		T.NY_TOWERS[i] = Vector2.new(v.X, sz(v.Y))
 	end
-	-- Shuter St meets Yonge 184 m north of Queen, 41% of the way to Dundas (OpenStreetMap).
-	local queenZ, dundasZ = sz(-1616), sz(-1911)
-	for _, street in ipairs(T.EAST_WEST) do
-		if street[1] == "Shuter St" then
-			street[2] = math.floor(queenZ + (dundasZ - queenZ) * 0.406)
-		end
-	end
-	-- City Hall keeps its size at Queen & Bay, 52 studs north of Queen's centre.
-	T.CITY_HALL.minZ, T.CITY_HALL.maxZ = queenZ - 52 - 192, queenZ - 52
-	-- Market Square: the whole lot between Church, Jarvis, Front and Wellington
-	-- (inside their road and sidewalk bands, Roads.KINDS street 24 and arterial 42).
-	T.MARKET_SQUARE = { minX = sx(303) + 24, maxX = sx(464) - 24, minZ = sz(-1165) + 24, maxZ = T.FRONT_Z - 42 }
-	-- Sankofa Square (Yonge-Dundas Square): from Yonge's east sidewalk to Victoria
-	-- St's west sidewalk (Victoria is 102 m east of Yonge), Dundas St's south
-	-- sidewalk to Dundas Square, 58 m south (OpenStreetMap).
-	T.SANKOFA = { minX = T.YONGE_X + 40, maxX = T.YONGE_X + math.floor(102 * K) - 24, minZ = dundasZ + 42, maxZ = dundasZ + 42 + 190 }
 	-- The screens building west of Yonge keeps its depth on Dundas (the cut
 	-- would stretch it to Gerrard); the rest of that block fills with city.
 	T.DUNDAS_NW.minZ = T.DUNDAS_NW.maxZ - 95
-	-- The CN Tower, the Rogers Centre (and HTO Park, Shared/Regions) at their real
-	-- share of University Ave to Spadina Ave along Front St (OpenStreetMap, 880 m
-	-- there; docs/UOFT_CAMPUS.md).
-	-- North-south, at their real distance south of Front St (OpenStreetMap, in the
-	-- Yonge-aligned frame): the CN Tower 188 m, the Rogers Centre 263 m, Union
-	-- Station's building 92 m (its centre) and the Line 1 platform 67 m.
-	T.NEEDLE = Vector2.new(-1575, math.floor(T.FRONT_Z + 188 * K))
-	T.DOME = Vector2.new(-2129, math.floor(T.FRONT_Z + 263 * K))
-	T.UNION = Vector2.new(T.UNION.X, math.floor(T.FRONT_Z + 92 * K))
+	-- True scale (docs/TRUE_SCALE.md): the streets and the places below come from
+	-- World/Streets, every named street from the lake to Bloor at its real
+	-- position (tools/geo/toronto_streets.py, one projection: tools/geo/frame.py).
+	local Streets = require(script.Parent.Streets)
+	T.FRAME = Streets.frame
+	T.STREETS = Streets.streets
+	local b = Streets.bounds
+	T.BOUNDS = { minX = b.minX, maxX = b.maxX, minZ = b.minZ, maxZ = b.maxZ }
+	-- Where a street's centre line crosses x (its longest run that does).
+	local function zOf(name, x)
+		for _, st in ipairs(Streets.streets) do
+			if st[1] == name then
+				local p = st[3]
+				for i = 1, #p - 3, 2 do
+					local x0, z0, x1, z1 = p[i], p[i + 1], p[i + 2], p[i + 3]
+					if x0 ~= x1 and x >= math.min(x0, x1) and x <= math.max(x0, x1) then
+						return math.floor(z0 + (x - x0) / (x1 - x0) * (z1 - z0) + 0.5)
+					end
+				end
+			end
+		end
+		return nil
+	end
+	T.streetZ = zOf
+	-- The old named x positions, now the real streets (mean of their runs
+	-- between Front and Bloor; the streets themselves are T.STREETS).
+	T.BAY_X, T.UNIVERSITY_X, T.BATHURST_X = -615, -1924, -6690
+	-- Where a street's centre line crosses z.
+	function T.streetX(name, z)
+		for _, st in ipairs(Streets.streets) do
+			if st[1] == name then
+				local p = st[3]
+				for i = 1, #p - 3, 2 do
+					local x0, z0, x1, z1 = p[i], p[i + 1], p[i + 2], p[i + 3]
+					if z0 ~= z1 and z >= math.min(z0, z1) and z <= math.max(z0, z1) then
+						return math.floor(x0 + (z - z0) / (z1 - z0) * (x1 - x0) + 0.5)
+					end
+				end
+			end
+		end
+		return nil
+	end
+	T.FRONT_Z = zOf("Front St", T.YONGE_X) or T.FRONT_Z
+	local P, R = Streets.places, Streets.rects
+	local function rect(r)
+		return { minX = r[1], minZ = r[2], maxX = r[3], maxZ = r[4] }
+	end
+	-- The CN Tower, the Rogers Centre and Union Station's building at their real
+	-- centres; the Line 1 platform 67 m south of Front St (OpenStreetMap).
+	T.NEEDLE = Vector2.new(P.NEEDLE[1], P.NEEDLE[2])
+	T.DOME = Vector2.new(P.DOME[1], P.DOME[2])
+	T.UNION = Vector2.new(P.UNION[1], P.UNION[2])
+	T.FINANCIAL = Vector2.new(P.FINANCIAL[1], P.FINANCIAL[2]) -- King & Bay
 	for _, s in ipairs(T.STATIONS) do
 		if s.name == "UNION" then
 			s.z = math.floor(T.FRONT_Z + 67 * K)
 		end
+	end
+	-- City Hall (its old size) round the real towers.
+	T.CITY_HALL = { minX = P.CITY_HALL[1] - 53, maxX = P.CITY_HALL[1] + 53, minZ = P.CITY_HALL[2] - 96, maxZ = P.CITY_HALL[2] + 96 }
+	T.MARKET_SQUARE = rect(R.MARKET_SQUARE) -- on Front St East's north sidewalk
+	T.SANKOFA = rect(R.SANKOFA) -- Yonge to Victoria St, Dundas St to Dundas Square
+	T.HTO_PARK_X, T.SUGAR_BEACH_X = P.HTO_PARK[1], P.SUGAR_BEACH[1]
+	-- The map ends at Bloor: Line 1 runs from Union to Bloor-Yonge.
+	if not T.NORTH_OF_BLOOR then
+		local kept = {}
+		for _, s in ipairs(T.STATIONS) do
+			if s.z >= sz(-3054) then
+				table.insert(kept, s)
+			end
+		end
+		T.STATIONS = kept
 	end
 end
 
@@ -420,12 +483,6 @@ do
 	local Data = require(script.Parent.UofT.Data)
 	local c = Data.campus
 	T.UOFT = { minX = c.minX, maxX = c.maxX, minZ = c.minZ, maxZ = c.maxZ }
-	for _, s in ipairs(Data.ns) do
-		table.insert(T.NORTH_SOUTH, { s[1], s[2], { { s[3], s[4] }, { s[3], s[5] } } })
-	end
-	for _, s in ipairs(Data.ew) do
-		table.insert(T.EAST_WEST, { s[1], s[3], s[2], s[4] or T.BATHURST_X, s[5] })
-	end
 	local x0, z0, x1 = math.huge, math.huge, -math.huge
 	for _, b in ipairs(Data.buildings) do
 		if b.kind == "rom" then
@@ -452,12 +509,6 @@ do
 	T.TMU = rect(Data.area)
 	T.GOULD = rect(Data.gould)
 	T.VICTORIA_WALK = rect(Data.victoria)
-	for _, s in ipairs(Data.ns) do
-		table.insert(T.NORTH_SOUTH, { s[1], s[2], { { s[3], s[4] }, { s[3], s[5] } } })
-	end
-	for _, s in ipairs(Data.ew) do
-		table.insert(T.EAST_WEST, { s[1], s[3], s[2], s[4], s[5] })
-	end
 	local sig = Data.signature
 	T.TMU_SLC = rect(sig.slc) -- Student Learning Centre, Yonge & Gould
 	T.TMU_KERR = rect(sig.kerr) -- Kerr Hall, Gould to Gerrard, round its quad
@@ -467,8 +518,10 @@ do
 	T.DUNDAS_NE = rect(sig.tenor) -- "10 Dundas East", the screens on the north-east corner
 	-- Left open for Dundas station's east entrance (Transit places it before the
 	-- campus builds): on Dundas St just east of Victoria St's pedestrian way. A lot
-	-- 46 wide facing Dundas needs ground about 78 deep behind the lot line.
-	T.DUNDAS_EAST_ENTRANCE = { minX = T.VICTORIA_WALK.maxX, maxX = T.VICTORIA_WALK.maxX + 52, minZ = Data.area[4] - 78, maxZ = Data.area[4] }
+	-- 46 wide facing Dundas needs ground about 78 deep behind the lot line (Dundas
+	-- bends south east of Yonge: the lot line is its north sidewalk's back there).
+	local edge = (T.streetZ("Dundas St", T.VICTORIA_WALK.maxX + 26) or Data.area[4] + 33) - 33
+	T.DUNDAS_EAST_ENTRANCE = { minX = T.VICTORIA_WALK.maxX, maxX = T.VICTORIA_WALK.maxX + 52, minZ = edge - 78, maxZ = edge }
 end
 
 return T
