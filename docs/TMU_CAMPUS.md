@@ -46,6 +46,9 @@ Between the knots the frame is linear. Past the last knot, everything moves with
 | Queen St and station | 1214 m | −1616 | −4819 |
 | Shuter St | 184 m N of Queen | −1760 | −5435 |
 | Dundas St and station | Queen + 1515 studs (the Eaton Centre's length; real 453 m = 1486) | −3131 | −6334 |
+
+Since 2026-12-26 the Queen and Dundas rows place only the stations and the Eaton
+Centre: the streets are on their real lines (Queen St −4825, Dundas St −6311 at Yonge).
 | Gerrard St | 320 m N of Dundas | −3420 | −7384 |
 | College / Carlton St and station | 587 m | −3587 | −8260 |
 | Bloor St / Bloor-Yonge | | −6914 | −11587 |

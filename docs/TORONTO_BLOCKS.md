@@ -14,7 +14,8 @@ OpenStreetMap, fitted to the in-game blocks:
 **2026-12-26: true heights.** Heights are 1 stud per foot like the footprints
 (`height_studs`, approved by the user 2026-12-26; the old `HEIGHT_CURVE` squashed
 towers to about a third). All five datasets (these three, UofT, TMU) were
-regenerated; the CN Tower stand-in (`Districts/Toronto` `needle`) is 553 m =
+regenerated (and again after the Yonge re-fit of the projection the same day:
+Financial District 416, St Lawrence 407, Yonge 1,481 buildings); the CN Tower stand-in (`Districts/Toronto` `needle`) is 553 m =
 1,814 studs, main pod at 335 m.
 
 **Status: implemented, not yet tested in Studio** (neither area). See
@@ -130,6 +131,81 @@ be deeper than its block, so every tower is slimmer than the real one.
   Random shops and their interiors elsewhere will move.
 
 Output line: `[RealBlocks] N real buildings, P parts`.
+
+## Looks (restyled 2026-12-26)
+
+Requested by the user 2026-12-26 ("restyle all the buildings, we want the
+architecture to be the same"). Each building's look comes from its OSM tags,
+in this order (`style_of` and `look_of` in the tool):
+
+1. A signature treatment, by name (`SIGNATURE`: First Canadian Place, the TD
+   towers, Old City Hall, the churches and others). Only the look is borrowed.
+2. `building:material`: glass is an office curtain wall, or condo glass when
+   `building` is apartments, residential, dormitory or hotel. Brick, stone
+   (limestone, sandstone, granite, marble), concrete, metal and plaster each
+   have their own style.
+3. Otherwise a guess from use, age and height. Pre-1940 buildings are brick
+   or stone. At 60 m and up, condo glass for homes, curtain wall for the rest.
+   Mid-rise buildings get condo glass, precast concrete or stone. Low-rise
+   buildings are main-street brick, a quarter of them painted.
+
+Colour is `building:colour` where tagged (names and #hex), else one of the
+style's palette picked by the building's id. Roofs are gabled or hipped where
+`roof:shape` says so, and on untagged houses and terraces (Toronto's
+bay-and-gables). Domes are drawn as domes. `roof:colour` is used where tagged.
+
+Low-rise buildings are no longer merged across lots: each real building gets
+its own box or boxes, colour and storeys. A main street keeps its rhythm of
+narrow fronts. The median low-rise frontage on Yonge is 27 studs (8 m).
+
+Facade types (`STYLES` in `World/RealBlocks`):
+
+| Facade | Styles | What it draws |
+|---|---|---|
+| punched | brick, painted, stone, deco, chateau, victorian, buff, gothic | A window per bay, per storey, on the box's open sides, and a cornice. A face that would need more than 36 windows gets one dark band per storey behind wall piers instead (rows + bays + 1 parts) |
+| bands | glass, mies, gold, steel, granite, concrete | A band wrapped round the box per storey, at most `cap`: spandrels on curtain walls, ribbon windows on precast |
+| balcony | condo | White floor slabs standing 1.5 studs out from the glass, one per storey up to 40 |
+| strips | ribbed, brutalist | Vertical dark glass between piers |
+
+Open sides: the tool writes each box's faces as `N S W E` (on a street:
+shopfronts or a lobby, plus windows) and `n s w e` (open to the air: windows
+only). A side is shut where another box stands against it at mid-height, as
+with the party walls of a row of shops. Areas with these faces carry
+`exposure = true`. For callers without them (World/Campus, World/UofT), every
+side not against another box of the same building counts as open.
+
+Shopfronts go on every punched style and on concrete, up to 8 storeys, on the
+area's retail streets.
+
+### Yonge & Dundas
+
+The two north corners are `landmarks` in `Data/Yonge.lua`. Their boxes come
+from the real OSM parts and are cut to the blocks.
+`World/DowntownLandmarks` dresses them, and `TorontoLayout.DUNDAS_NE`/`_NW`
+are those boxes' bounds.
+
+- **North-east (10 Dundas East):** stepped real massing of 3, 4, 6, 7 and 10
+  storeys, up to 121 studs. It used to be one flat 74-stud block over the
+  building's bounding rectangle, which stood across Dundas St east of Yonge.
+  The shopfronts, screens, ticker and corner restaurant go on the corner part
+  (`DUNDAS_NE_CORNER`: Yonge to where Dundas starts its bend).
+- **North-west:** the real corner building, a four-storey beige stone block
+  with shops, a red screen round its top corner and a billboard frame on the
+  roof. The old screens block stood 170 studs north on Edward St. Height comes
+  from Street View (2026-12-26): OSM tags it 2 storeys, so it is flagged as
+  uncertain.
+- **Sankofa Square:** its paving now stops at Dundas St's south sidewalk,
+  which bends south-east to Victoria St. The stage at the east end starts
+  south of that bend. The north-east corner of the square used to lie under
+  the road.
+- **Not changed:** the Eaton Centre's corner (World/EatonCentre, kept as it
+  is).
+- **Dundas and Queen unpinned (2026-12-26):** `toronto_streets.py` no longer moves
+  them (`PIN_AT_YONGE` is empty), so both are on their real lines along their
+  whole length: Dundas 23 studs (7 m) south, Queen 6 studs (2 m) north. The
+  buildings north of Dundas have their full depth back. The Eaton Centre
+  doesn't move; its lot (`T.EATON`) now stops at Dundas's south sidewalk, with
+  the corner block a stud onto it.
 
 ## Numbers
 

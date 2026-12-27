@@ -158,7 +158,21 @@ transit vehicles is written up for Codex in the shared session notes.
    grid test scanned them all); fixed with a keyed cell test and a timed yield. Part of the
    extra 14 s is those yields (one frame per 0.1 s of work); not split out. Frame rate and
    memory not measured.
+   Measured 2026-12-26 after the Yonge re-fit of the projection (fly4.rbxl, one Studio Play
+   run, screen on): Toronto 535,235 parts, 35.2 s; whole world 555,154 parts, 40.2 s;
+   RealBlocks 2,277 buildings / 53,764 parts. The same build took 208.9 s in a run while
+   the screen was locked, and 58.2–59.8 s in the earlier runs: Studio's build time varies a
+   lot with the machine's state, so single runs only show the order of magnitude.
+   Restyle of the real buildings, 2026-12-26 (fly5 before / fly6 after, one Studio Play run
+   each, screen on): RealBlocks 53,764 → 90,454 parts (punched windows and cornices on open
+   sides, one building per real lot); TMU campus 5,255 → 14,493; UofT 8,118 → 24,231;
+   Toronto 535,235 → 597,479 parts, 34.9 → 39.1 s; whole world 555,154 → 617,486 parts
+   (+11 %), 40.8 → 43.8 s. Frame rate and memory not measured. The windows are one part each
+   (up to 36 a face); the cheaper route is a facade texture with the windows drawn in, which
+   needs new images imported in Studio.
 5. **Multiplayer:** nothing measured with more than one player. Next, a
    Studio "Server & Clients" test with 2–4 clients.
 6. **Mobile and console:** not measured. Use Studio's device emulator for a
    first look; real devices are needed for real numbers.
+
+Queen and Dundas unpinned (2026-12-27, one Studio Play run each, same machine): Toronto 597,479 → 596,582 parts (39.1 s → 37.6 s); RealBlocks 90,454 → 90,933 parts (659 → 656 buildings); TMU 14,493 → 14,485; UofT unchanged at 24,231; total 617,486 → 616,584 parts in 43.8 s → 42.5 s. One run each, so the time difference is within run-to-run noise.

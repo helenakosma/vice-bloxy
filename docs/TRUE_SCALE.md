@@ -56,7 +56,8 @@ The deliberate exceptions, all in the generator:
 |---|---|
 | Yonge St is straight at x = 100 | Line 1 and every station sit under it. The frame is fitted to it: the real centre line is within 7 studs from Front to Bloor; south of Front it bends about 45 studs east to meet Queens Quay |
 | Queens Quay is straight at z = −836 | The shoreline isn't real yet (paused waterfront work, docs/WATERFRONT_DESIGN.md). The real Queens Quay is at about −1388 near Bathurst and −506 east of Yonge |
-| Queen St moved 5 studs, Dundas St 24 studs, whole street | They meet Yonge where the Eaton Centre's plans put them (Queen −4819, Dundas −6334) |
+| Queen and Dundas stations are centred on the streets' old pinned lines (−4819, −6334) and 210 studs long | Their real platforms are 460 studs long, centred at −5016 and −6392 (Queen 197 studs, Dundas 58 studs north of the game's). A separate change; not planned yet |
+| The Eaton Centre's corners stand 1–2 studs onto the Queen and Dundas sidewalks | Built from its leasing plans, which are about 1 m longer than the real gap between the two building lines. Queen and Dundas were pinned to give it 12-stud margins until 2026-12-26; now both streets are on their real lines |
 | James St is left out | It's the Eaton Centre's west lane, closed to cars |
 
 ### Checked against Google Maps
@@ -101,8 +102,8 @@ studs west.
   Yonge, because Dundas bends south going east.
 - RealBlocks (`tools/geo/toronto_blocks.py`): every building at its real
   footprint. Blocks are the land between the generated road bands, split into
-  rectangles, and named for their nearest streets. Financial District: 463
-  buildings. St Lawrence: 414.
+  rectangles, and named for their nearest streets. Financial District: 416
+  buildings. St Lawrence: 407. Yonge St: 1,481 (Yonge re-fit, 2026-12-26).
 - `Shared/Regions`, `Util.GRID`, the water tiles, the phone's area name and the
   minimap follow the new bounds.
 
