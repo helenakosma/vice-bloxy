@@ -39,7 +39,7 @@ Regions.PROMENADE_Z = -770 -- the dockwall face: the shoreline, all the way alon
 -- Terrain water is filled over this rectangle (the harbour and the near lake,
 -- where the islands will go). Past it, a flat visual plane carries the water to
 -- the horizon. Changing it changes the terrain fill time and memory; measure.
-Regions.LAKE_TERRAIN = { minX = -4500, maxX = 3739, minZ = Regions.PROMENADE_Z, maxZ = 1700 }
+Regions.LAKE_TERRAIN = { minX = -7800, maxX = 5800, minZ = Regions.PROMENADE_Z, maxZ = 1700 }
 Regions.HORIZON = 24000 -- how far (studs) the visual water plane reaches from the map centre
 
 -- Depth zones, in studs below WATER_Y (0.3 m per stud vertically). Later zones
@@ -48,23 +48,23 @@ Regions.HORIZON = 24000 -- how far (studs) the visual water plane reaches from t
 -- collected yet (docs/GEOGRAPHICAL_SOURCES.md lists the source to use).
 Regions.DEPTH_ZONES = {
 	{ id = "lake", depth = 36, bed = "Mud", bounds = Regions.LAKE_TERRAIN },
-	{ id = "harbour", depth = 27, bed = "Mud", bounds = { minX = -4100, maxX = 2939, minZ = Regions.PROMENADE_Z, maxZ = 300 } },
+	{ id = "harbour", depth = 27, bed = "Mud", bounds = { minX = -7400, maxX = 5000, minZ = Regions.PROMENADE_Z, maxZ = 300 } },
 	-- Along the dockwall: dredged for the ferries and tour boats.
-	{ id = "dockwall", depth = 30, bed = "Mud", bounds = { minX = -3743, maxX = 2489, minZ = Regions.PROMENADE_Z, maxZ = Regions.PROMENADE_Z + 60 } },
+	{ id = "dockwall", depth = 30, bed = "Mud", bounds = { minX = -7050, maxX = 4550, minZ = Regions.PROMENADE_Z, maxZ = Regions.PROMENADE_Z + 60 } },
 }
 
 -- Urban beaches on the mainland shore: sand sloping from the promenade into the
--- water instead of a dockwall. x positions follow the in-game street grid (Sugar
--- Beach is east of Jarvis St at x = 1803; HTO Park is at its real share of
--- University Ave to Spadina Ave along the waterfront, TorontoLayout.shiftX).
+-- water instead of a dockwall. x positions are the real ones (true scale,
+-- docs/TRUE_SCALE.md: TorontoLayout.SUGAR_BEACH_X 2297 and HTO_PARK_X -3939 are
+-- their centres); the shoreline itself is not real yet (it stays at PROMENADE_Z).
 Regions.BEACHES = {
-	{ id = "waterfront.sugar_beach", name = "Sugar Beach", minX = 1815, maxX = 1905 },
-	{ id = "waterfront.hto_park", name = "HTO Park", minX = -2457, maxX = -2058 },
+	{ id = "waterfront.sugar_beach", name = "Sugar Beach", minX = 2147, maxX = 2447 },
+	{ id = "waterfront.hto_park", name = "HTO Park", minX = -4139, maxX = -3739 },
 }
 
 -- Swimming is allowed inside this rectangle; past it a warning, then a return to
 -- the nearest shore point (Services/WaterSafety). Widen it as the islands open.
-Regions.SWIM_BOUNDS = { minX = -4100, maxX = 2939, minZ = Regions.SHORE_Z, maxZ = 600 }
+Regions.SWIM_BOUNDS = { minX = -7400, maxX = 5000, minZ = Regions.SHORE_Z, maxZ = 600 }
 
 ---------------------------------------------------------------------------
 -- The registry
@@ -72,14 +72,14 @@ Regions.SWIM_BOUNDS = { minX = -4100, maxX = 2939, minZ = Regions.SHORE_Z, maxZ 
 -- kind: "land" or "water". bounds: { minX, maxX, minZ, maxZ }.
 -- Sub-areas come before the areas that contain them (lookup is first match).
 Regions.list = {
-	-- Mainland Toronto, Finch to the harbour. Must match TorontoLayout.BOUNDS
+	-- Mainland Toronto, Bloor to the harbour. Must match TorontoLayout.BOUNDS
 	-- (World/init checks it at startup and warns on a mismatch).
 	{
 		id = "harbourfront",
 		name = "Harbourfront",
 		kind = "land",
 		status = "active",
-		bounds = { minX = -3743, maxX = 2489, minZ = -1421, maxZ = Regions.PROMENADE_Z },
+		bounds = { minX = -7050, maxX = 4550, minZ = -1421, maxZ = Regions.PROMENADE_Z },
 	},
 	-- The University of Toronto's campus lots, College to Bloor, Spadina to
 	-- University Ave (TorontoLayout.UOFT, World/UofT/Data campus).
@@ -95,7 +95,7 @@ Regions.list = {
 		name = "Toronto",
 		kind = "land",
 		status = "active",
-		bounds = { minX = -3743, maxX = 2489, minZ = -16833, maxZ = Regions.SHORE_Z },
+		bounds = { minX = -7050, maxX = 4550, minZ = -12000, maxZ = Regions.SHORE_Z },
 	},
 
 	-- Reserved: nothing is built here yet. Bounds are placeholders inside the
@@ -111,7 +111,7 @@ Regions.list = {
 		name = "Toronto Harbour",
 		kind = "water",
 		status = "active",
-		bounds = { minX = -4100, maxX = 2939, minZ = Regions.PROMENADE_Z, maxZ = 300 },
+		bounds = { minX = -7400, maxX = 5000, minZ = Regions.PROMENADE_Z, maxZ = 300 },
 	},
 	{
 		id = "lake_ontario",

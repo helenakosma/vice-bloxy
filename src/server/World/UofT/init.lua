@@ -130,17 +130,12 @@ end
 -- The campus signs: navy panels on stone plinths at St George & College and at
 -- St George & Bloor, on the campus corners.
 local function gateways(folder)
-	local stGeorge
-	for _, s in ipairs(Data.ns) do
-		if s[1] == "St George St" then
-			stGeorge = s[3]
-		end
-	end
-	if not stGeorge then
+	local c = T.UOFT
+	local south, north = T.streetX("St George St", c.maxZ - 10), T.streetX("St George St", c.minZ + 10)
+	if not (south and north) then
 		return
 	end
-	local c = T.UOFT
-	for _, at in ipairs({ { stGeorge + 40, c.maxZ - 10, 1 }, { stGeorge + 40, c.minZ + 10, -1 } }) do
+	for _, at in ipairs({ { south + 40, c.maxZ - 10, 1 }, { north + 40, c.minZ + 10, -1 } }) do
 		local p = V3(at[1], 0, at[2])
 		local look = p + V3(0, 0, at[3])
 		Util.solid(folder, V3(46, 4, 6), CFrame.lookAt(p + V3(0, KERB + 2, 0), look + V3(0, KERB + 2, 0)), STONE, M.Limestone)
@@ -158,11 +153,10 @@ function UofT.claim()
 end
 
 local function frameMatches()
-	local f = Data.frame
-	local ok = f.universityX == T.UNIVERSITY_X and f.collegeZ == T.shiftZ(T.UOFT_BAND_FROM) and f.bloorZ == T.shiftZ(T.UOFT_BAND_TO)
+	-- Data is in the one map projection (tools/geo/frame.py) or it is stale.
+	local ok = Data.frame == T.FRAME
 	if not ok then
-		warn(string.format("[UofT] Data was fitted to University x %s, College z %s, Bloor z %s; the map has %s, %s, %s. Rerun tools/geo/uoft_campus.py",
-			tostring(f.universityX), tostring(f.collegeZ), tostring(f.bloorZ), tostring(T.UNIVERSITY_X), tostring(T.shiftZ(T.UOFT_BAND_FROM)), tostring(T.shiftZ(T.UOFT_BAND_TO))))
+		warn(string.format("[UofT] Data is in frame %s; the map is %s. Rerun tools/geo/uoft_campus.py", tostring(Data.frame), tostring(T.FRAME)))
 	end
 	return ok
 end
