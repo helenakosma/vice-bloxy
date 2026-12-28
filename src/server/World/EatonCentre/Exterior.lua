@@ -8,9 +8,10 @@
 --     doors marked "Public Transit Entry" (u ~1381-1404, v 0-61). Behind it is
 --     the atrium, with kiosks and the escalator up. A small door vestibule opens
 --     from Yonge at u 1304-1314, and shops line Yonge between the two.
---   * Level 2 projects over the Level 1 entrance (to u ~1415): the fashion
---     anchor's block, which Street View shows panelled, with big screens and a
---     rounded corner carrying the store's logo.
+--   * Level 2 (a storey under the street) runs out to u ~1415 beneath the
+--     sidewalk. Above the street the fashion anchor's block (Street View:
+--     panelled, big screens, a rounded corner carrying the store's logo) stands
+--     on the City's building line instead (see BOX_* below).
 --   * Level 3 curves out over Yonge at u 1278-1338: the "Toronto Eaton Centre"
 --     drum (Street View: two glazed storeys over the entrance canopy, a dark name
 --     band, a billboard on a steel frame above).
@@ -50,16 +51,35 @@ local function drumPoint(t)
 	return DCU + DR * math.cos(t), DCV - DR * math.sin(t)
 end
 
--- The anchor's block, over Level 1 (plan feet). Yonge face at v = -7.5 (the
--- plan's Level 2 bays), rounded corner, short Dundas face at u = 1414.5 (the
--- Level 2 projection), then back to the Dundas wall line for its long face.
+-- The anchor's block over the corner (plan feet). Its street faces are on the
+-- City of Toronto's building outline (topographic mapping, refreshed
+-- 2026-11-23; traced from the air, so an overhang would show): the Yonge face
+-- at x 42.4-41.7 and a rounded corner of about 10.5 ft. That agrees with the
+-- plan's street-level floor (Level 3 here, v 18 and u 1384-1390) to within
+-- 3-4 ft. It used to follow the Level 2 outline (v -7.5, u 1414.5), but
+-- Level 2 is a storey under the street and runs out beneath the sidewalk.
+-- The Dundas face stays on the plan's own Dundas wall line (u 1393.5), so the
+-- block lines up with the long face. The City puts that wall about 7 ft
+-- further south (z -6250.6); see docs/TORONTO_BLOCKS.md.
 local BOX_U0 = DRUM_U1 -- Yonge face runs north from the drum
-local BOX_YV = -7.5
-local KCU, KCV, KR = 1388, 19, 26.5 -- rounded corner centre and radius
-local BOX_DU = KCU + KR -- 1414.5
-local BOX_STEP_V = 55 -- where the projection steps back to the Dundas wall
+local BOX_YV = 14.8 -- x 42.2
 local DUNDAS_FACE = 1393.5
+local BOX_DU = DUNDAS_FACE -- the short Dundas face, in line with the long one
+local KR = 10.5 -- rounded corner radius
+local KCU, KCV = BOX_DU - KR, BOX_YV + KR -- its centre
+local BOX_STEP_V = 55 -- where the short Dundas face meets the long one
 local DUNDAS_V1 = 200
+Exterior.CORNER = {
+	BOX_U0 = BOX_U0,
+	BOX_YV = BOX_YV,
+	KCU = KCU,
+	KCV = KCV,
+	KR = KR,
+	BOX_DU = BOX_DU,
+	BOX_STEP_V = BOX_STEP_V,
+	DUNDAS_FACE = DUNDAS_FACE,
+	DUNDAS_V1 = DUNDAS_V1,
+}
 
 -- The TMU well in the atrium floor: escalators and stairs down to the passage.
 local link = TorontoLayout.EATON_LINK
@@ -347,7 +367,8 @@ function Exterior.build(folder, P, S, base, levelY, rng, names)
 			groundFace({ a[1] + du * k / n, a[2] + dv * k / n }, { a[1] + du * (k + 1) / n, a[2] + dv * (k + 1) / n }, false)
 		end
 	end
-	-- Return from the drum's end out to the block's Yonge face, full height.
+	-- The drum's north end: a return back from its face to the block's Yonge
+	-- face (set back from the drum), full height.
 	panelAt({ BOX_U0, DRUM_V }, { BOX_U0, BOX_YV }, base, top - base, 1.2, PANEL, M.SmoothPlastic)
 	groundRun({ BOX_U0, BOX_YV }, { KCU, BOX_YV }, 10)
 	-- Yonge face.
@@ -414,7 +435,8 @@ function Exterior.build(folder, P, S, base, levelY, rng, names)
 			Util.beam(f, (face * CFrame.new(lx, -sh / 2, 1.6)).Position, V3(foot.X, boxTop + 1, foot.Z), 0.6, STEEL, M.Metal)
 		end
 	end
-	-- Short Dundas face of the projection, its portrait screen, then the step back.
+	-- Short Dundas face of the block, its portrait screen, then the join to the
+	-- long face (in line with it).
 	cladding({ BOX_DU, KCV }, { BOX_DU, BOX_STEP_V })
 	groundRun({ BOX_DU, KCV }, { BOX_DU, BOX_STEP_V }, 10)
 	do
@@ -437,14 +459,26 @@ function Exterior.build(folder, P, S, base, levelY, rng, names)
 			logo(facing(DUNDAS_FACE, 95, l2 + 16, 20, 6, NORTH), names.dundas)
 		end
 	end
-	-- Roof over the projection (beyond the plan's own roof).
+	-- Roof over the block where the plan has none above it (the corner atrium
+	-- behind stays open): its Yonge strip, the corner end, the rounded corner
+	-- in 2 ft strips, and the strip behind the long Dundas face.
 	do
-		local a, b = P(1376, -8, 0), P(BOX_DU, BOX_STEP_V, 0)
-		Util.solid(f, V3(math.abs(b.X - a.X), 1, math.abs(b.Z - a.Z)), CFrame.new((a + b) / 2 + V3(0, boxTop + 0.5, 0)), C(80, 84, 90), M.Concrete)
-		local c, d = P(1386, BOX_STEP_V, 0), P(DUNDAS_FACE, DUNDAS_V1, 0)
-		Util.solid(f, V3(math.abs(d.X - c.X), 1, math.abs(d.Z - c.Z)), CFrame.new((c + d) / 2 + V3(0, boxTop + 0.5, 0)), C(80, 84, 90), M.Concrete)
-		local e, g = P(BOX_U0, BOX_YV, 0), P(1376, 22, 0)
-		Util.solid(f, V3(math.abs(g.X - e.X), 1, math.abs(g.Z - e.Z)), CFrame.new((e + g) / 2 + V3(0, boxTop + 0.5, 0)), C(80, 84, 90), M.Concrete)
+		local rects = {
+			{ BOX_U0, BOX_YV, 1376, 22 },
+			{ 1376, BOX_YV, KCU, BOX_STEP_V },
+			{ KCU, KCV, BOX_DU, BOX_STEP_V },
+			{ 1386, BOX_STEP_V, DUNDAS_FACE, DUNDAS_V1 },
+		}
+		for u = KCU, BOX_DU - 2, 2 do
+			local du = u + 1 - KCU
+			table.insert(rects, { u, KCV - math.sqrt(math.max(0, KR * KR - du * du)), u + 2, KCV })
+		end
+		for _, r in ipairs(rects) do
+			local a, b = P(r[1], r[2], 0), P(r[3], r[4], 0)
+			if math.abs(b.X - a.X) > 0.05 and math.abs(b.Z - a.Z) > 0.05 then
+				Util.solid(f, V3(math.abs(b.X - a.X), 1, math.abs(b.Z - a.Z)), CFrame.new((a + b) / 2 + V3(0, boxTop + 0.5, 0)), C(80, 84, 90), M.Concrete)
+			end
+		end
 	end
 
 	-----------------------------------------------------------------------

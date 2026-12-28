@@ -10,8 +10,8 @@
 -- the anchor's unit behind (B212, whose front on to the old corner hall
 -- init.lua leaves out).
 --
--- The window bays follow Exterior.lua's outline of the block (plan feet; kept
--- in step with its BOX_* / KC* constants by hand).
+-- The window bays follow Exterior.lua's outline of the block (plan feet; read
+-- from Exterior.CORNER).
 --
 -- Motion (client, ShopMotion): models tagged "Spin" turn on their pivot,
 -- garments tagged "Sway" swing on their hangers, parts tagged "Fold" are folded
@@ -30,11 +30,15 @@ local M = Enum.Material
 local C = Color3.fromRGB
 local rad = math.rad
 
--- Exterior.lua's block outline.
-local BOX_U0, BOX_YV = 1338, -7.5
-local KCU, KCV, KR = 1388, 19, 26.5
-local BOX_DU, BOX_STEP_V = KCU + KR, 55
-local DUNDAS_FACE, DUNDAS_V1 = 1393.5, 200
+-- Exterior.lua's block outline (the City's building line; see Exterior.lua).
+local OUTLINE = require(script.Parent.Exterior).CORNER
+local BOX_U0, BOX_YV = OUTLINE.BOX_U0, OUTLINE.BOX_YV
+local KCU, KCV, KR = OUTLINE.KCU, OUTLINE.KCV, OUTLINE.KR
+local BOX_DU, BOX_STEP_V = OUTLINE.BOX_DU, OUTLINE.BOX_STEP_V
+local DUNDAS_FACE, DUNDAS_V1 = OUTLINE.DUNDAS_FACE, OUTLINE.DUNDAS_V1
+-- The old Yonge face (v -7.5) was the inner edge of the sidewalk props; the
+-- Dundas planter stood 4.5 ft off the old short face (u 1414.5).
+local WALK_V = -3 -- Yonge's sidewalk from Roads starts here (x 60)
 
 local PAL = { fixture = C(242, 238, 232), metal = C(196, 196, 200) }
 local CAMPAIGN = {
@@ -333,7 +337,8 @@ local function cornerStore(parent, P, base, tenant, rng)
 		local mid = (a + b) / 2 + V3(0, (y0 + y1) / 2, 0)
 		return Util.solid(f, V3(0.8, y1 - y0, (b - a).Magnitude), CFrame.lookAt(mid, mid + (b - a)), colour, material or M.SmoothPlastic)
 	end
-	local door0, door1 = 18, 34
+	local door0 = math.max(18, BOX_YV + 4)
+	local door1 = door0 + 16
 	wallPiece(BOX_YV, door0, 13, h, C(244, 242, 238))
 	wallPiece(door0, door1, 13, h, C(244, 242, 238))
 	wallPiece(door1, B212_FRONT_V, 13, h, C(244, 242, 238))
@@ -452,6 +457,9 @@ function Corner.build(parent, P, base, tenant, corner)
 		local pa, pb = P(a[1], a[2], base), P(b[1], b[2], base)
 		local mid = (pa + pb) / 2
 		local w = (pb - pa).Magnitude
+		if w < 4 then
+			return -- too narrow for a display (the tight rounded corner's bays)
+		end
 		local inW = (P(a[1] + inward[1], a[2] + inward[2], 0) - P(a[1], a[2], 0)).Unit
 		local cf = CFrame.lookAt(mid, mid - inW) -- -Z out to the street
 		opts = opts or {}
@@ -510,16 +518,26 @@ function Corner.build(parent, P, base, tenant, corner)
 		return CFrame.lookAt(p, p + d)
 	end
 	local ok, err = pcall(function()
-		planter(side, at(1342, -12.5, 1, 0), rng)
-		planter(side, at(1381, -12.5, 1, 0), rng)
+		-- Planters and the A-frame stay by the facade; the bike posts, paper
+		-- boxes and the cart stay out by the kerb.
+		planter(side, at(1342, BOX_YV - 5, 1, 0), rng)
+		planter(side, at(1376, BOX_YV - 5, 1, 0), rng)
 		for _, u in ipairs({ 1352, 1356, 1360 }) do
 			bikePost(side, at(u, -13, 1, 0))
 		end
 		paperBox(side, at(1346.5, -11.2, 0, -1), C(40, 90, 170), "DAILY")
 		paperBox(side, at(1348.6, -11.2, 0, -1), C(190, 40, 40), "METRO")
-		aFrame(side, at(1366, -10.5, 0, -1), string.upper(brand))
+		aFrame(side, at(1366, BOX_YV - 3, 0, -1), string.upper(brand))
 		hotDogCart(side, at(1372, -13.5, 0, -1), "HOTDOG_CART")
-		planter(side, at(1419, 40, 0, 1), rng)
+		planter(side, at(BOX_DU + 4.5, 40, 0, 1), rng)
+		-- Pavement between the mall's dug-out lot (v 0, x 57) and Yonge's
+		-- sidewalk (x 60), where the old block stood, so the plaza is level.
+		do
+			local a, b = P(BOX_U0, 0.2, base), P(1416, WALK_V - 0.2, base)
+			local pave = Util.solid(side, V3(math.abs(b.X - a.X), 1.2, math.abs(b.Z - a.Z)), CF((a + b) / 2 - V3(0, 0.6, 0)), C(196, 194, 188), M.Pavement)
+			pave.Name = "Pavement"
+			Util.texture(pave, Enum.NormalId.Top, "sidewalk_slabs", 10, 10)
+		end
 		-- uplights washing the facade
 		for u = BOX_U0 + 5, KCU - 2, 10 do
 			glow(side, V3(1.4, 0.15, 0.6), at(u, BOX_YV - 0.8, 1, 0) * CF(0, 0.08, 0), C(255, 236, 206))

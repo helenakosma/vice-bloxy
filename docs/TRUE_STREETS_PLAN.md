@@ -1,7 +1,9 @@
 # Streets, sidewalks and building faces at their real widths: plan
 
-Status: **proposed** (2026-12-27). Asked for by the user: "make everything 1:1
-like the real". Nothing here is built yet.
+Status: step 1 (data) **done for Yonge & Dundas** (2026-12-27): the City layers
+are downloaded and clipped to the map; measurements are in
+[TORONTO_BLOCKS.md](TORONTO_BLOCKS.md) ("City of Toronto survey"). Nothing in the
+game has changed yet. Asked for by the user: "make everything 1:1 like the real".
 Frame `yonge-1to1-2026-12-26` (x east, z south, 3.2808 studs/m, Yonge at x 100).
 
 ## What is already 1:1, and what isn't
@@ -57,6 +59,13 @@ and keep only a small extract in `tools/geo/data`, with the attribution.
    - K3: the Eaton Centre's corner block set back to the real line, keeping
      any real overhang. The corner store shrinks, and the floor below street
      level keeps its outline under the sidewalk.
+     **Built 2026-12-28, not tested in Studio.** Yonge face x 64.5 → 42.2 (the
+     City line), rounded corner radius 26.5 → 10.5, short Dundas face
+     z −6279 → −6258, in line with the long Dundas face. The Dundas line is
+     still about 7 studs north of the City's (−6250.6) because the plan's own
+     Dundas wall is there; moving it means trimming the plan's street-level
+     floor and walls (a chunk of its own). The drum and the white block south
+     of the corner on Yonge are unchanged (see Uncertain).
    - Then the hand-built corner blocks on the other three corners go to their
      real faces.
 4. **Out from Yonge & Dundas, a block at a time** along Yonge (to Queen, then to
@@ -78,8 +87,13 @@ and keep only a small extract in `tools/geo/data`, with the attribution.
 
 ## Uncertain
 
-- Whether the Eaton Centre's corner has an upper-floor overhang. The City's
-  outlines are taken from the air and OSM's footprint at ground level, so
-  comparing the two will show it.
+- ~~Whether the Eaton Centre's corner has an upper-floor overhang.~~ Answered:
+  no. The City's aerial outline puts the block at x 42.4, z −6251.7, the same as
+  OSM's footprint.
+- The drum and the white block on Yonge, south of the corner (z −6094..−6203).
+  The City's aerial outline and its sidewalk area both put the building line
+  at x 41–42 there, so they show no drum. The leasing plan's street-level floor
+  bulges to x 55 and OSM's footprint reaches x 57.5 at z −6203, which both
+  suggest a drum. The game keeps the drum at x 58–62 until a photo settles it.
 - How Roads joins segments whose widths differ (tapers at block ends). This is
   worked out in the K1/K2 pilot.

@@ -194,9 +194,11 @@ for per-building architecture before any other block gets the same treatment.
 | North-west, Yonge entrance | 2-storey glass front with a thin canopy, glass band above, tan stone fascia | Its depth (OSM) |
 | North-west, billboard tower | Steel lattice on the entrance's roof up to 116 studs, cross-braced at the back, catwalks, two tiers of boards facing Dundas and Yonge | Its exact height and board sizes |
 | North-west, Dundas wing | The office complex's 2-storey glass wing west of the corner | |
-| North-east, drum | Curved glass drum (radius 44) on the corner, 4 storeys to 52 studs: storefronts under a glass canopy on steel arms, two glazed storeys with grey spandrels, the store's name round the top storey, the cinema's crown | Radius: OSM's footprint is stepped |
-| North-east, curved screen | The 10-storey bar steps back 8 studs above the drum and curves (radius 36); one ad spread over 10 panels, round the curve and on along Dundas | The setback and the screen's real extent |
-| North-east, masses | The rest of the OSM boxes (3 to 10 storeys) in grey metal and glass bands (`steel` style), a tall screen on the higher block facing Yonge, shopfronts and canopy along Yonge and Dundas | The upper floors' real cladding and the other screens on Dundas |
+| North-east, footprints | The City of Toronto's building outlines: Yonge face x 137.3, Dundas face z −6345.2, rounded corner radius 19 at (156, −6364.3), the tall part's prow between two diagonals behind the corner | The prow's diagonals are 8-stud steps, clad flat above the drum |
+| North-east, heights | Tall part (Dundas range, prow, range by the bend, core) at the City's 54.8 / 55.7 / 56.6 m. Drum and Yonge range 21 m (69 studs) from photos of 2026-05-30 (sky above them; the City's 48.8 m for those outlines can't be right). Back range 22.6 m and the north wing from OSM | The low front's 21 m is read off photos (about ±2 m) |
+| North-east, corner drum (2026 photos) | A burger bar's glass front under its pale name band, a glass storey, a store's name band, two glass storeys, the cinema's band on top; the bands run on along Dundas to the prow | |
+| North-east, Yonge range (2026 photos) | Shopfronts under the sloping glass canopy on steel arms, dark glass and louvres between grey piers, a green glass sign band, umbrellas on the roof patio | Pier spacing approximate |
+| North-east, tall part | Dark grey (`steel` with a dark body); over the drum the prow carries a red billboard and a dark screen across its top that carries on along Dundas; grey fins, a bar's and a bowling alley's signs, two shop signs, a tall narrow screen, two big screens and a narrow one by the bend, a patio terrace, a deep canopy on round columns with the cinema's name | Screen sizes read off photos |
 
 Refined the same day: the NW corner's limestone texture, hoods and red door portal;
 10 Dundas East's terrace screen, narrow screen, round-disc wall and extra signs.
@@ -255,8 +257,8 @@ studs), white with dark ribbon windows. Uncertain: its east end stands over the
 Level 4 skylight of the corner atrium (plan u 1270–1382, v 70–156), which the real
 tower may not.
 
-Not yet like the real thing: the screens on 10 Dundas East's Dundas face east of
-the curved screen.
+10 Dundas East's Dundas face east of the curved screen was redone on
+2026-12-28 from a photo (see the north-east rows above).
 `DowntownLandmarks.dundasCorner` and `screenBuilding`'s masses option are no
 longer used by these corners (kept as fallbacks).
 
@@ -302,6 +304,44 @@ TMU passage leaves it, as OSM's PATH does). Avatar check: a default Roblox
 character is about 5 studs tall, about 1.5 m at this scale, a little short of
 a real adult, so at true scale streets read slightly wide, not narrow; the narrow
 look is the wrong split above, not the map's scale.
+
+#### City of Toronto survey at Yonge & Dundas (measured 2026-12-27)
+
+Source: City of Toronto topographic mapping (Open Government Licence – Toronto),
+refreshed 2026-11-23: Edge of Roadway (paved road area, so its edges are kerbs),
+Physical Area of Sidewalks, and Building Outlines (traced from aerial photos, so
+an overhang would show). Clipped to the map and projected into the game frame
+(scripts kept in the session scratchpad; the data is not in the repo yet).
+Cross-sections in studs:
+
+| Cut | Building | Kerb | Road | Kerb | Building | Game now (building, kerb, kerb, building) |
+|---|---|---|---|---|---|---|
+| Yonge at z −6400 (north of Dundas) | W 70.3 | 83.0 | **42.0** | 125.0 | E 137.1 | 60, 72, 128, 140 (road 56) |
+| Yonge at z −6200 (Eaton Centre corner) | W 42.0 (Eaton) | 82.6 | **42.0** | 124.6 | square | 64.5 (Eaton block), 72, 128 |
+| Dundas at x 30 (NW stairs / Eaton) | N −6341.0 | −6329.3 | **42.4** | −6286.9 | S −6250.1 (Eaton) | −6344, −6332, −6290, −6278 |
+| Dundas at x 170 (Sankofa side) | N −6345.3 | −6327.0 | **41.7** | −6285.3 | square | −6344, −6332, −6290 |
+
+Sidewalks, real against game:
+- Dundas W north (the NW stairs): **11.7** against 12, so about right. The
+  narrow walk past the stairwell is real too: the stairwell takes about half the
+  sidewalk.
+- Eaton Centre on Dundas: **36.8** against 12.
+- Eaton Centre on Yonge at the corner: **40.6** against 7.5.
+- Yonge north of Dundas: 13.3 / 12.1 against 12 / 12.
+
+The Eaton Centre's corner block really stands at x 42.4, z −6251.7 (City outline
+with a building height, from the air, so it isn't an overhang). Its Yonge face
+steps out to about 51–63 south of z −6090, and to about 70–73 near Queen (the
+older Yonge storefronts). So the game's corner block is 22 studs too far east
+and 27 too far north. The middle of the mall's Yonge face (game 57) is within
+the real range.
+
+K3 (2026-12-28, not tested): the corner block now stands at x 42.2 on Yonge,
+with a 10.5-stud rounded corner and its Dundas face at z −6258, in line with the
+long Dundas face on the plan's own wall. That opens the Yonge plaza in front of
+the block to about 30 studs (x 42.2 to the kerb at 72; 40.6 once Yonge's kerb
+moves in K2) and the Dundas one to 32 (z −6258 to the kerb at −6290; real
+36.8). The remaining 7 studs on Dundas come from the plan's Dundas wall.
 
 ## Numbers
 

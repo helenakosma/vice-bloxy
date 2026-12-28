@@ -12,14 +12,9 @@
 --     roof carries two tiers of billboards, facing Dundas and Yonge, high above
 --     the corner;
 --   * west of it on Dundas: the office complex's low glass wing.
--- North-east corner (10 Dundas St East):
---   * a curved glass drum on the corner: four storeys of glazing with grey
---     spandrels, a store name round its top storey and the cinema's crown above;
---   * behind and above, set back, the ten-storey mass curves too: a screen wraps
---     it from Yonge round on to Dundas (one ad spread across all the panels);
---   * grey metal panels and glass bands on the masses (from the OSM footprints
---     and heights, via World/RealBlocks), shopfronts under a glass canopy on
---     steel arms along both streets, a tall stack of screens up the Yonge side.
+-- North-east corner (10 Dundas St East, The Tenor): footprints from the City of
+-- Toronto's building outlines, the tall part at the City's heights, the low
+-- front from photos (see TENOR and YongeDundas.northEast below).
 local CollectionService = game:GetService("CollectionService")
 
 local Util = require(script.Parent.Util)
@@ -44,7 +39,6 @@ local GLASS_GREEN = C(50, 64, 62)
 local BAND = C(26, 26, 28)
 local STEEL = C(64, 66, 70)
 local RED = C(196, 28, 32)
-local PANEL = C(138, 144, 150) -- 10 Dundas East's grey metal panels
 local PANEL_DARK = C(96, 102, 108)
 
 local function solid(folder, size, cf, colour, material)
@@ -407,15 +401,79 @@ end
 -- North-east corner: 10 Dundas East
 ---------------------------------------------------------------------------
 local NE = {
-	drumR = 44, upperR = 36, drumTop = 52, setback = 8, canopy = 15,
+	canopy = 15, -- Yonge's glass canopy on steel arms
 	shops = { "STRIDE", "PIXEL HUB", "SUGAR RUSH", "TRENDLINE", "BURGER BAR", "SNEAKER VAULT", "GLOW BEAUTY", "SOUND LAB" },
 }
 
-local function lowerFaces(letters)
-	if letters == "^" then
-		return letters
+-- The real building. Footprints are the City of Toronto's building outlines
+-- (topographic mapping, Open Government Licence - Toronto, refreshed
+-- 2026-11-23); the sidewalk area meets the walls on the same lines.
+--   * Yonge face x 137.3 (136.9-137.8), Dundas face z -6345.2 (-6345.4 to
+--     -6344.5), a rounded corner of radius 19 centred at (156, -6364.3).
+--   * The tall part (the Dundas range, its prow behind the corner, the range by
+--     the bend and the core behind it) at the City's derived heights: 54.8,
+--     55.7 and 56.6 m.
+-- Heights of the low parts come from photos (Wikimedia Commons, 30 May 2026,
+-- from the south-west corner and along Yonge): the corner drum and the Yonge
+-- range stand about 21 m, four storeys and a sign band, with sky above them.
+-- The City gives those parts 48.8 m, which the photos rule out (its derived
+-- height looks like the highest point in each outline). The back range keeps
+-- OSM's 22.6 m, the north wing and the low front on the bend keep OSM's parts.
+local KM = 3.2808
+local TENOR = {
+	yongeX = 137.3,
+	dundasZ = -6345.2,
+	cx = 156,
+	cz = -6364.3,
+	r = 19,
+	low = 21 * KM, -- the drum and the Yonge range (photos)
+	h = { dundas = 54.82 * KM, bend = 55.69 * KM, core = 56.62 * KM, back = 74.1 },
+	-- the prow's two faces: (150.2, -6368.6)-(181.9, -6348.9) towards the
+	-- crossing, (150.2, -6371.3)-(182.1, -6390.5) towards Yonge's north
+	prowS = { V3(150.2, 0, -6368.6), V3(181.9, 0, -6348.9) },
+	prowN = { V3(150.2, 0, -6371.3), V3(182.1, 0, -6390.5) },
+}
+-- Returns the low boxes (built here, faced by hand) and the tall ones (built by
+-- RealBlocks). Boxes {x0, z0, x1, z1, y0, y1, faces}.
+local function tenorBoxes()
+	local t, h = TENOR, TENOR.h
+	local low = {
+		{ t.yongeX, -6550.5, 150.5, t.cz, 0, t.low, "W" }, -- Yonge range, north of the round corner
+		{ 150.5, -6371, t.cx, t.cz, 0, t.low, "" },
+		{ 150.5, -6550.3, 181.8, -6371, 0, t.low, "" },
+		{ t.cx, -6371, 182.5, t.dundasZ, 0, t.low, "S" }, -- in front of the prow
+	}
+	local tall = {
+		{ 181.8, -6550.2, 193.2, -6395.2, 0, h.back, "" },
+		{ 193.2, -6550, 260, -6394.9, 0, h.back, "" },
+		{ 260, -6550, 263.4, -6445, 0, h.back, "" },
+		{ 182.5, -6394.9, 247.3, t.dundasZ, 0, h.dundas, "S" },
+		{ 247.3, -6394.7, 255.2, -6369.3, 0, h.dundas, "" },
+		{ 255.2, -6377.9, 285.2, -6369.2, 0, h.dundas, "" },
+		{ 284.2, -6407.3, 396.8, -6343.7, 0, h.dundas, "S" },
+		{ 396.6, -6332.9, 417.1, -6300, 0, h.dundas, "S" },
+		{ 373.7, -6343.7, 396.8, -6323.4, 0, h.dundas, "S" },
+		{ 247.3, -6369.2, 284.2, -6344.6, 0, h.bend, "S" },
+		{ 260, -6445, 292.3, -6414.1, 0, h.core, "" },
+		{ 260, -6414.1, 285.3, -6377.9, 0, h.core, "" },
+		{ 255.1, -6394.7, 260, -6377.9, 0, h.core, "" },
+	}
+	-- The prow, between its two diagonal faces (8-stud steps, clad below).
+	for x0 = 150.2, 174.2, 8 do
+		local xc = x0 + 4
+		local zA = -6368.6 + (xc - 150.2) * 0.6215
+		local zB = -6371.3 - (xc - 150.2) * 0.602
+		table.insert(tall, { x0, zB, x0 + 8, zA, 0, h.dundas, "" })
 	end
-	return string.lower(letters or "")
+	-- East of x 318 the Dundas range follows the bend's diagonal,
+	-- (318.4, -6343.6)-(364.8, -6310.9)-(373.7, -6323.5).
+	for x0 = 318.4, 358.4, 8 do
+		local x1 = math.min(x0 + 8, 373.7)
+		local xc = (x0 + x1) / 2
+		local z1 = xc <= 364.8 and -6343.6 + (xc - 318.4) * 0.7047 or -6310.9 - (xc - 364.8) * 1.416
+		table.insert(tall, { x0, -6343.7, x1, z1, 0, h.dundas, "S" })
+	end
+	return low, tall
 end
 
 -- Shopfronts under a glass canopy on steel arms along a street wall w.
@@ -448,151 +506,239 @@ local function shopRun(f, w, rng, from, to)
 	end
 end
 
+-- 10 Dundas East (The Tenor), dressed from photos (Wikimedia Commons: across
+-- Sankofa Square 2017-04-17, from the south-west corner and along Yonge
+-- 2026-05-30) and Street View. Names are made up.
+--   * The corner drum: a burger bar's glass front under its name band, a glass
+--     storey, a store's name band, two glass storeys, the cinema's band on top.
+--   * The Yonge range: shopfronts under a sloping glass canopy on steel arms,
+--     three storeys of dark glass between grey piers, a green glass sign band
+--     on top and umbrellas on its roof patio.
+--   * The tall part, dark grey: a red billboard and a dark screen across the
+--     top of the prow facing the crossing, grey fins and shop signs on Dundas,
+--     a tall narrow screen, two big screens and a narrow one by the bend, a
+--     patio terrace, and a deep canopy on round columns along Dundas.
+local TENOR_GREY = C(92, 96, 102)
+local TENOR_DARK = C(58, 60, 64)
+local BAND_LIGHT = C(196, 196, 192)
+
+-- A flat panel from a to b (on the ground plane) between heights y0 and y1,
+-- `out` studs in front of the line along its outward normal n.
+local function facePanel(f, a, b, n, y0, y1, out, colour, material, thick)
+	local mid = (a + b) / 2 + n * (out or 0)
+	local cf = CFrame.lookAt(V3(mid.X, (y0 + y1) / 2, mid.Z), V3(mid.X, (y0 + y1) / 2, mid.Z) + n)
+	return deco(f, V3((b - a).Magnitude, y1 - y0, thick or 0.6), cf, colour, material), cf
+end
+local function outward(a, b, towards)
+	local d = (b - a).Unit
+	local n = V3(-d.Z, 0, d.X)
+	if n:Dot(towards) < 0 then
+		n = -n
+	end
+	return n
+end
+
 function YongeDundas.northEast(folder, boxes, rng)
 	local before = Util.totalParts()
-	local T = TorontoLayout
-	local xW = T.YONGE_X + ROAD_HALF.yonge -- Yonge's east building line
-	local zS = (T.streetZ("Dundas St", xW) or -6311) - ROAD_HALF.major -- Dundas's north building line at Yonge
-	local cc = V3(xW + NE.drumR, 0, zS - NE.drumR) -- the drum's centre
-	local upperS = zS - NE.setback
+	local t, h = TENOR, TENOR.h
+	local cc = V3(t.cx, 0, t.cz)
+	local fz = t.dundasZ -- the Dundas face (z, faces +z)
+	local fx = t.yongeX -- the Yonge face (x, faces -x)
+	local LOW = t.low
 
-	-- The masses, from OSM, less the corner (the drum and its curved upper part
-	-- replace the footprint's steps there). The tall bar along Dundas stands back
-	-- above the drum's top; the dressing here brings its own shopfronts.
-	local masses = {}
-	local function add(b)
-		table.insert(masses, b)
-	end
+	-- The tall part and the back: the City's outlines, plus OSM's parts for the
+	-- north wing and the low front on the bend (see TENOR).
+	local low, masses = tenorBoxes()
 	for _, b in ipairs(boxes) do
-		local cx, cz = (b[1] + b[3]) / 2, (b[2] + b[4]) / 2
-		local box = { b[1], b[2], b[3], b[4], b[5], b[6], b[1] >= 290 and b[7] or lowerFaces(b[7]) }
-		if box[1] < cc.X and box[4] > cc.Z then
-			if cx < cc.X and cz > cc.Z then
-				continue
-			elseif cx >= cc.X then
-				box[1] = cc.X
-			else
-				box[4] = cc.Z
-			end
+		local cz = (b[2] + b[4]) / 2
+		if (b[1] >= 264 and (cz < -6407 or b[1] >= 396)) or (b[1] >= 286 and b[2] > -6347 and b[6] < 60) then
+			table.insert(masses, { b[1], b[2], b[3], b[4], b[5], b[6], b[7] })
 		end
-		if box[6] > 60 and box[4] > upperS and box[1] < 290 then
-			add({ box[1], box[2], box[3], box[4], box[5], NE.drumTop, box[7] })
-			if upperS - box[2] > 1 then
-				add({ box[1], box[2], box[3], upperS, NE.drumTop, box[6], box[7] })
-			end
-		else
-			add(box)
-		end
-	end
-	local top = 0
-	for _, b in ipairs(masses) do
-		top = math.max(top, b[6])
 	end
 	local model = Util.buildingModel(folder, "Real")
-	RealBlocks.buildBuilding(model, { id = "tenor", style = "steel", levels = 10, boxes = masses, colour = { 138, 144, 150 } }, {}, {}, rng, true)
+	RealBlocks.buildBuilding(model, { id = "tenor", style = "steel", levels = 10, boxes = masses, colour = { 92, 96, 102 } }, {}, {}, rng, true)
 
-	-- The drum: four storeys of curved glazing, the store's name round its top
-	-- storey, the cinema's crown above, a glass rail round its roof.
-	local f = Util.buildingModel(folder, "Drum")
-	quarterFill(f, cc, NE.drumR - 0.6, -1, 1, 0, NE.drumTop, PANEL, M.Metal, 8)
-	quarterFill(f, cc, NE.upperR - 0.6, -1, 1, NE.drumTop, top, PANEL, M.Metal, 6)
-	solid(f, V3(cc.X - (xW + NE.drumR - NE.upperR), top - NE.drumTop, 9), CFrame.new((cc.X + xW + NE.drumR - NE.upperR) / 2, (NE.drumTop + top) / 2, cc.Z - 4.5), PANEL, M.Metal)
-	local segs = arc(cc, NE.drumR, math.pi, math.pi / 2, 14)
-	local band, crown, shopBand = {}, {}, {}
-	for _, sg in ipairs(segs) do
-		local w = sg.w + 0.3
-		local g = Util.solid(f, V3(sg.w, 10.6, 0.4), segCF(sg, KERB + 5.3, 0.2), C(150, 176, 186), M.Glass)
+	-- The low front: the Yonge range and the corner drum.
+	local f = Util.buildingModel(folder, "Corner")
+	for _, b in ipairs(low) do
+		solid(f, V3(b[3] - b[1], b[6] - b[5], b[4] - b[2]), CFrame.new((b[1] + b[3]) / 2, (b[5] + b[6]) / 2, (b[2] + b[4]) / 2), TENOR_GREY, M.Concrete)
+		table.insert(Buildings.footprints, { (b[1] + b[3]) / 2, (b[2] + b[4]) / 2, b[3] - b[1], b[4] - b[2], 0 })
+	end
+	quarterFill(f, cc, t.r - 0.6, -1, 1, 0, LOW, TENOR_GREY, M.Concrete, 8)
+	table.insert(Buildings.footprints, { (fx + t.cx) / 2, (fz + t.cz) / 2, t.cx - fx, fz - t.cz, 0 })
+
+	-- The drum's bands round the curve and on along Dundas to the prow.
+	local DRUM = {
+		{ 18, 24, BAND_LIGHT, "fascia" }, -- the burger bar's name band
+		{ 36, 40.5, BAND_LIGHT, "store" }, -- the store's name band
+		{ 62, LOW, BAND_LIGHT, "cinema" }, -- the cinema's band and parapet
+	}
+	local segs = arc(cc, t.r, math.pi, math.pi / 2, 10)
+	local dundasFlat = { cf = function(y, d)
+		local x = (t.cx + 182.5) / 2
+		return CFrame.lookAt(V3(x, y, fz + d), V3(x, y, fz + d + 10))
+	end, w = 182.5 - t.cx }
+	local spans = { fascia = {}, store = {}, cinema = {} }
+	local function bandsOn(cfAt, w)
+		local g = Util.solid(f, V3(w, 18 - KERB, 0.4), cfAt(KERB + (18 - KERB) / 2, 0.2), C(150, 176, 186), M.Glass)
 		g.Transparency = 0.35
 		Util.nightWindow(g, 0.8)
-		deco(f, V3(w, 4, 0.8), segCF(sg, 16, 0.4), PANEL, M.Metal)
-		pane(f, V3(sg.w, 22, 0.3), segCF(sg, 29, 0.1), C(64, 96, 120), 0.5)
-		deco(f, V3(w, 2, 0.6), segCF(sg, 29, 0.35), PANEL, M.Metal)
-		deco(f, V3(w, 12, 0.8), segCF(sg, 46, 0.4), C(46, 48, 52), M.Metal)
-		local rail = deco(f, V3(w, 2.6, 0.2), segCF(sg, NE.drumTop + 1.3, -0.4), C(190, 214, 224), M.Glass)
-		rail.Transparency = 0.5
-		table.insert(band, { cf = segCF(sg, 25, 0.5), w = sg.w, h = 4.5 })
-		table.insert(shopBand, { cf = segCF(sg, KERB + 12.2, 0.5), w = sg.w, h = 1.8 })
-		table.insert(crown, { cf = segCF(sg, 47, 0.9), w = sg.w, h = 5 })
+		for _, gl in ipairs({ { 24, 36 }, { 40.5, 62 } }) do
+			pane(f, V3(w, gl[2] - gl[1], 0.3), cfAt((gl[1] + gl[2]) / 2, 0.1), C(52, 70, 84), 0.5)
+		end
+		deco(f, V3(w + 0.2, 0.8, 0.5), cfAt(51.2, 0.3), BAND_LIGHT, M.Metal)
+		for _, band in ipairs(DRUM) do
+			local p = deco(f, V3(w + 0.3, band[2] - band[1], 1), cfAt((band[1] + band[2]) / 2, 0.5), band[3], M.SmoothPlastic)
+			p.CastShadow = false
+			table.insert(spans[band[4]], { cf = cfAt((band[1] + band[2]) / 2, 1.05), w = w, h = (band[2] - band[1]) * 0.7 })
+		end
 	end
+	for _, sg in ipairs(segs) do
+		bandsOn(function(y, d)
+			return segCF(sg, y, d)
+		end, sg.w + 0.25)
+	end
+	bandsOn(dundasFlat.cf, dundasFlat.w)
 	for k = 0, #segs do
-		local th = math.pi + (math.pi / 2 - math.pi) * k / #segs
+		local th = math.pi - (math.pi / 2) * k / #segs
 		local d = V3(math.cos(th), 0, math.sin(th))
-		local p = cc + d * (NE.drumR + 0.45)
-		deco(f, V3(0.5, 22, 0.5), CFrame.lookAt(V3(p.X, 29, p.Z), V3(p.X, 29, p.Z) + d), C(40, 42, 46), M.Metal)
+		local p = cc + d * (t.r + 0.4)
+		for _, gl in ipairs({ { 24, 36 }, { 40.5, 62 } }) do
+			deco(f, V3(0.4, gl[2] - gl[1], 0.4), CFrame.new(p.X, (gl[1] + gl[2]) / 2, p.Z), C(60, 62, 66), M.Metal)
+		end
 	end
-	-- The store's name across the glass of the second storey, the sports shop's
-	-- black band over the ground floor (as at the real corner).
-	spanSign(f, band, "NORTHWIND", C(236, 238, 240), Enum.Font.GothamMedium)
-	spanSign(f, shopBand, "STRIDE", C(255, 255, 255), Enum.Font.GothamBlack, C(16, 16, 18))
-	spanSign(f, crown, "CITY CINEMAS", C(255, 206, 60), Enum.Font.GothamBlack)
+	spanSign(f, spans.fascia, "PATTY JUNCTION", C(255, 255, 255), Enum.Font.GothamMedium)
+	spanSign(f, spans.store, "WINDFALL", C(255, 255, 255), Enum.Font.Gotham)
+	spanSign(f, spans.cinema, "CITY CINEMAS", C(255, 255, 255), Enum.Font.GothamBold)
 
-	-- The curved screen round the upper part, carried on along its Dundas face.
-	local facets = {}
-	for _, sg in ipairs(arc(cc, NE.upperR, math.pi, math.pi / 2, 9)) do
-		table.insert(facets, { cf = segCF(sg, 88, 1.2), w = sg.w, h = 52 })
-	end
-	local flatW = 54
-	table.insert(facets, { cf = CFrame.lookAt(V3(cc.X + flatW / 2, 88, upperS + 1.2), V3(cc.X + flatW / 2, 88, upperS + 10)), w = flatW, h = 52 })
-	spanScreen(f, facets, rng)
-	-- On the drum's roof terrace: a red screen facing the intersection.
-	do
-		local d = V3(-math.sqrt(0.5), 0, math.sqrt(0.5))
-		local p = cc + d * (NE.drumR - 3)
-		local cf = CFrame.lookAt(V3(p.X, NE.drumTop + 6, p.Z), V3(p.X, NE.drumTop + 6, p.Z) + d)
-		screen(f, cf, 22, 7, rng, C(150, 24, 30))
-		for _, side in ipairs({ -8, 8 }) do
-			deco(f, V3(0.6, 3, 0.6), cf * CFrame.new(side, -5, 0.6), C(40, 42, 46), M.Metal)
-		end
-	end
-	-- On the Dundas face, east of the curved screen: a tall narrow screen, a
-	-- big screen on the higher block, and the grey wall with round lights over
-	-- the shops (Street View, Oct 2020).
-	do
-		local fz = upperS + 1.2
-		local function south(x, y)
-			return CFrame.lookAt(V3(x, y, fz), V3(x, y, fz + 10))
-		end
-		screen(f, south(cc.X + flatW + 8, 86), 9, 58, rng)
-		screen(f, south(274, 84), 30, 34, rng)
-		local wz = zS + 0.5
-		deco(f, V3(56, 30, 0.6), CFrame.new(222, 32.5, wz), C(156, 160, 164), M.Metal)
-		for _, y in ipairs({ 23, 31, 39 }) do
-			for x = 198, 246, 8 do
-				local disc = deco(f, V3(0.4, 4, 4), CFrame.new(x, y, wz + 0.4) * CFrame.Angles(0, math.rad(90), 0), C(214, 218, 220), M.SmoothPlastic)
-				disc.Shape = Enum.PartType.Cylinder
-				disc.CastShadow = false
-			end
-		end
-		sign(f, CFrame.lookAt(V3(222, 44.5, wz + 0.5), V3(222, 44.5, wz + 10)), V3(26, 3.4, 0.3), "DOLLAR DEPOT", C(22, 120, 60), C(255, 255, 255))
-	end
-	-- A tall stack of screens up the higher block, facing Yonge.
-	do
-		local x, z0, z1 = 261 - 0.6, -6449, -6398
-		for _, b in ipairs(masses) do
-			if b[6] > 100 and b[1] > 250 and b[1] < 270 and b[2] < -6400 then
-				x, z0 = b[1] - 0.6, math.max(b[2], -6449)
-			end
-		end
-		local zc = (z0 + z1) / 2
-		screen(f, CFrame.lookAt(V3(x, 98, zc), V3(x - 10, 98, zc)), z1 - z0 - 6, 40, rng)
-	end
-
-	-- Shopfronts and the canopy: along Yonge up to the drum, round it, along Dundas.
-	local yonge = wallOut(V3(xW, 0, -6556), V3(xW, 0, cc.Z), V3(-1, 0, 0))
+	-- The Yonge range: shopfronts and the canopy (shopRun), dark glass between
+	-- grey piers above, the green glass sign band, umbrellas on the roof.
+	local yonge = wallOut(V3(fx, 0, -6550), V3(fx, 0, t.cz), V3(-1, 0, 0))
 	shopRun(f, yonge, rng)
-	local dundas = wallOut(V3(cc.X, 0, zS), V3(288, 0, zS), V3(0, 0, 1))
-	shopRun(f, dundas, rng)
-	for k, sg in ipairs(segs) do
-		local c = deco(f, V3(sg.w + 0.8, 0.3, 6), segCF(sg, NE.canopy, 3.2), C(200, 220, 228), M.Glass)
-		c.Transparency = 0.5
-		deco(f, V3(sg.w + 1.2, 0.6, 0.6), segCF(sg, NE.canopy, 6.2), C(196, 200, 204), M.Metal)
-		if k % 2 == 0 then
-			Util.beam(f, segCF(sg, NE.canopy + 6.5, 0.3).Position, segCF(sg, NE.canopy + 0.2, 6).Position, 0.25, C(196, 200, 204), M.Metal)
+	do
+		local len = yonge.len
+		pane(f, V3(len, 62 - 18, 0.3), yonge:at(len / 2, 40, 0.1), C(48, 58, 66), 0.45)
+		for y = 31, 61, 15 do
+			deco(f, V3(len, 3, 0.5), yonge:at(len / 2, y - 1.5, 0.3), C(110, 114, 120), M.Metal) -- louvres
+		end
+		local n = math.max(1, math.floor(len / 13.5 + 0.5))
+		for k = 0, n do
+			deco(f, V3(2.6, 62 - 16, 1.8), yonge:at(len * k / n, 39, 0.9), C(128, 130, 134), M.Concrete)
+		end
+		local band = deco(f, V3(len, LOW - 62, 0.8), yonge:at(len / 2, (62 + LOW) / 2, 0.4), C(86, 146, 128), M.Glass)
+		band.Transparency = 0.15
+		band.CastShadow = false
+		local letters = {}
+		for k = 0, 2 do
+			local u = len * (k + 0.5) / 3
+			table.insert(letters, { cf = yonge:at(u, (62 + LOW) / 2, 0.85), w = len / 3, h = (LOW - 62) * 0.6 })
+		end
+		spanSign(f, letters, "STONEBEAT CAFE  TORONTO", C(236, 246, 240), Enum.Font.GothamBold)
+		for z = -6540, t.cz - 12, 11 do
+			deco(f, V3(0.3, 7, 0.3), CFrame.new(fx + 7, LOW + 3.5, z), C(40, 40, 42), M.Metal)
+			local um = deco(f, V3(7, 0.6, 7), CFrame.new(fx + 7, LOW + 7, z), C(214, 200, 170), M.Fabric)
+			um.CastShadow = false
 		end
 	end
-	table.insert(Buildings.footprints, { (xW + cc.X) / 2, (zS + cc.Z) / 2, cc.X - xW, zS - cc.Z, 0 })
+
+	-- The prow above the drum: clad over its stepped boxes, the red billboard
+	-- facing the crossing, the dark screen across its top and on along Dundas.
+	local outS = outward(t.prowS[1], t.prowS[2], V3(0, 0, 1))
+	local outN = outward(t.prowN[1], t.prowN[2], V3(0, 0, -1))
+	facePanel(f, t.prowS[1], t.prowS[2], outS, LOW, h.dundas, 0.3, TENOR_DARK, M.Metal, 1)
+	facePanel(f, t.prowN[1], t.prowN[2], outN, LOW, h.dundas, 0.3, TENOR_DARK, M.Metal, 1)
+	facePanel(f, t.prowS[1], t.prowN[1], V3(-1, 0, 0), LOW, h.dundas, 0.3, TENOR_DARK, M.Metal, 1)
+	do
+		local glass = facePanel(f, t.prowS[1], t.prowS[2], outS, LOW + 4, 92, 0.9, C(52, 66, 78), M.Glass, 0.3)
+		glass.Reflectance = 0.15
+		Util.nightWindow(glass, 0.5)
+		local mid = (t.prowS[1] + t.prowS[2]) / 2 + outS * 1.2
+		local board = CFrame.lookAt(V3(mid.X, 106, mid.Z), V3(mid.X, 106, mid.Z) + outS)
+		deco(f, V3(31, 21, 0.8), board * CFrame.new(0, 0, 0.4), C(238, 238, 236), M.SmoothPlastic)
+		sign(f, board * CFrame.new(0, 0, -0.1), V3(29, 19, 0.2), "JAX'S  PARTY THIS WAY", C(196, 30, 40), C(255, 255, 255))
+		-- The screen across the top: the prow's face, then Dundas to x 220.
+		local sy0, sy1 = 132, h.dundas - 2
+		local sy = (sy0 + sy1) / 2
+		local facets = {}
+		local w1 = (t.prowS[2] - t.prowS[1]).Magnitude
+		local m1 = (t.prowS[1] + t.prowS[2]) / 2 + outS * 1.4
+		table.insert(facets, { cf = CFrame.lookAt(V3(m1.X, sy, m1.Z), V3(m1.X, sy, m1.Z) + outS), w = w1, h = sy1 - sy0 })
+		local dw = 220 - 182
+		table.insert(facets, { cf = CFrame.lookAt(V3(182 + dw / 2, sy, fz + 1.4), V3(182 + dw / 2, sy, fz + 10)), w = dw, h = sy1 - sy0 })
+		spanScreen(f, facets, rng)
+	end
+
+	-- The Dundas face of the tall part, west to east.
+	do
+		local function south(x, y, out, zf)
+			local z = (zf or fz) + (out or 1.2)
+			return CFrame.lookAt(V3(x, y, z), V3(x, y, z + 10))
+		end
+		-- Grey fins up the wall by the prow, a bar's sign on them.
+		for x = 184, 206, 1.6 do
+			deco(f, V3(0.3, 70, 1.4), CFrame.new(x, 97, fz + 0.7), C(150, 152, 156), M.Metal)
+		end
+		sign(f, south(195, 118, 1.6), V3(18, 4, 0.3), "springhill", C(40, 40, 44), C(255, 236, 220), Enum.Font.Bodoni)
+		sign(f, south(190, 56, 0.9), V3(12, 4, 0.3), "the bowlroom", C(24, 24, 26), C(255, 255, 255), Enum.Font.GothamBold)
+		-- Shop signs over the third floor.
+		sign(f, south(196, 46.5, 0.9), V3(20, 3.6, 0.3), "DOLLAR DEPOT", C(230, 214, 40), C(20, 110, 50))
+		sign(f, south(216, 46.5, 0.9), V3(16, 3.6, 0.3), "LITTLE NORTH", C(200, 40, 36), C(255, 236, 120))
+		-- The tall narrow screen standing out from the wall, a narrower one,
+		-- the big one on the range by the bend, a narrow one at the bend.
+		screen(f, south(234, 112, 3), 14, 118, rng)
+		for _, y in ipairs({ 62, 112, 162 }) do
+			deco(f, V3(12, 0.8, 2.4), south(234, y, 1.4), STEEL, M.Metal)
+		end
+		screen(f, south(249, 132, 1.2, -6344.6), 10, 40, rng)
+		screen(f, south(268.7, 128, 1.2, -6344.6), 27, 44, rng)
+		screen(f, south(292, 132, 1.2, -6343.7), 10, 64, rng)
+		-- The patio terrace on the fourth floor of the range by the bend.
+		local tz = -6344.6
+		solid(f, V3(36, 1.2, 7), CFrame.new(266, 62, tz + 3.5), C(120, 124, 128), M.Concrete)
+		deco(f, V3(36, 1.6, 0.6), CFrame.new(266, 61.6, tz + 7), TENOR_DARK, M.Metal)
+		local rail = deco(f, V3(36, 3.2, 0.2), CFrame.new(266, 64.2, tz + 6.9), C(190, 214, 224), M.Glass)
+		rail.Transparency = 0.5
+		for _, x in ipairs({ 254, 266, 278 }) do
+			deco(f, V3(0.3, 6, 0.3), CFrame.new(x, 65.6, tz + 3.5), C(40, 40, 42), M.Metal)
+			local um = deco(f, V3(6, 0.6, 6), CFrame.new(x, 68.6, tz + 3.5), C(196, 40, 36), M.Fabric)
+			um.CastShadow = false
+		end
+	end
+
+	-- The deep canopy along Dundas on round columns, the cinema's name on its
+	-- fascia, shop windows under it.
+	do
+		local x0, x1, y, depth = 184, 290, 18, 10
+		local zc = fz + depth / 2
+		local deck = deco(f, V3(x1 - x0, 0.4, depth), CFrame.new((x0 + x1) / 2, y, zc), C(200, 220, 228), M.Glass)
+		deck.Transparency = 0.5
+		deco(f, V3(x1 - x0, 2.6, 0.8), CFrame.new((x0 + x1) / 2, y + 0.6, fz + depth), C(52, 54, 58), M.Metal)
+		for x = x0 + 2, x1 - 1, 26 do
+			local col = solid(f, V3(y - KERB, 1.3, 1.3), CFrame.new(x, (y + KERB) / 2, fz + depth - 0.6) * CFrame.Angles(0, 0, math.rad(90)), C(196, 200, 204), M.Metal)
+			col.Shape = Enum.PartType.Cylinder
+		end
+		sign(f, CFrame.lookAt(V3(240, y + 0.6, fz + depth + 0.45), V3(240, y + 0.6, fz + depth + 10)), V3(24, 2.2, 0.2), "CITY CINEMAS", C(20, 20, 22), C(255, 206, 60))
+		local dundas = wallOut(V3(x0, 0, fz), V3(284, 0, fz), V3(0, 0, 1))
+		local n = math.floor(dundas.len / 13 + 0.5)
+		local bay = dundas.len / n
+		for k = 0, n - 1 do
+			local u = (k + 0.5) * bay
+			local g = Util.solid(f, V3(bay - 1, 12, 0.4), dundas:at(u, KERB + 6, 0.2), C(150, 176, 186), M.Glass)
+			g.Transparency = 0.35
+			Util.nightWindow(g, 0.8)
+			sign(f, dundas:at(u, KERB + 13.6, 0.5), V3(bay - 2, 1.8, 0.3), Util.pick(rng, NE.shops), C(16, 16, 18), Util.pick(rng, { C(255, 255, 255), C(255, 214, 90), C(120, 230, 255) }), Enum.Font.GothamBold)
+		end
+	end
+
+	-- Paving where the old, larger corner stood: from Roads' sidewalks (Yonge's
+	-- to x 140, Dundas's to z -6344) to the real walls.
+	for _, r in ipairs({ { 140, 184, -6372, -6344 }, { 184, 284.2, -6345.6, -6344 } }) do
+		local p = solid(f, V3(r[2] - r[1], KERB, r[4] - r[3]), CFrame.new((r[1] + r[2]) / 2, KERB / 2, (r[3] + r[4]) / 2), C(170, 168, 162), M.Pavement)
+		p.Name = "Pavement"
+		Util.texture(p, Enum.NormalId.Top, "sidewalk_slabs", 10, 10)
+	end
 	CollectionService:AddTag(folder, "BillboardCanyon")
-	print(string.format("[YongeDundas] north-east corner (10 Dundas East): %d parts", Util.totalParts() - before))
+	print(string.format("[YongeDundas] north-east corner (10 Dundas East): %d parts, low %.0f, tall %.0f-%.0f", Util.totalParts() - before, LOW, h.dundas, h.core))
 end
 
 return YongeDundas

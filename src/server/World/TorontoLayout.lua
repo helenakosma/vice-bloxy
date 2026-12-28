@@ -464,9 +464,10 @@ do
 	-- Queen St and Dundas St are on their real lines (unpinned 2026-12-26). The
 	-- Eaton Centre doesn't move (its Queen wall is within a stud of the real one);
 	-- its lot stops at Dundas's south sidewalk (Roads.KINDS.major: 21 + 12). The
-	-- plan is about 1 m longer than the real gap, so its Dundas corner block
-	-- (plan u 1414.5) stands a stud onto that sidewalk, and its Queen corner
-	-- (u -8) two studs onto Queen's.
+	-- plan is about 1 m longer than the real gap: its Level 2 (under the street)
+	-- reaches plan u 1414.5, a stud under that sidewalk, and its Queen corner
+	-- (u -8) two studs onto Queen's. The corner block above the street stands
+	-- back on the City's building line (EatonCentre/Exterior.lua).
 	local dundasAtYonge = zOf("Dundas St", T.YONGE_X)
 	if dundasAtYonge then
 		T.EATON.minZ = math.max(T.EATON.minZ, dundasAtYonge + 33)
