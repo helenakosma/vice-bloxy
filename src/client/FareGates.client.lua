@@ -37,8 +37,9 @@ while true do
 			-- Exit lanes: open when you're right there on the paid side.
 			local rel = root.Position - flap.Position
 			local paidDir = flap:GetAttribute("PaidDir") or 1
+			local across = flap:GetAttribute("PaidAxis") == "X" and rel.X or rel.Z
 			local flat = Vector3.new(rel.X, 0, rel.Z).Magnitude
-			open = flat < 6 and rel.Z * paidDir > -0.5 and math.abs(rel.Y) < 6
+			open = flat < 6 and across * paidDir > -0.5 and math.abs(rel.Y) < 6
 		end
 		setOpen(flap, open)
 	end

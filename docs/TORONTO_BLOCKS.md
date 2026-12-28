@@ -210,30 +210,34 @@ Real entrances (OSM `railway=subway_entrance`, fetched 2026-12-27; game x/z in t
 
 | Real entrance | Level | Real x, z | In the game |
 |---|---|---|---|
-| Yonge / Dundas north-west corner | 0 | 4, −6337 | **Rebuilt 2026-12-27 (chunk 1):** an open stairwell in Dundas's north sidewalk along the kerb, as in OSM steps way 366869020 (top at x 3.7, going down eastward, 1.5 m wide, 30 steps) and Street View Aug 2025: ribbed concrete parapet with a steel rail, open at the west end, TTC sign on a post at the top. Flight x 3→30 (y 0.75→−17), well open to x 36.5, width 5 (z kerb−6.6..kerb−1.6); landing at the foot, then a room under Dundas (to z kerb+9) opening into the Eaton Centre passage's east wall. Where the flight dips below the passage ceiling it is boxed in to the floor (the passage keeps x −2.5..~5.7 there). The door and vestibule in the corner building's 3rd bay are gone (a shop door again). **Uncertain / differs:** the real well runs to x 49.6; ours stops at 36.5 because the station's west platform hall (TMUStation reserve x 27..65, up to y −1.5) is under the rest, so the flight is about 33° over 27 studs. Sidewalk paving (real: brick) is left for the sidewalk chunk |
-| Sankofa Square (stairs) | 0 | 182, −6246 | Stairs, up escalator and lift (StationKit entrance, "open" style: glass balustrade, no glass house) with the top step at z −6246, centred on x 188 (6 studs east of the real stairs), going down northward; lobby under Dundas's south sidewalk; side passage north along x 188 to the station's unpaid mezzanine (door at z −6439..−6419) |
+| Yonge / Dundas north-west corner | 0 | 4, −6337 | Open stairwell in Dundas's north sidewalk along the kerb, as in OSM steps way 366869020 (top at x 3.7, going down eastward, 1.5 m wide) and Street View Aug 2025: ribbed concrete parapet with a steel rail, open at the west end, TTC sign on a post at the top. **Since S1 (2026-12-27):** the flight runs x 4→37 (y 0.75→−17, 20 steps, about 28°) to a landing at x 37..40 that opens through the southbound concourse's west wall at its north end; the well is open to x 39.5 (real: 49.6, where the real concourse is). Width 5 (z kerb−6.6..kerb−1.6). Sidewalk paving (real: brick) is left for the sidewalk chunk |
+| Sankofa Square (stairs) | 0 | 182, −6246 | Stairs, up escalator and lift (StationKit entrance, "open" style: glass balustrade, no glass house) with the top step at z −6246, centred on x 188 (6 studs east of the real stairs), going down northward to a lobby under Dundas's south sidewalk (z −6278..−6300). **Since S1:** the lobby's west wall opens (z −6299..−6280) onto a short passage to the northbound concourse (x 146..160), as OSM's steps way 34370260 reaches it at (153, −6278) |
 | Sankofa Square lift | 0 | 220, −6276 | Not separate: the lift is in the stairs entrance above |
-| From Eaton Centre L1 / L2 (PATH) | −2 / −1 | 38–47, −6252..−6258 | Unchanged: the mall's atrium link at x 7.5 (`EATON_LINK`), ~35 studs west of the real one |
+| From Eaton Centre L1 / L2 (PATH) | −2 / −1 | 38–47, −6252..−6258 | The mall's doors stay at x 7.5 (`EATON_LINK`), ~35 studs west of the real one. **Since S1:** the passage goes north under Dundas's south sidewalk to z −6299, then east into the southbound concourse's south end (z −6299..−6280), as OSM's PATH reaches it at (49, −6282). The level −2 link to the underpass comes in S2 |
 | From Atrium on Bay (PATH) | −1 | −23, −6346 | Not built |
 | From The Tenor (PATH) | −1 | 153, −6333 | Not built |
 
-Removed: the searched street entrance at x 36, z −6520 (west of Yonge ~210 studs
-north of Dundas), which has no real counterpart. Line 1 now has 1 street entrance
-at Dundas in `state.entrances` (the square) plus the NW stair, which belongs to
-the Eaton passage (its own path check and HUD entry).
+Removed earlier: the searched street entrance at x 36, z −6520, which has no real
+counterpart. Line 1 has 1 street entrance at Dundas in `state.entrances` (the
+square) plus the NW stair, which belongs to the Eaton link (its own path check and
+HUD entry).
 
-Cross-section (studs, y): street and square paving 0.75; passage and lobby
-ceilings −2.5; concourse, passages and the TMU unpaid mezzanine −17; platforms
-−31; unpaid underpass −49. The NW stair drops 17.75 over 32 (same as the station
-kit's stairs).
+Station layout since chunk S1 (2026-12-27; plan, sources and uncertain points in
+[TMU_STATION_PLAN.md](TMU_STATION_PLAN.md)): side platforms at y −17 (track −22)
+from z −6622 to −6162, centred on the real stop positions (z −6392); an unpaid
+concourse beside each platform (SB x 40..54, NB x 146..160, z −6343..−6279.5)
+with its fare line in the platform wall at z −6301 (three gates). The old shared
+ticket hall, entry mezzanine, side halls with lifts and the y −49 underpass are
+gone. The track ramps from −36 up to −22 between College and Dundas and back
+down between Dundas and Queen.
 
-Why the square's stairs are 6 studs east: the station's east side passage must
-run at x 177..199 to clear the side-platform lifts and stairs (TMUStation reserves
-up to x 180 at those depths); the stairs' lobby sits on that line and the passage
-leaves through its far wall. Also uncertain: which way the real stairs run (here
-north, down toward Dundas); the real mezzanine is at the station's south end under
-Dundas, while the game's is at its north end, so the passages are longer than the
-real ones.
+Cross-section (studs, y): street and square paving 0.75; station roof (ceiling)
+−4; passage, concourse and lobby ceilings −2.5; platforms, concourses, passages
+and lobbies −17; track −22. The underpass (−33) comes in S2.
+
+The square's stairs stay 6 studs east of the real ones (they were moved there to
+clear the old side-platform lifts, and the square's canopy was then built round
+them); moving them is part of the Sankofa entrance chunk.
 
 Sankofa Square now has the corner canopy over the stairs (four grey columns, a
 sloping roof rising toward Yonge, a high name beam on steel struts facing Yonge
@@ -266,6 +270,38 @@ longer used by these corners (kept as fallbacks).
   buildings north of Dundas have their full depth back. The Eaton Centre
   doesn't move; its lot (`T.EATON`) now stops at Dundas's south sidewalk, with
   the corner block a stud onto it.
+
+#### Kerb lines and sidewalk widths at Yonge & Dundas (measured 2026-12-27)
+
+Source: OSM `area:highway` carriageway outlines (ways 1424532626–630, which trace
+the kerbs) and `barrier=kerb` nodes, Overpass 2026-12-27; building faces from the
+OSM building outlines used for the blocks. Game values are what Roads builds now.
+
+| Leg | Real (OSM) | Game now | Difference |
+|---|---|---|---|
+| Dundas W, north sidewalk (NW stairs) | building −6343.6 to kerb −6329.6: **14.0** | −6344 to −6332: 12 | 2 narrow |
+| Dundas W, carriageway | −6329.6 to −6287.3: **42.3** | −6332 to −6290: 42 | right width, 2.5 too far north |
+| Dundas W, south sidewalk (Eaton Centre) | kerb −6287.3 to Eaton face −6252.1: **35.2** | −6290 to −6278: 12 | 23 narrow (the Eaton face is 26 too far north) |
+| Dundas E, carriageway | −6327.5 to −6285.5: **42** | −6332 to −6290: 42 | right width, 4 too far north |
+| Yonge (Edward–Dundas), west sidewalk | building ≈ 69 to kerb 83.2: **≈ 14** | 60 to 72: 12 | 2 narrow, building 9 too far west |
+| Yonge, carriageway | 83.2 to 125.2: **42** (4 lanes) | 72 to 128: 56 | **14 too wide** |
+| Yonge (Edward–Dundas), east sidewalk | kerb 125.2 to The Tenor 137.5: **12.3** | 128 to 140: 12 | about right, building 2.5 too far east |
+
+The map's scale is right (Dundas's carriageway matches to half a stud). What is
+off is how the width between the buildings is shared out: Yonge's road uses the
+line-wide `yonge` kind (56), and the Eaton Centre's Dundas wall stands on the
+real sidewalk.
+
+Why the Eaton Centre's wall is on the sidewalk: its above-ground corner block
+(EatonCentre/Exterior.lua `BOX_DU`, copied in Corner.lua) takes its Dundas face
+from the leasing plan's **Level 2** outline (u 1414.5), and Level 2 is one storey
+*under* the street. The plan's street-level floors (L3, L4) stop at u ≈ 1390–1392
+near Yonge (z ≈ −6255), within 3 studs of OSM's face (−6252). So the real
+building wall is at the L3 line, and Level 2 runs on under the sidewalk (where the
+TMU passage leaves it, as OSM's PATH does). Avatar check: a default Roblox
+character is about 5 studs tall, about 1.5 m at this scale, a little short of
+a real adult, so at true scale streets read slightly wide, not narrow; the narrow
+look is the wrong split above, not the map's scale.
 
 ## Numbers
 

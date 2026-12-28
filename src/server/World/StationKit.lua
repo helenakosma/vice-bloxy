@@ -550,7 +550,7 @@ function Kit.passage(folder, alongX, a0, a1, c, half, y0, y1, accent, gaps, clos
 		return false
 	end
 	local shopAt = nil
-	if len >= 44 then
+	if len >= 44 and not gaps.noShop then
 		local mid2 = (a0 + a1) / 2
 		for _, side in ipairs({ -1, 1 }) do
 			local list = side < 0 and gaps.minus or gaps.plus
@@ -679,6 +679,9 @@ function Kit.entrance(folder, e, station, geo, rng)
 		local gaps = {}
 		if side == e.toward and not e.direct then
 			table.insert(gaps, { e.passZ - 10, e.passZ + 10 })
+		end
+		if side == e.toward and e.sideGap then
+			table.insert(gaps, e.sideGap) -- an opening in the lobby's side wall (TMU)
 		end
 		-- Up to the street under the stairs house; behind it the lobby is under
 		-- the ground (a sidewalk, a road or the lot), so its walls stop below
@@ -842,12 +845,27 @@ end
 -- you, and exit lanes open by themselves as you walk up from the paid side
 -- (client/FareGates.client.lua). Returns the x where the row ends.
 local gateCount = 0
-function Kit.fareGates(folder, x0, z, y0, paidDir, stationName, lanes)
+-- alongZ: the line runs along z instead (x0 is then where it starts in z, and
+-- z the line's x); paidDir is then along x. Flaps carry PaidAxis for the client.
+function Kit.fareGates(folder, x0, z, y0, paidDir, stationName, lanes, alongZ)
 	local cabW = 1.1
 	local x = x0
+	-- u along the line, v across it (toward the paid side when v * paidDir > 0).
+	local function at(u, y, v)
+		if alongZ then
+			return CFrame.new(z + v, y, u)
+		end
+		return CFrame.new(u, y, z + v)
+	end
+	local function size(su, sy, sv)
+		if alongZ then
+			return V3(sv, sy, su)
+		end
+		return V3(su, sy, sv)
+	end
 	local function cabinet()
-		Util.solid(folder, V3(cabW, 4.6, 5.4), CFrame.new(x + cabW / 2, y0 + 2.3, z), C(56, 58, 64), M.Metal)
-		Util.deco(folder, V3(cabW, 0.15, 5.4), CFrame.new(x + cabW / 2, y0 + 4.68, z), C(200, 210, 216), M.Glass)
+		Util.solid(folder, size(cabW, 4.6, 5.4), at(x + cabW / 2, y0 + 2.3, 0), C(56, 58, 64), M.Metal)
+		Util.deco(folder, size(cabW, 0.15, 5.4), at(x + cabW / 2, y0 + 4.68, 0), C(200, 210, 216), M.Glass)
 	end
 	for _, lane in ipairs(lanes) do
 		cabinet()
@@ -857,25 +875,26 @@ function Kit.fareGates(folder, x0, z, y0, paidDir, stationName, lanes)
 		local entry = lane.entry
 		-- Reader on the cabinet, on the side you approach from.
 		local approach = entry and -paidDir or paidDir
-		local reader = Util.deco(folder, V3(0.9, 0.14, 0.9), CFrame.new(x + cabW / 2, y0 + 4.8, z + approach * 1.9), entry and C(60, 220, 110) or C(220, 70, 60), M.Neon)
+		local reader = Util.deco(folder, size(0.9, 0.14, 0.9), at(x + cabW / 2, y0 + 4.8, approach * 1.9), entry and C(60, 220, 110) or C(220, 70, 60), M.Neon)
 		reader.CastShadow = false
 		if entry then
 			Fares.attachGate(reader, gateId)
 		end
 		for _, s in ipairs({ -1, 1 }) do
-			local flap = Util.solid(folder, V3(lane.w / 2 - 0.25, 2.7, 0.2), CFrame.new(lx + s * (lane.w / 4), y0 + 2.7, z), C(200, 220, 228), M.Glass)
+			local flap = Util.solid(folder, size(lane.w / 2 - 0.25, 2.7, 0.2), at(lx + s * (lane.w / 4), y0 + 2.7, 0), C(200, 220, 228), M.Glass)
 			flap.Transparency = 0.4
 			flap.Name = "Flap"
 			flap:SetAttribute("GateId", gateId)
 			flap:SetAttribute("Entry", entry)
 			flap:SetAttribute("PaidDir", paidDir)
+			flap:SetAttribute("PaidAxis", alongZ and "X" or "Z")
 			CollectionService:AddTag(flap, "FareGate")
 			-- The startup path check should treat the gates as passable.
 			local through = Instance.new("PathfindingModifier")
 			through.PassThrough = true
 			through.Parent = flap
 		end
-		local arrow = Util.deco(folder, V3(lane.w - 0.5, 0.05, 2.2), CFrame.new(lx, y0 + 0.03, z + approach * 4.2), entry and C(60, 200, 110) or C(210, 70, 60), M.SmoothPlastic)
+		local arrow = Util.deco(folder, size(lane.w - 0.5, 0.05, 2.2), at(lx, y0 + 0.03, approach * 4.2), entry and C(60, 200, 110) or C(210, 70, 60), M.SmoothPlastic)
 		arrow.CastShadow = false
 		x = x + cabW + lane.w
 	end

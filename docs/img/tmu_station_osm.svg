@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="852" height="912" font-family="Helvetica" font-size="11"><rect width="100%" height="100%" fill="#fafaf7"/>
+<polyline points="276.0,40.0 276.0,872.0" fill="none" stroke="#ccc" stroke-width="30" stroke-linecap="round"/>
+<polyline points="20.0,580.8 532.0,585.6" fill="none" stroke="#ccc" stroke-width="30" stroke-linecap="round"/>
+<text x="280.8" y="56.0" fill="#888" font-size="11" text-anchor="start">Yonge St</text>
+<text x="28.0" y="574.4" fill="#888" font-size="11" text-anchor="start">Dundas St</text>
+<polygon points="204.0,377.6 348.0,377.6 348.0,713.6 204.0,713.6" fill="none" fill-opacity="1" stroke="#d33" stroke-width="1.5" stroke-dasharray="6,4"/>
+<text x="356.0" y="376.0" fill="#d33" font-size="11" text-anchor="start">game station box now</text>
+<text x="356.0" y="395.2" fill="#d33" font-size="11" text-anchor="start">(platforms y −31, hall y −17,</text>
+<text x="356.0" y="414.4" fill="#d33" font-size="11" text-anchor="start"> underpass y −49 at north end)</text>
+<polygon points="224.6,85.5 254.0,84.6 267.7,821.2 231.8,820.5 229.6,598.9 224.6,85.5" fill="#f4d03f" fill-opacity="0.8" stroke="#b7950b" stroke-width="1"/>
+<polygon points="286.9,84.4 314.6,84.2 318.8,598.9 320.5,819.2 288.7,820.9 287.6,594.8 286.9,84.4" fill="#f4d03f" fill-opacity="0.8" stroke="#b7950b" stroke-width="1"/>
+<polyline points="360.4,647.7 360.4,641.5 360.5,634.5 360.7,599.3 361.1,547.6 397.8,501.6" fill="none" stroke="#2b7bd9" stroke-width="3" stroke-linecap="round"/>
+<polyline points="360.5,634.5 405.9,635.4 406.7,686.6" fill="none" stroke="#2b7bd9" stroke-width="5" stroke-linecap="round" stroke-dasharray="2,2"/>
+<polyline points="116.4,805.8 159.3,772.2 169.9,763.4 179.1,725.6 191.0,676.7 196.0,638.1" fill="none" stroke="#8e44ad" stroke-width="3" stroke-linecap="round"/>
+<polyline points="163.1,699.8 177.4,666.8 194.8,629.4" fill="none" stroke="#2b7bd9" stroke-width="3" stroke-linecap="round"/>
+<polyline points="79.8,526.5 80.0,500.2 81.2,370.2 50.8,344.9 -160.1,342.3 -593.4,337.0 -835.4,333.5" fill="none" stroke="#2b7bd9" stroke-width="3" stroke-linecap="round"/>
+<polyline points="108.8,835.1 109.9,723.1 110.1,700.3" fill="none" stroke="#2b7bd9" stroke-width="3" stroke-linecap="round"/>
+<polyline points="45.8,934.4 50.4,866.1" fill="none" stroke="#999" stroke-width="5" stroke-linecap="round" stroke-dasharray="2,2"/>
+<polyline points="50.8,344.9 51.9,238.8 -3.4,239.3" fill="none" stroke="#2b7bd9" stroke-width="3" stroke-linecap="round"/>
+<polyline points="79.8,526.5 101.3,560.0" fill="none" stroke="#2b7bd9" stroke-width="5" stroke-linecap="round" stroke-dasharray="2,2"/>
+<polyline points="440.1,503.3 446.7,503.4 459.8,503.5 460.0,533.0" fill="none" stroke="#27ae60" stroke-width="3" stroke-linecap="round"/>
+<polyline points="446.9,436.7 446.7,503.4" fill="none" stroke="#2b7bd9" stroke-width="5" stroke-linecap="round" stroke-dasharray="2,2"/>
+<polyline points="397.8,501.6 399.9,434.9 440.7,436.6 446.9,436.7 488.4,423.0" fill="none" stroke="#2b7bd9" stroke-width="3" stroke-linecap="round"/>
+<polyline points="129.5,612.8 90.4,568.5" fill="none" stroke="#8e44ad" stroke-width="5" stroke-linecap="round" stroke-dasharray="2,2"/>
+<polyline points="294.1,640.2 272.5,639.8 196.0,638.1 170.3,637.5 132.7,610.0 129.5,612.8" fill="none" stroke="#8e44ad" stroke-width="3" stroke-linecap="round"/>
+<polyline points="294.1,640.2 360.4,641.5" fill="none" stroke="#8e44ad" stroke-width="5" stroke-linecap="round" stroke-dasharray="2,2"/>
+<polyline points="90.4,568.5 94.6,565.2 101.3,560.0" fill="none" stroke="#2b7bd9" stroke-width="3" stroke-linecap="round"/>
+<polyline points="132.7,610.0 94.6,565.2" fill="none" stroke="#8e44ad" stroke-width="5" stroke-linecap="round" stroke-dasharray="2,2"/>
+<polyline points="295.4,646.6 360.4,647.7" fill="none" stroke="#8e44ad" stroke-width="5" stroke-linecap="round" stroke-dasharray="2,2"/>
+<polyline points="195.4,543.2 121.8,540.6" fill="none" stroke="#2b7bd9" stroke-width="5" stroke-linecap="round" stroke-dasharray="2,2"/>
+<polyline points="18.0,1098.9 108.8,835.1" fill="none" stroke="#2b7bd9" stroke-width="3" stroke-linecap="round"/>
+<polyline points="222.9,804.5 206.5,804.5 143.3,804.6 126.8,821.7" fill="none" stroke="#27ae60" stroke-width="3" stroke-linecap="round"/>
+<polyline points="101.3,560.0 146.2,605.6 194.8,629.4" fill="none" stroke="#2b7bd9" stroke-width="3" stroke-linecap="round"/>
+<polyline points="223.1,297.9 83.6,297.0 27.8,320.4 -54.2,318.9 -207.3,316.0 -288.5,314.5 -356.1,270.4 -355.5,214.4" fill="none" stroke="#27ae60" stroke-width="3" stroke-linecap="round"/>
+<polyline points="74.9,867.2 50.4,866.1" fill="none" stroke="#8e44ad" stroke-width="3" stroke-linecap="round"/>
+<polyline points="-27.1,1154.2 49.2,980.3 74.9,867.2 116.4,805.8" fill="none" stroke="#8e44ad" stroke-width="3" stroke-linecap="round"/>
+<polyline points="111.3,791.5 133.5,700.1" fill="none" stroke="#8e44ad" stroke-width="5" stroke-linecap="round" stroke-dasharray="2,2"/>
+<polyline points="116.4,805.8 111.3,791.5" fill="none" stroke="#8e44ad" stroke-width="3" stroke-linecap="round"/>
+<polyline points="116.4,805.8 143.0,700.0" fill="none" stroke="#8e44ad" stroke-width="5" stroke-linecap="round" stroke-dasharray="2,2"/>
+<polyline points="205.9,788.6 159.3,772.2" fill="none" stroke="#8e44ad" stroke-width="3" stroke-linecap="round"/>
+<polyline points="205.9,788.6 139.7,783.1" fill="none" stroke="#2b7bd9" stroke-width="3" stroke-linecap="round"/>
+<polyline points="206.5,804.5 205.9,788.6" fill="none" stroke="#27ae60" stroke-width="3" stroke-linecap="round"/>
+<polyline points="126.8,821.7 87.7,967.7 49.0,1123.1" fill="none" stroke="#27ae60" stroke-width="3" stroke-linecap="round"/>
+<polyline points="126.8,821.7 -104.3,818.9 -101.2,671.4" fill="none" stroke="#27ae60" stroke-width="3" stroke-linecap="round"/>
+<polyline points="109.9,723.1 126.8,821.7" fill="none" stroke="#2b7bd9" stroke-width="5" stroke-linecap="round" stroke-dasharray="2,2"/>
+<polyline points="169.8,704.6 143.3,804.6" fill="none" stroke="#2b7bd9" stroke-width="5" stroke-linecap="round" stroke-dasharray="2,2"/>
+<polyline points="163.1,699.8 169.8,704.6 178.5,710.8 139.7,783.1 108.8,835.1" fill="none" stroke="#2b7bd9" stroke-width="3" stroke-linecap="round"/>
+<polyline points="-561.9,692.6 -469.1,693.6 110.1,700.3 133.5,700.1 143.0,700.0" fill="none" stroke="#2b7bd9" stroke-width="3" stroke-linecap="round"/>
+<polyline points="459.8,503.5 488.4,423.0" fill="none" stroke="#27ae60" stroke-width="3" stroke-linecap="round"/>
+<polyline points="440.7,436.6 440.1,503.3" fill="none" stroke="#2b7bd9" stroke-width="5" stroke-linecap="round" stroke-dasharray="2,2"/>
+<polyline points="272.5,639.8 272.2,658.0 457.2,660.2 456.9,648.7" fill="none" stroke="#8e44ad" stroke-width="3" stroke-linecap="round"/>
+<polyline points="194.8,629.4 195.0,598.9 195.4,543.2" fill="none" stroke="#2b7bd9" stroke-width="3" stroke-linecap="round"/>
+<polyline points="360.5,634.5 295.9,634.1" fill="none" stroke="#8e44ad" stroke-width="5" stroke-linecap="round" stroke-dasharray="2,2"/>
+<polyline points="295.4,646.6 294.1,640.2 295.9,634.1" fill="none" stroke="#8e44ad" stroke-width="3" stroke-linecap="round"/>
+<polyline points="456.9,648.7 360.4,647.7" fill="none" stroke="#2b7bd9" stroke-width="3" stroke-linecap="round"/>
+<polyline points="467.2,638.9 456.9,648.7" fill="none" stroke="#27ae60" stroke-width="3" stroke-linecap="round"/>
+<polyline points="360.7,599.3 318.8,598.9" fill="none" stroke="#2b7bd9" stroke-width="3" stroke-linecap="round"/>
+<polyline points="195.0,598.9 229.6,598.9" fill="none" stroke="#2b7bd9" stroke-width="3" stroke-linecap="round"/>
+<polyline points="143.0,700.0 163.1,699.8" fill="none" stroke="#2b7bd9" stroke-width="3" stroke-linecap="round"/>
+<circle cx="406.7" cy="686.6" r="5" fill="#e74c3c" stroke="#fff"/>
+<text x="413.1" y="680.2" fill="#c0392b" font-size="9" text-anchor="start">Sankofa Square Entrance</text>
+<circle cx="79.8" cy="526.5" r="5" fill="#e74c3c" stroke="#fff"/>
+<text x="86.2" y="520.1" fill="#c0392b" font-size="9" text-anchor="start">Atrium on Bay (PATH)</text>
+<circle cx="191.0" cy="676.7" r="5" fill="#e74c3c" stroke="#fff"/>
+<text x="197.4" y="670.3" fill="#c0392b" font-size="9" text-anchor="start">Eaton Centre L1 (PATH)</text>
+<circle cx="361.1" cy="547.6" r="5" fill="#e74c3c" stroke="#fff"/>
+<text x="367.5" y="541.2" fill="#c0392b" font-size="9" text-anchor="start">The Tenor (PATH)</text>
+<circle cx="121.8" cy="540.6" r="5" fill="#e74c3c" stroke="#fff"/>
+<text x="128.2" y="534.2" fill="#c0392b" font-size="9" text-anchor="start">Yonge / Dundas Northwest corner</text>
+<circle cx="177.4" cy="666.8" r="5" fill="#e74c3c" stroke="#fff"/>
+<text x="183.8" y="660.4" fill="#c0392b" font-size="9" text-anchor="start">Eaton Centre L2 (PATH)</text>
+<circle cx="467.2" cy="638.9" r="5" fill="#e74c3c" stroke="#fff"/>
+<text x="473.6" y="632.5" fill="#c0392b" font-size="9" text-anchor="start">Sankofa Square Elevator</text>
+<text x="244.0" y="120.0" fill="#7d6608" font-size="10" text-anchor="start">SB platform</text>
+<text x="292.0" y="152.0" fill="#7d6608" font-size="10" text-anchor="start">NB platform</text>
+<text x="148.0" y="600.0" fill="#2b7bd9" font-size="9" text-anchor="start">SB concourse</text>
+<text x="365.6" y="600.0" fill="#2b7bd9" font-size="9" text-anchor="start">NB concourse</text>
+<text x="204.0" y="651.2" fill="#8e44ad" font-size="9" text-anchor="start">underpass (level −2)</text>
+<text x="562.0" y="60" font-size="14" font-weight="bold">Dundas (TMU) station, OSM</text>
+<rect x="562.0" y="80" width="14" height="10" fill="#f4d03f"/><text x="582.0" y="89">platforms (level −1)</text>
+<rect x="562.0" y="100" width="14" height="10" fill="#2b7bd9"/><text x="582.0" y="109">level −1 corridors (concourses, PATH)</text>
+<rect x="562.0" y="120" width="14" height="10" fill="#8e44ad"/><text x="582.0" y="129">level −2 (underpass under tracks)</text>
+<rect x="562.0" y="140" width="14" height="10" fill="#27ae60"/><text x="582.0" y="149">street level</text>
+<rect x="562.0" y="160" width="14" height="10" fill="#e74c3c"/><text x="582.0" y="169">subway entrances</text>
+<text x="562.0" y="200">dashed = stairs/escalators</text><text x="562.0" y="216">grid: game studs, north up</text>
+</svg>

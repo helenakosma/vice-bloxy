@@ -471,29 +471,30 @@ do
 	if dundasAtYonge then
 		T.EATON.minZ = math.max(T.EATON.minZ, dundasAtYonge + 33)
 	end
-	-- Dundas station's street entrances where they really are (OSM
-	-- railway=subway_entrance, checked 2026-12-27; table in TORONTO_BLOCKS.md):
+	-- TMU (Dundas) station as it really is (docs/TMU_STATION_PLAN.md, OSM indoor
+	-- data fetched 2026-12-27): side platforms one level under the street, 140 m
+	-- (z -6622..-6162 at Yonge), centred on the stop positions (81 studs north of
+	-- Dundas's centre line). Its track rises to `rail` here (Transit ramps it
+	-- from and back to the line's usual depth between College and Queen).
+	-- Street entrances (OSM railway=subway_entrance, table in TORONTO_BLOCKS.md):
 	-- an open stairwell in Dundas's north sidewalk along the kerb (OSM steps way
-	-- 366869020: top at x 3.7, going down eastward toward Yonge, 1.5 m wide;
-	-- Street View Aug 2025), whose foot joins the Eaton Centre passage through a
-	-- short room under the road; and the stairs in Sankofa Square, whose top step is 32 studs south of Dundas's south
-	-- building line. The square's stairs sit 6 studs east of the real ones, on the
-	-- line of the station's east side passage (x = LINE_X + 88), which keeps
-	-- clear of the side-platform lifts.
+	-- 366869020: top at x 3.7, going down east to the southbound concourse's
+	-- north end, 1.5 m wide; Street View Aug 2025); and the stairs in Sankofa
+	-- Square, whose top step is 32 studs south of Dundas's south building line,
+	-- coming down into the northbound concourse. The square's stairs sit 6 studs
+	-- east of the real ones (left where the square's canopy was built round them).
 	do
 		local d = dundasAtYonge or -6311
-		local lx = T.EATON.maxX - T.EATON_LINK.v * T.EATON_SCALE -- the Eaton passage's centre line
-		-- The flight runs from xTop (street) to xFoot (the passages' floor); the
-		-- well stays open to xEnd over the landing at its foot. It stops short of
-		-- the real one's east end (x 49.6) because the station's west platform
-		-- hall is under the rest (TMUStation reserve: x 27..65 up to y -1.5).
-		-- z0..z1 is the flight's width; kerb is Dundas's north kerb there (major
-		-- road: 42 wide); the room under the road reaches roomS.
+		for _, s in ipairs(T.STATIONS) do
+			if s.name == "DUNDAS" then
+				s.z, s.half, s.rail, s.street = d - 81, 230, -22, d
+			end
+		end
+		-- xTop is the top step (the flight's west end). Transit runs it down to
+		-- the concourse's west wall. z0..z1 is the flight's width; kerb is Dundas's
+		-- north kerb there (major road: 42 wide).
 		local kerb = (zOf("Dundas St", 16) or d) - 21
-		T.DUNDAS_NW_STAIR = {
-			xTop = 3, xFoot = 30, xEnd = 36.5, passageX = lx,
-			z0 = kerb - 6.6, z1 = kerb - 1.6, kerb = kerb, roomS = kerb + 9,
-		}
+		T.DUNDAS_NW_STAIR = { xTop = 4, z0 = kerb - 6.6, z1 = kerb - 1.6, kerb = kerb }
 		T.FIXED_ENTRANCES = {
 			DUNDAS = { { name = "Sankofa Square", x = T.YONGE_X + 88, z = d + 33 + 19, sz = -1, style = "open", direct = true } },
 		}

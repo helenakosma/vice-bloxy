@@ -1,6 +1,4 @@
--- TMU uses side platforms. Existing entrance passages arrive at concourse Y.
--- Distances below are gameplay clearances in studs, relative to the track
--- centreline and the north end of the station. Keep this layout local to TMU.
+-- TMU (Dundas) station parts kept apart from Transit: the passenger lift.
 local Util = require(script.Parent.Util)
 local Kit = require(script.Parent.StationKit)
 local TMU = {}
@@ -8,20 +6,6 @@ local V = Vector3.new
 local floorColour = Color3.fromRGB(179, 177, 169)
 local railColour = Color3.fromRGB(236, 198, 68)
 local wallColour = Color3.fromRGB(185, 179, 156)
-
-function TMU.reserve(hole, x, z, length, platform, upper)
-	hole(V(x - 46, platform - 1, z), V(x + 46, upper, z + length))
-	for _, side in ipairs({-1, 1}) do
-		local cx = x + side * 54
-		hole(V(cx - 19, platform - 1, z + 30), V(cx + 19, -1.5, z + 106))
-		local sx = x + side * 66
-		hole(V(sx - 7, platform - 20, z + 36), V(sx + 7, platform + 10, z + 82))
-		hole(V(sx - 8, platform - 20, z + 20), V(sx + 8, -1.5, z + 44))
-		local aisle = x + side * 75
-		hole(V(aisle - 5, platform - 2, z + 31), V(aisle + 5, platform + 11, z + 80))
-	end
-	hole(V(x - 73, platform - 20, z + 33), V(x + 73, platform - 7, z + 46))
-end
 
 -- A server-owned servo carries standing characters using the physics floor.
 -- Landing doors stay closed whenever the car is away or travelling.
@@ -91,75 +75,10 @@ local function buildLift(folder, x, z, stops)
 	end
 end
 
-function TMU.build(folder, station, x, z, length, track, platform, upper, hallHalf, gaps, north, northSide)
-	local function floor(x0, x1, z0, z1, y, name)
-		local part = Util.solid(folder, V(math.abs(x1-x0), 1, z1-z0),
-			CFrame.new(x+(x0+x1)/2, y-0.5, z+(z0+z1)/2), floorColour, Enum.Material.Granite)
-		part.Name = name
-	end
-	-- The two entry mezzanines keep the existing street passages on their
-	-- original sides. A centred northern passage belongs to its source side.
-	local divider = northSide == 1 and -11 or 11
-	floor(-hallHalf, hallHalf, 0, 43, upper, "EntryMezzanine")
-	Kit.wall(folder, true, x-hallHalf, x+hallHalf, z, upper, -1.5, north, station.tile)
-	Kit.wall(folder, false, z, z+43, x+divider, upper, -1.5, {}, station.tile)
-	Kit.wall(folder, true, x-hallHalf, x+hallHalf, z+43, upper, -1.5, {}, station.tile)
-	local under = platform - 18
-	floor(-72, 72, 34, 46, under, "UnpaidUnderpass")
-	for _, endZ in ipairs({34,46}) do
-		local openings = {{x-72,x-60},{x+60,x+72}}
-		Kit.wall(folder,true,x-72,x+72,z+endZ,under,under+10,openings,wallColour)
-	end
-	Kit.ceiling(folder,x-72,x+72,z+34,z+46,under+10,nil)
-	for _, side in ipairs({-1,1}) do
-		local function pos(offset, dz, y)
-			return V(x+side*offset,y,z+dz)
-		end
-		local function deck(a,b,c,d,y,name)
-			floor(side*a,side*b,c,d,y,name)
-		end
-		local bound = side < 0 and "S" or "N"
-		local destination = side < 0 and "Southbound" or "Northbound"
-		local edge = track + 6.5
-		deck(edge,45,0,length,platform,destination.."Platform")
-		local stripe = Util.deco(folder,V(1,0.08,length),CFrame.new(pos(edge+0.65,length/2,platform+0.04)),railColour,Enum.Material.Concrete)
-		stripe.Name = "TactileEdge"
-		Kit.wall(folder,false,z,z+length,x+side*45,platform,upper-1,{{z+87,z+103}},station.tile)
-		local dir = V(-side,0,0)
-		for _, dz in ipairs({18,105,183}) do
-			local p = pos(44.3,dz,platform+7)
-			Kit.nameSign(folder,CFrame.lookAt(p,p+dir),V(14,3,0.2),"TMU",station.tile,Color3.new(0,0,0))
-		end
-		local p = pos(43,124,platform+9)
-		Kit.departureBoard(folder,CFrame.lookAt(p,p+dir),station.name,bound,upper-1)
-		Kit.ceiling(folder,math.min(x+side*edge,x+side*45),math.max(x+side*edge,x+side*45),z,z+length,upper-1,nil)
-		local sideGaps = table.clone(gaps[side])
-		table.insert(sideGaps,{z+30,z+43})
-		Kit.wall(folder,false,z,z+43,x+side*hallHalf,upper,-1.5,sideGaps,station.tile)
-		deck(hallHalf,60,30,43,upper,"StairLanding")
-		Kit.stairs(folder,pos(53,43,upper),pos(53,70,platform),12,floorColour)
-		deck(45,72,70,82,platform,"UnpaidLanding")
-		deck(60,72,31,43,upper,"LiftLanding")
-		deck(60,79,31,36,platform,"LiftLanding")
-		deck(72,79,36,80,platform,"AccessibleAisle")
-		deck(60,72,31,34,under,"LiftLanding")
-		buildLift(folder,x+side*66,z+26,{
-			{y=under,name="Unpaid underpass"},
-			{y=platform,name=destination.." fare gates"},
-			{y=upper,name="Entrance passage"},
-		})
-		Kit.ticketMachine(folder,CFrame.new(pos(70,78,platform)))
-		Kit.stairs(folder,pos(66,70,platform),pos(66,46,under),12,floorColour)
-		deck(45,60,82,104,platform,"PaidLanding")
-		-- Two lanes and three cabinets span the 15-stud opening.
-		Kit.fareGates(folder,math.min(x+side*45,x+side*60),z+82,platform,1,station.name,
-			{{w=6,entry=true},{w=5.7,entry=false}})
-		Kit.wall(folder,true,math.min(x+side*60,x+side*72),math.max(x+side*60,x+side*72),z+82,platform,upper-1,{},wallColour)
-		local sign = pos(53,79,platform+10)
-		Kit.hangingSign(folder,CFrame.lookAt(sign,sign+V(0,0,-1)),14,destination.." / Line 1",upper-1,nil)
-		local cross = pos(66,68,platform+9)
-		Kit.hangingSign(folder,CFrame.lookAt(cross,cross+V(0,0,1)),12,"Unpaid underpass",upper-1,nil)
-	end
-end
+-- A lift between the given stops ({ y, name }, lowest first), for the
+-- station's elevators (chunk S2 of docs/TMU_STATION_PLAN.md). The old side
+-- halls, mezzanine and deep underpass that used this were removed in S1
+-- (2026-12-27); Transit now lays out and builds the station (buildTMU).
+TMU.lift = buildLift
 
 return TMU
