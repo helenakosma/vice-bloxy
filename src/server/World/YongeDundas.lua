@@ -410,15 +410,19 @@ local NE = {
 -- 2026-11-23); the sidewalk area meets the walls on the same lines.
 --   * Yonge face x 137.3 (136.9-137.8), Dundas face z -6345.2 (-6345.4 to
 --     -6344.5), a rounded corner of radius 19 centred at (156, -6364.3).
---   * The tall part (the Dundas range, its prow behind the corner, the range by
---     the bend and the core behind it) at the City's derived heights: 54.8,
---     55.7 and 56.6 m.
--- Heights of the low parts come from photos (Wikimedia Commons, 30 May 2026,
--- from the south-west corner and along Yonge): the corner drum and the Yonge
--- range stand about 21 m, four storeys and a sign band, with sky above them.
--- The City gives those parts 48.8 m, which the photos rule out (its derived
--- height looks like the highest point in each outline). The back range keeps
--- OSM's 22.6 m, the north wing and the low front on the bend keep OSM's parts.
+-- Heights are the City's 3D Massing model (City Planning, 2026, refreshed
+-- 2026-12-09, Open Government Licence - Toronto), its roofs over each part:
+--   * the corner drum and a 4 m strip along Yonge 16.4 m (the patio behind
+--     the Yonge sign band); the Yonge range behind them 20.9 m;
+--   * the back range 32.4 m (a 20.9 m strip on its west side); the north wing
+--     (the cinema box, OSM's parts) 36.7 m;
+--   * the tall part (the prow, the Dundas range, the bend) 48.9 m; the bend's
+--     top, the core behind it and the east end by Victoria St 53.9 m;
+--   * the low front on the bend (OSM's parts) 16.4 m, overhanging the sidewalk
+--     in front of the bend from 5.9 m up, a patio on top; a round bay on the
+--     east end 20.9 m.
+-- Photos (Wikimedia Commons, 30 May 2026, from the south-west corner) agree:
+-- the drum tops out about 16 m, its sign bands at the floors of 5.9 and 11.7 m.
 local KM = 3.2808
 local TENOR = {
 	yongeX = 137.3,
@@ -426,8 +430,17 @@ local TENOR = {
 	cx = 156,
 	cz = -6364.3,
 	r = 19,
-	low = 21 * KM, -- the drum and the Yonge range (photos)
-	h = { dundas = 54.82 * KM, bend = 55.69 * KM, core = 56.62 * KM, back = 74.1 },
+	drum = 16.4 * KM, -- the corner drum and the strip along Yonge
+	range = 20.9 * KM, -- the Yonge range behind the patio
+	h = {
+		dundas = 48.9 * KM, -- the tall part
+		top = 53.9 * KM, -- the bend's top, the core, the east end
+		back = 32.4 * KM,
+		backW = 20.9 * KM, -- the back range's west strip
+		wing = 36.7 * KM, -- the north wing
+		podium = 16.4 * KM, -- the low front on the bend
+		bay = 20.9 * KM, -- the round bay on the east end
+	},
 	-- the prow's two faces: (150.2, -6368.6)-(181.9, -6348.9) towards the
 	-- crossing, (150.2, -6371.3)-(182.1, -6390.5) towards Yonge's north
 	prowS = { V3(150.2, 0, -6368.6), V3(181.9, 0, -6348.9) },
@@ -438,26 +451,38 @@ local TENOR = {
 local function tenorBoxes()
 	local t, h = TENOR, TENOR.h
 	local low = {
-		{ t.yongeX, -6550.5, 150.5, t.cz, 0, t.low, "W" }, -- Yonge range, north of the round corner
-		{ 150.5, -6371, t.cx, t.cz, 0, t.low, "" },
-		{ 150.5, -6550.3, 181.8, -6371, 0, t.low, "" },
-		{ t.cx, -6371, 182.5, t.dundasZ, 0, t.low, "S" }, -- in front of the prow
+		{ t.yongeX, -6550.5, 150.5, t.cz, 0, t.drum, "W" }, -- the strip along Yonge, north of the round corner
+		{ 150.5, -6371, t.cx, t.cz, 0, t.drum, "" },
+		{ 150.5, -6550.3, 181.8, -6371, 0, t.range, "" }, -- the Yonge range
+		{ t.cx, -6371, 182.5, t.dundasZ, 0, t.drum, "S" }, -- in front of the prow
 	}
 	local tall = {
-		{ 181.8, -6550.2, 193.2, -6395.2, 0, h.back, "" },
+		{ 181.8, -6550.2, 190.7, -6395.2, 0, h.backW, "" },
+		{ 190.7, -6550.2, 193.2, -6395.2, 0, h.back, "" },
 		{ 193.2, -6550, 260, -6394.9, 0, h.back, "" },
-		{ 260, -6550, 263.4, -6445, 0, h.back, "" },
+		{ 260, -6550, 264.4, -6445, 0, h.back, "" },
 		{ 182.5, -6394.9, 247.3, t.dundasZ, 0, h.dundas, "S" },
 		{ 247.3, -6394.7, 255.2, -6369.3, 0, h.dundas, "" },
 		{ 255.2, -6377.9, 285.2, -6369.2, 0, h.dundas, "" },
-		{ 284.2, -6407.3, 396.8, -6343.7, 0, h.dundas, "S" },
+		{ 280.1, -6407.3, 396.8, -6343.7, 0, h.dundas, "S" },
+		{ 280.6, -6415.4, 288.8, -6407.3, 0, h.dundas, "" },
 		{ 396.6, -6332.9, 417.1, -6300, 0, h.dundas, "S" },
 		{ 373.7, -6343.7, 396.8, -6323.4, 0, h.dundas, "S" },
-		{ 247.3, -6369.2, 284.2, -6344.6, 0, h.bend, "S" },
-		{ 260, -6445, 292.3, -6414.1, 0, h.core, "" },
-		{ 260, -6414.1, 285.3, -6377.9, 0, h.core, "" },
-		{ 255.1, -6394.7, 260, -6377.9, 0, h.core, "" },
+		{ 246.1, -6368.8, 280.1, -6344.8, 0, h.top, "S" }, -- the bend's top
+		{ 252.6, -6395.2, 280.6, -6380.4, 0, h.top, "" }, -- the core
+		{ 256.7, -6415.4, 280.6, -6395.2, 0, h.top, "" },
+		{ 257, -6445.6, 288.8, -6415.4, 0, h.top, "" },
+		{ 377.6, -6322.5, 399, -6300, 0, h.top, "S" }, -- the east end
 	}
+	-- The east end's top, west of x 377.6: between the range's diagonal face,
+	-- (365.5, -6310.3)-(377.6, -6301.8), and its back, (365.5, -6310.3)-(374.1, -6322.6).
+	for k = 0, 2 do
+		local x0 = 365.5 + k * 4.03
+		local xc = x0 + 2.015
+		local zf = -6310.3 + (xc - 365.5) * 0.703
+		local zb = math.max(-6322.6, -6310.3 - (xc - 365.5) * 1.43)
+		table.insert(tall, { x0, zb, x0 + 4.03, zf, 0, h.top, "S" })
+	end
 	-- The prow, between its two diagonal faces (8-stud steps, clad below).
 	for x0 = 150.2, 174.2, 8 do
 		local xc = x0 + 4
@@ -467,7 +492,7 @@ local function tenorBoxes()
 	end
 	-- East of x 318 the Dundas range follows the bend's diagonal,
 	-- (318.4, -6343.6)-(364.8, -6310.9)-(373.7, -6323.5).
-	for x0 = 318.4, 358.4, 8 do
+	for x0 = 318.4, 366.4, 8 do
 		local x1 = math.min(x0 + 8, 373.7)
 		local xc = (x0 + x1) / 2
 		local z1 = xc <= 364.8 and -6343.6 + (xc - 318.4) * 0.7047 or -6310.9 - (xc - 364.8) * 1.416
@@ -544,15 +569,22 @@ function YongeDundas.northEast(folder, boxes, rng)
 	local cc = V3(t.cx, 0, t.cz)
 	local fz = t.dundasZ -- the Dundas face (z, faces +z)
 	local fx = t.yongeX -- the Yonge face (x, faces -x)
-	local LOW = t.low
+	local LOW = t.drum
 
 	-- The tall part and the back: the City's outlines, plus OSM's parts for the
-	-- north wing and the low front on the bend (see TENOR).
+	-- north wing and the low front on the bend, raised to the City's massing
+	-- (see TENOR). OSM's round bay on the east end is built below instead.
 	local low, masses = tenorBoxes()
 	for _, b in ipairs(boxes) do
 		local cz = (b[2] + b[4]) / 2
-		if (b[1] >= 264 and (cz < -6407 or b[1] >= 396)) or (b[1] >= 286 and b[2] > -6347 and b[6] < 60) then
-			table.insert(masses, { b[1], b[2], b[3], b[4], b[5], b[6], b[7] })
+		local y1
+		if b[1] >= 264 and (cz < -6407 or b[1] >= 396) then
+			y1 = b[6] >= 80 and h.wing or b[6] -- OSM 26.2 m; its 4.6 m parts stay inside
+		elseif b[1] >= 286 and b[2] > -6347 and b[6] < 45 then
+			y1 = h.podium -- OSM 11.8 m
+		end
+		if y1 then
+			table.insert(masses, { b[1], b[2], b[3], b[4], b[5], y1, b[7] })
 		end
 	end
 	local model = Util.buildingModel(folder, "Real")
@@ -569,10 +601,11 @@ function YongeDundas.northEast(folder, boxes, rng)
 
 	-- The drum's bands round the curve and on along Dundas to the prow.
 	local DRUM = {
-		{ 18, 24, BAND_LIGHT, "fascia" }, -- the burger bar's name band
-		{ 36, 40.5, BAND_LIGHT, "store" }, -- the store's name band
-		{ 62, LOW, BAND_LIGHT, "cinema" }, -- the cinema's band and parapet
+		{ 14, 20, BAND_LIGHT, "fascia" }, -- the burger bar's name band, to the 5.9 m floor
+		{ 33, 39, BAND_LIGHT, "store" }, -- the store's name band, to the 11.7 m floor
+		{ 47, LOW, BAND_LIGHT, "cinema" }, -- the cinema's band and parapet
 	}
+	local DRUM_GLASS = { { 20, 33 }, { 39, 47 } }
 	local segs = arc(cc, t.r, math.pi, math.pi / 2, 10)
 	local dundasFlat = { cf = function(y, d)
 		local x = (t.cx + 182.5) / 2
@@ -580,13 +613,12 @@ function YongeDundas.northEast(folder, boxes, rng)
 	end, w = 182.5 - t.cx }
 	local spans = { fascia = {}, store = {}, cinema = {} }
 	local function bandsOn(cfAt, w)
-		local g = Util.solid(f, V3(w, 18 - KERB, 0.4), cfAt(KERB + (18 - KERB) / 2, 0.2), C(150, 176, 186), M.Glass)
+		local g = Util.solid(f, V3(w, 14 - KERB, 0.4), cfAt(KERB + (14 - KERB) / 2, 0.2), C(150, 176, 186), M.Glass)
 		g.Transparency = 0.35
 		Util.nightWindow(g, 0.8)
-		for _, gl in ipairs({ { 24, 36 }, { 40.5, 62 } }) do
+		for _, gl in ipairs(DRUM_GLASS) do
 			pane(f, V3(w, gl[2] - gl[1], 0.3), cfAt((gl[1] + gl[2]) / 2, 0.1), C(52, 70, 84), 0.5)
 		end
-		deco(f, V3(w + 0.2, 0.8, 0.5), cfAt(51.2, 0.3), BAND_LIGHT, M.Metal)
 		for _, band in ipairs(DRUM) do
 			local p = deco(f, V3(w + 0.3, band[2] - band[1], 1), cfAt((band[1] + band[2]) / 2, 0.5), band[3], M.SmoothPlastic)
 			p.CastShadow = false
@@ -603,7 +635,7 @@ function YongeDundas.northEast(folder, boxes, rng)
 		local th = math.pi - (math.pi / 2) * k / #segs
 		local d = V3(math.cos(th), 0, math.sin(th))
 		local p = cc + d * (t.r + 0.4)
-		for _, gl in ipairs({ { 24, 36 }, { 40.5, 62 } }) do
+		for _, gl in ipairs(DRUM_GLASS) do
 			deco(f, V3(0.4, gl[2] - gl[1], 0.4), CFrame.new(p.X, (gl[1] + gl[2]) / 2, p.Z), C(60, 62, 66), M.Metal)
 		end
 	end
@@ -611,32 +643,34 @@ function YongeDundas.northEast(folder, boxes, rng)
 	spanSign(f, spans.store, "WINDFALL", C(255, 255, 255), Enum.Font.Gotham)
 	spanSign(f, spans.cinema, "CITY CINEMAS", C(255, 255, 255), Enum.Font.GothamBold)
 
-	-- The Yonge range: shopfronts and the canopy (shopRun), dark glass between
-	-- grey piers above, the green glass sign band, umbrellas on the roof.
+	-- The Yonge strip: shopfronts and the canopy (shopRun), dark glass between
+	-- grey piers above to 16.4 m, the green glass sign band standing on its edge
+	-- as the patio's parapet, umbrellas on the patio, the range behind at 20.9 m.
 	local yonge = wallOut(V3(fx, 0, -6550), V3(fx, 0, t.cz), V3(-1, 0, 0))
 	shopRun(f, yonge, rng)
 	do
 		local len = yonge.len
-		pane(f, V3(len, 62 - 18, 0.3), yonge:at(len / 2, 40, 0.1), C(48, 58, 66), 0.45)
-		for y = 31, 61, 15 do
-			deco(f, V3(len, 3, 0.5), yonge:at(len / 2, y - 1.5, 0.3), C(110, 114, 120), M.Metal) -- louvres
+		pane(f, V3(len, LOW - 18, 0.3), yonge:at(len / 2, (18 + LOW) / 2, 0.1), C(48, 58, 66), 0.45)
+		for _, y in ipairs({ 20, 38.4, LOW - 1.5 }) do -- louvres at the 5.9 and 11.7 m floors, a cornice
+			deco(f, V3(len, 3, 0.5), yonge:at(len / 2, y - 1.5, 0.3), C(110, 114, 120), M.Metal)
 		end
 		local n = math.max(1, math.floor(len / 13.5 + 0.5))
 		for k = 0, n do
-			deco(f, V3(2.6, 62 - 16, 1.8), yonge:at(len * k / n, 39, 0.9), C(128, 130, 134), M.Concrete)
+			deco(f, V3(2.6, LOW - 16, 1.8), yonge:at(len * k / n, (16 + LOW) / 2, 0.9), C(128, 130, 134), M.Concrete)
 		end
-		local band = deco(f, V3(len, LOW - 62, 0.8), yonge:at(len / 2, (62 + LOW) / 2, 0.4), C(86, 146, 128), M.Glass)
+		local BAND = LOW + 6.5
+		local band = deco(f, V3(len, BAND - LOW, 0.8), yonge:at(len / 2, (LOW + BAND) / 2, 0.4), C(86, 146, 128), M.Glass)
 		band.Transparency = 0.15
 		band.CastShadow = false
 		local letters = {}
 		for k = 0, 2 do
 			local u = len * (k + 0.5) / 3
-			table.insert(letters, { cf = yonge:at(u, (62 + LOW) / 2, 0.85), w = len / 3, h = (LOW - 62) * 0.6 })
+			table.insert(letters, { cf = yonge:at(u, (LOW + BAND) / 2, 0.85), w = len / 3, h = (BAND - LOW) * 0.6 })
 		end
 		spanSign(f, letters, "STONEBEAT CAFE  TORONTO", C(236, 246, 240), Enum.Font.GothamBold)
 		for z = -6540, t.cz - 12, 11 do
-			deco(f, V3(0.3, 7, 0.3), CFrame.new(fx + 7, LOW + 3.5, z), C(40, 40, 42), M.Metal)
-			local um = deco(f, V3(7, 0.6, 7), CFrame.new(fx + 7, LOW + 7, z), C(214, 200, 170), M.Fabric)
+			deco(f, V3(0.3, 7.5, 0.3), CFrame.new(fx + 7, LOW + 3.75, z), C(40, 40, 42), M.Metal)
+			local um = deco(f, V3(7, 0.6, 7), CFrame.new(fx + 7, LOW + 7.5, z), C(214, 200, 170), M.Fabric)
 			um.CastShadow = false
 		end
 	end
@@ -646,18 +680,18 @@ function YongeDundas.northEast(folder, boxes, rng)
 	local outS = outward(t.prowS[1], t.prowS[2], V3(0, 0, 1))
 	local outN = outward(t.prowN[1], t.prowN[2], V3(0, 0, -1))
 	facePanel(f, t.prowS[1], t.prowS[2], outS, LOW, h.dundas, 0.3, TENOR_DARK, M.Metal, 1)
-	facePanel(f, t.prowN[1], t.prowN[2], outN, LOW, h.dundas, 0.3, TENOR_DARK, M.Metal, 1)
+	facePanel(f, t.prowN[1], t.prowN[2], outN, t.range, h.dundas, 0.3, TENOR_DARK, M.Metal, 1)
 	facePanel(f, t.prowS[1], t.prowN[1], V3(-1, 0, 0), LOW, h.dundas, 0.3, TENOR_DARK, M.Metal, 1)
 	do
-		local glass = facePanel(f, t.prowS[1], t.prowS[2], outS, LOW + 4, 92, 0.9, C(52, 66, 78), M.Glass, 0.3)
+		local glass = facePanel(f, t.prowS[1], t.prowS[2], outS, LOW + 4, 66, 0.9, C(52, 66, 78), M.Glass, 0.3)
 		glass.Reflectance = 0.15
 		Util.nightWindow(glass, 0.5)
 		local mid = (t.prowS[1] + t.prowS[2]) / 2 + outS * 1.2
-		local board = CFrame.lookAt(V3(mid.X, 106, mid.Z), V3(mid.X, 106, mid.Z) + outS)
+		local board = CFrame.lookAt(V3(mid.X, 78, mid.Z), V3(mid.X, 78, mid.Z) + outS)
 		deco(f, V3(31, 21, 0.8), board * CFrame.new(0, 0, 0.4), C(238, 238, 236), M.SmoothPlastic)
 		sign(f, board * CFrame.new(0, 0, -0.1), V3(29, 19, 0.2), "JAX'S  PARTY THIS WAY", C(196, 30, 40), C(255, 255, 255))
 		-- The screen across the top: the prow's face, then Dundas to x 220.
-		local sy0, sy1 = 132, h.dundas - 2
+		local sy0, sy1 = 92, h.dundas - 2
 		local sy = (sy0 + sy1) / 2
 		local facets = {}
 		local w1 = (t.prowS[2] - t.prowS[1]).Magnitude
@@ -685,23 +719,33 @@ function YongeDundas.northEast(folder, boxes, rng)
 		sign(f, south(216, 46.5, 0.9), V3(16, 3.6, 0.3), "LITTLE NORTH", C(200, 40, 36), C(255, 236, 120))
 		-- The tall narrow screen standing out from the wall, a narrower one,
 		-- the big one on the range by the bend, a narrow one at the bend.
-		screen(f, south(234, 112, 3), 14, 118, rng)
-		for _, y in ipairs({ 62, 112, 162 }) do
+		screen(f, south(234, 105.5, 3), 14, 105, rng)
+		for _, y in ipairs({ 62, 108, 154 }) do
 			deco(f, V3(12, 0.8, 2.4), south(234, y, 1.4), STEEL, M.Metal)
 		end
 		screen(f, south(249, 132, 1.2, -6344.6), 10, 40, rng)
 		screen(f, south(268.7, 128, 1.2, -6344.6), 27, 44, rng)
-		screen(f, south(292, 132, 1.2, -6343.7), 10, 64, rng)
-		-- The patio terrace on the fourth floor of the range by the bend.
-		local tz = -6344.6
-		solid(f, V3(36, 1.2, 7), CFrame.new(266, 62, tz + 3.5), C(120, 124, 128), M.Concrete)
-		deco(f, V3(36, 1.6, 0.6), CFrame.new(266, 61.6, tz + 7), TENOR_DARK, M.Metal)
-		local rail = deco(f, V3(36, 3.2, 0.2), CFrame.new(266, 64.2, tz + 6.9), C(190, 214, 224), M.Glass)
+		screen(f, south(292, 126, 1.2, -6343.7), 10, 64, rng)
+		-- In front of the bend, (248.9-283.6, -6344.6 to -6337.9): two storeys
+		-- overhanging the sidewalk from 5.9 m, glazed, a patio on top at 16.4 m.
+		local tz, ox0, ox1 = -6344.6, 248.9, 283.6
+		local oy0 = 5.9 * KM
+		local ow, ox = ox1 - ox0, (ox0 + ox1) / 2
+		solid(f, V3(ow, LOW - oy0, 6.7), CFrame.new(ox, (oy0 + LOW) / 2, tz + 3.35), TENOR_GREY, M.Concrete)
+		pane(f, V3(ow - 1, LOW - oy0 - 3, 0.3), CFrame.new(ox, (oy0 + LOW) / 2 - 0.5, tz + 6.85), C(52, 66, 78), 0.6)
+		deco(f, V3(ow + 0.2, 1.6, 0.8), CFrame.new(ox, LOW - 0.8, tz + 6.9), TENOR_DARK, M.Metal)
+		local rail = deco(f, V3(ow, 3.2, 0.2), CFrame.new(ox, LOW + 1.6, tz + 6.6), C(190, 214, 224), M.Glass)
 		rail.Transparency = 0.5
 		for _, x in ipairs({ 254, 266, 278 }) do
-			deco(f, V3(0.3, 6, 0.3), CFrame.new(x, 65.6, tz + 3.5), C(40, 40, 42), M.Metal)
-			local um = deco(f, V3(6, 0.6, 6), CFrame.new(x, 68.6, tz + 3.5), C(196, 40, 36), M.Fabric)
+			deco(f, V3(0.3, 6, 0.3), CFrame.new(x, LOW + 3, tz + 3.5), C(40, 40, 42), M.Metal)
+			local um = deco(f, V3(6, 0.6, 6), CFrame.new(x, LOW + 6, tz + 3.5), C(196, 40, 36), M.Fabric)
 			um.CastShadow = false
+		end
+		-- The round bay on the east end (radius 10, to 20.9 m) and the slim
+		-- round tower on its face (radius 3.3, to the east end's top).
+		for _, c in ipairs({ { 10, h.bay, TENOR_GREY }, { 3.3, h.top, TENOR_DARK } }) do
+			local cyl = solid(f, V3(c[2], c[1] * 2, c[1] * 2), CFrame.new(380.5, c[2] / 2, -6300.3) * CFrame.Angles(0, 0, math.rad(90)), c[3], M.Concrete)
+			cyl.Shape = Enum.PartType.Cylinder
 		end
 	end
 
@@ -738,7 +782,7 @@ function YongeDundas.northEast(folder, boxes, rng)
 		Util.texture(p, Enum.NormalId.Top, "sidewalk_slabs", 10, 10)
 	end
 	CollectionService:AddTag(folder, "BillboardCanyon")
-	print(string.format("[YongeDundas] north-east corner (10 Dundas East): %d parts, low %.0f, tall %.0f-%.0f", Util.totalParts() - before, LOW, h.dundas, h.core))
+	print(string.format("[YongeDundas] north-east corner (10 Dundas East): %d parts, drum %.0f, range %.0f, tall %.0f-%.0f", Util.totalParts() - before, LOW, t.range, h.dundas, h.top))
 end
 
 return YongeDundas
